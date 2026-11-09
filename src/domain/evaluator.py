@@ -31,6 +31,13 @@ from .schemas import (
     WorkModel,
 )
 
+# Integrasi opsional remote TypeSafe SDK / Jev Client (jika terpasang di runtime)
+try:
+    from typesafe_sdk import AsyncTypeSafeClient  # type: ignore
+    HAS_TYPESAFE_SDK = True
+except ImportError:
+    HAS_TYPESAFE_SDK = False
+
 
 # ============================================================================
 # 1. HIERARKI PENDIDIKAN & RUMPUN JURUSAN KANONIKAL
@@ -100,7 +107,6 @@ def compute_skills_score(
     elif not clean_cand_skills:
         s1_skill = 0.0
     else:
-        # 1. Exact or Substring Matching
         matched_count = 0
         semantic_sim_sum = 0.0
 
@@ -132,7 +138,10 @@ def compute_skills_score(
 
     # 2. Komponen Kemampuan Bahasa Asing (s_{1,lang})
     has_language_certs = len(candidate_languages) > 0
-    requires_language = any("bahasa" in q.lower() or "english" in q.lower() or "toefl" in q.lower() or "ielts" in q.lower() for q in position.key_qualifications)
+    requires_language = any(
+        "bahasa" in q.lower() or "english" in q.lower() or "toefl" in q.lower() or "ielts" in q.lower()
+        for q in position.key_qualifications
+    )
 
     if not has_language_certs:
         if requires_language:
@@ -149,8 +158,6 @@ def compute_skills_score(
         cert_scores = []
         for cert in candidate_languages:
             t = cert.score
-            t_min = 450.0
-            t_target = 550.0
 
             if cert.test_type == LanguageTestType.TOEFL_ITP:
                 t_min, t_target = 450.0, 550.0
@@ -198,13 +205,11 @@ def compute_experience_score(
     if is_fresh_grad_track:
         portfolios = submission.portfolios
         if not portfolios:
-            # Jika fresh graduate tidak memiliki portofolio tapi melamar junior, beri skor baseline adil
             return 60.0
 
-        # Score portfolio (0.45): dinilai dari kelengkapan deskripsi, tech stack, dan tautan proyek
         portfolio_scores = []
         for p in portfolios:
-            item_score = 0.50  # baseline adanya proyek
+            item_score = 0.50
             if p.technologies_used and len(p.technologies_used) >= 2:
                 item_score += 0.25
             if p.project_url and p.project_url.strip():
@@ -215,7 +220,6 @@ def compute_experience_score(
 
         score_portfolio = max(portfolio_scores) if portfolio_scores else 0.50
 
-        # Score academic projects (0.35): relevansi teknologi dengan kompetensi lowongan
         req_tech = [clean_text(c) for c in position.key_competencies]
         tech_matched = 0
         all_cand_tech = set()
@@ -231,7 +235,6 @@ def compute_experience_score(
         else:
             score_academic_projects = 0.85
 
-        # Score organization / leadership (0.20)
         has_leadership = any(
             any(k in p.role_description.lower() for k in ["lead", "ketua", "koordinator", "head", "founder", "manager"])
             for p in portfolios
@@ -249,7 +252,6 @@ def compute_experience_score(
         return max(0.0, min(100.0, s2_fresh))
 
     # Jalur 1: Profesional Berpengalaman (Experienced Track)
-    # s2_exp = min(100, 100 * [0.40 * Phi(D) + 0.35 * R_domain + 0.25 * I_scope])
     total_months = sum(e.duration_months for e in submission.experiences)
     req_months = position.required_experience_months
 
@@ -258,7 +260,6 @@ def compute_experience_score(
     else:
         phi_d = min(1.0, total_months / float(req_months))
 
-    # R_domain: relevansi domain dan kecocokan posisi
     clean_target_title = clean_text(position.position_title)
     relevant_roles = 0
     detailed_scope_count = 0
@@ -481,7 +482,7 @@ def synthesize_dossier_text(
     if sub_scores.score_preference >= 85.0:
         kelebihan.append("Ekspektasi kompensasi dan preferensi penempatan kerja sangat mendukung kesiapan operasional.")
     else:
-        if preference_gap := (submission.preference.expected_salary > position.salary_bracket_max):
+        if submission.preference.expected_salary > position.salary_bracket_max:
             kekurangan.append("Ekspektasi gaji yang diajukan berada di atas batas anggaran maksimal posisi.")
         if not submission.preference.willing_to_relocate and position.work_model != WorkModel.REMOTE:
             kekurangan.append("Kandidat menyatakan keengganan untuk relokasi penempatan jika diperlukan.")
@@ -518,7 +519,7 @@ def evaluate_candidate(
     
     Aksioma Sistem:
     - Zero Auto-Reject: Tahapan awal selalu RecruitmentStage.SELEKSI tanpa memandang skor.
-    - Presisi Deterministik: Tidak menggunakan LLM untuk kalkulasi aritmatika.
+    - Presisi Deterministik: Tidak menggunakan LLM untuk kalkulasi aritmatika bobot.
     """
     # 1. Resolusi Tier Kampus Pelamar
     primary_edu = submission.educations[0]
@@ -616,7 +617,6 @@ def evaluate_multi_position(
     for idx, pos in enumerate(positions[1:], start=2):
         priority_lvl = min(2, idx)
         if pos.vacancy_id in unprocessed_set:
-            # Terapkan Aturan Fallback 85%
             fallback_score = max(0, min(100, int(round(0.85 * primary_score))))
             ranked_options.append(
                 PositionOptionScore(
@@ -655,8 +655,65 @@ def evaluate_multi_position(
         primary_score=primary_score,
         primary_visual_band=primary_dossier.visual_band,
         ranked_options=ranked_options,
+        option_scores=ranked_options,
+        primary_dossier=primary_dossier,
         executive_summary=exec_summary
     )
+
+
+def evaluate_multi_position_program(
+    candidate: CandidateFormSubmission,
+    options: List[Tuple[JobPositionRequirement, int]] | List[JobPositionRequirement],
+    evaluate_all_ai: bool = True,
+    unprocessed_position_ids: Optional[Set[str]] = None
+) -> MultiPositionProgramDossier:
+    """
+    Adapter fungsi evaluasi program multi-posisi yang mendukung opsi berupa
+    list tuple [(JobPositionRequirement, priority)] atau list JobPositionRequirement.
+    """
+    positions: List[JobPositionRequirement] = []
+    unprocessed: Set[str] = set(unprocessed_position_ids or set())
+
+    for item in options:
+        if isinstance(item, tuple):
+            pos, priority = item
+            positions.append(pos)
+            if not evaluate_all_ai and priority > 1:
+                unprocessed.add(pos.vacancy_id)
+        else:
+            positions.append(item)
+
+    return evaluate_multi_position(
+        submission=candidate,
+        positions=positions,
+        unprocessed_position_ids=unprocessed
+    )
+
+
+class CandidateEvaluator:
+    """
+    Enterprise Candidate Evaluator Engine.
+    Exposes high-performance deterministic scoring methods for single and multi-position vacancies.
+    """
+    @staticmethod
+    def evaluate(submission: CandidateFormSubmission, position: JobPositionRequirement) -> CandidateScoreDossier:
+        return evaluate_candidate(submission, position)
+
+    @staticmethod
+    def evaluate_multi(
+        submission: CandidateFormSubmission,
+        positions: List[JobPositionRequirement],
+        unprocessed_position_ids: Optional[Set[str]] = None
+    ) -> MultiPositionProgramDossier:
+        return evaluate_multi_position(submission, positions, unprocessed_position_ids)
+
+    @staticmethod
+    def evaluate_program(
+        candidate: CandidateFormSubmission,
+        options: List[Tuple[JobPositionRequirement, int]] | List[JobPositionRequirement],
+        evaluate_all_ai: bool = True
+    ) -> MultiPositionProgramDossier:
+        return evaluate_multi_position_program(candidate, options, evaluate_all_ai)
 
 
 # ============================================================================
@@ -681,7 +738,6 @@ def quarantine_pii(submission_data: Dict[str, Any]) -> Tuple[QuarantinedPersonal
         social_media_links=submission_data.get("social_media_links", [])
     )
 
-    # Buat copy payload tanpa atribut terlarang
     forbidden_keys = {
         "candidate_id", "full_name", "phone_number", "email_address",
         "birth_date", "age", "gender", "sex", "religion", "faith",

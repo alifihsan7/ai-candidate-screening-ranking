@@ -6,7 +6,7 @@ Doktrin: Anti-Slop, High Performance, Type-Safe, Deterministic
 
 from __future__ import annotations
 from enum import Enum
-from typing import List, Optional
+from typing import Any, List, Optional
 from pydantic import BaseModel, Field, model_validator
 
 
@@ -73,16 +73,46 @@ class LanguageCertification(BaseModel):
 class EducationHistory(BaseModel):
     institution_name: str = Field(..., min_length=2, description="Nama perguruan tinggi / sekolah")
     degree_level: EducationLevel = Field(..., description="Jenjang gelar pendidikan")
-    major: str = Field(..., min_length=2, description="Program studi / jurusan")
+    major: str = Field(default="", description="Program studi / jurusan")
+    major_field: Optional[str] = Field(default=None, description="Alias untuk major")
     gpa: float = Field(..., ge=0.0, le=4.0, description="Indeks Prestasi Kumulatif (skala 4.0)")
     graduation_year: int = Field(..., ge=1970, le=2035)
+
+    @model_validator(mode="before")
+    @classmethod
+    def populate_major(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            if "major_field" in data and not data.get("major"):
+                data["major"] = data["major_field"]
+            elif "major" in data and not data.get("major_field"):
+                data["major_field"] = data["major"]
+        return data
 
 
 class WorkExperience(BaseModel):
     company_name: str = Field(..., min_length=1)
     job_title: str = Field(..., min_length=2)
-    duration_months: int = Field(..., ge=0, description="Durasi dalam bulan")
+    duration_months: int = Field(default=0, ge=0, description="Durasi dalam bulan")
     job_scope_description: str = Field(..., description="Uraian tanggung jawab, lingkup kerja, dan pencapaian")
+    start_year: Optional[int] = None
+    start_month: Optional[int] = None
+    end_year: Optional[int] = None
+    end_month: Optional[int] = None
+    is_current: Optional[bool] = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def compute_duration(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            if "duration_months" not in data or data["duration_months"] is None or data["duration_months"] == 0:
+                s_yr = data.get("start_year")
+                s_mo = data.get("start_month", 1) or 1
+                e_yr = data.get("end_year")
+                e_mo = data.get("end_month", 1) or 1
+                if s_yr is not None and e_yr is not None:
+                    calc_months = (e_yr - s_yr) * 12 + (e_mo - s_mo)
+                    data["duration_months"] = max(0, calc_months)
+        return data
 
 
 class CandidateProjectPortfolio(BaseModel):
@@ -210,7 +240,9 @@ class CandidateScoreDossier(BaseModel):
     evaluation_stage: RecruitmentStage = Field(default=RecruitmentStage.SELEKSI)
 
     @classmethod
-    def compute_visual_band(cls, score: int) -> VisualScoreBand:
+    def compute_visual_band(cls, score: Optional[int]) -> VisualScoreBand:
+        if score is None:
+            return VisualScoreBand.BELUM
         if score >= 80:
             return VisualScoreBand.TINGGI
         elif score >= 50:
@@ -233,8 +265,18 @@ class MultiPositionProgramDossier(BaseModel):
     primary_position_title: str
     primary_score: int = Field(..., ge=0, le=100)
     primary_visual_band: VisualScoreBand
-    ranked_options: List[PositionOptionScore] = Field(..., min_length=1)
+    ranked_options: List[PositionOptionScore] = Field(default_factory=list)
+    option_scores: List[PositionOptionScore] = Field(default_factory=list)
+    primary_dossier: Optional[CandidateScoreDossier] = None
     executive_summary: str
+
+    @model_validator(mode="after")
+    def sync_ranked_and_option_scores(self) -> MultiPositionProgramDossier:
+        if not self.option_scores and self.ranked_options:
+            self.option_scores = list(self.ranked_options)
+        elif not self.ranked_options and self.option_scores:
+            self.ranked_options = list(self.option_scores)
+        return self
 
 
 # ============================================================================

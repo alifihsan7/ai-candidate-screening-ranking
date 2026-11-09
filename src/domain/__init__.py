@@ -40,8 +40,10 @@ from .campus_matcher import (
 )
 
 from .evaluator import (
+    CandidateEvaluator,
     evaluate_candidate,
     evaluate_multi_position,
+    evaluate_multi_position_program,
     quarantine_pii,
     compute_skills_score,
     compute_experience_score,
@@ -81,8 +83,10 @@ __all__ = [
     "is_campus_matched",
     "resolve_campus_tier",
     # Evaluator Engine
+    "CandidateEvaluator",
     "evaluate_candidate",
     "evaluate_multi_position",
+    "evaluate_multi_position_program",
     "quarantine_pii",
     "compute_skills_score",
     "compute_experience_score",
