@@ -659,6 +659,13 @@ class MultiPositionProgramDossier(BaseModel):
     primary_visual_band: VisualScoreBand
     ranked_options: List[PositionOptionScore] = Field(..., min_length=1)
     executive_summary: str
+
+# ============================================================================
+# 5. ALIAS KANONIKAL TIPE DATA INTI (COMPLIANCE MAPPING)
+# ============================================================================
+CandidateForm = CandidateFormSubmission
+JobRequirements = JobPositionRequirement
+ScoreDossier = CandidateScoreDossier
 ```
 
 ---
