@@ -67,7 +67,28 @@ class LanguageTestType(str, Enum):
 class LanguageCertification(BaseModel):
     test_type: LanguageTestType = Field(..., description="Jenis tes kecakapan bahasa terstandarisasi")
     score: float = Field(..., ge=0.0, description="Skor pencapaian sertifikasi")
-    certificate_year: Optional[int] = Field(None, ge=1990, le=2035)
+    certificate_year: Optional[int] = Field(default=None, ge=1990, le=2035)
+
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_test_type(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            tt = data.get("test_type")
+            if isinstance(tt, str):
+                cleaned = tt.strip().upper().replace(" ", "_").replace("-", "_")
+                if cleaned in ("TOEFL_ITP", "TOEFLITP", "ITP", "TOEFL"):
+                    data["test_type"] = LanguageTestType.TOEFL_ITP
+                elif cleaned in ("TOEFL_IBT", "TOEFLIBT", "IBT"):
+                    data["test_type"] = LanguageTestType.TOEFL_IBT
+                elif "IELTS" in cleaned:
+                    data["test_type"] = LanguageTestType.IELTS
+                elif "TOEIC" in cleaned:
+                    data["test_type"] = LanguageTestType.TOEIC
+                elif cleaned in [e.value for e in LanguageTestType]:
+                    data["test_type"] = LanguageTestType(cleaned)
+                else:
+                    data["test_type"] = LanguageTestType.OTHER
+        return data
 
 
 class EducationHistory(BaseModel):
@@ -197,9 +218,9 @@ class JobPositionRequirement(BaseModel):
     position_title: str
     is_program_vacancy: bool = Field(default=False, description="True jika program gabungan / multi-posisi")
     required_education_level: EducationLevel = Field(default=EducationLevel.D4_S1)
-    minimum_gpa: float = Field(3.00, ge=0.0, le=4.0)
+    minimum_gpa: float = Field(default=3.00, ge=0.0, le=4.0)
     recommended_majors: List[str] = Field(default_factory=list)
-    required_experience_months: int = Field(0, ge=0)
+    required_experience_months: int = Field(default=0, ge=0)
     key_competencies: List[str] = Field(..., min_length=1)
     key_qualifications: List[str] = Field(default_factory=list)
     work_location: str = Field(..., description="Lokasi penugasan (contoh: Jakarta Selatan)")
@@ -239,6 +260,10 @@ class CandidateScoreDossier(BaseModel):
     kekurangan: List[str] = Field(..., min_length=1, description="Daftar catatan kesenjangan & kekurangan kandidat")
     evaluation_stage: RecruitmentStage = Field(default=RecruitmentStage.SELEKSI)
 
+    @property
+    def candidate_id(self) -> str:
+        return self.application_id
+
     @classmethod
     def compute_visual_band(cls, score: Optional[int]) -> VisualScoreBand:
         if score is None:
@@ -269,6 +294,10 @@ class MultiPositionProgramDossier(BaseModel):
     option_scores: List[PositionOptionScore] = Field(default_factory=list)
     primary_dossier: Optional[CandidateScoreDossier] = None
     executive_summary: str
+
+    @property
+    def candidate_id(self) -> str:
+        return self.application_id
 
     @model_validator(mode="after")
     def sync_ranked_and_option_scores(self) -> MultiPositionProgramDossier:
