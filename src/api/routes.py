@@ -15,6 +15,7 @@ from src.domain.schemas import (
     JobPositionRequirement,
     MultiPositionProgramDossier,
     QuarantinedPersonalInfo,
+    HRContactInfo,
     VisualScoreBand,
 )
 from src.domain.evaluator import (
@@ -276,12 +277,18 @@ def get_dossier_detail(candidate_id: str) -> CandidateScoreDossier:
 
 @router.get(
     "/hr/contact/{candidate_id}",
-    response_model=QuarantinedPersonalInfo,
-    summary="Akses Khusus HR: Ambil Informasi Kontak Pribadi Pelamar",
-    description="Endpoint terproteksi untuk mengambil nomor telepon dan email pelamar setelah proses ranking AI selesai."
+    response_model=HRContactInfo,
+    summary="Akses Khusus HR: Ambil Informasi Kontak Resmi Pelamar",
+    description="Endpoint terproteksi untuk mengambil nomor telepon dan email pelamar setelah proses ranking AI selesai. Atribut demografis sensitif (gender, agama, tanggal lahir) tidak disertakan (UU PDP & Anti-Bias)."
 )
-def get_candidate_contact_info(candidate_id: str) -> QuarantinedPersonalInfo:
+def get_candidate_contact_info(candidate_id: str) -> HRContactInfo:
     pii = dossier_repo.get_quarantined_pii(candidate_id)
     if not pii:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Data kontak kandidat tidak ditemukan.")
-    return pii
+    return HRContactInfo(
+        candidate_id=pii.candidate_id,
+        full_name=pii.full_name,
+        phone_number=pii.phone_number,
+        email_address=pii.email_address,
+        social_media_links=pii.social_media_links or [],
+    )

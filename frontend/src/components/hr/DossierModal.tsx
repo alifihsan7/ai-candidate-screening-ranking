@@ -11,7 +11,7 @@ import {
   Check,
   MessageCircle,
 } from 'lucide-react';
-import type { CandidateScoreDossier, QuarantinedPersonalInfo } from '../../types';
+import type { CandidateScoreDossier, HRContactInfo } from '../../types';
 import {
   getVisualBandColor,
   getCampusTierMeta,
@@ -27,7 +27,7 @@ interface DossierModalProps {
 export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose }) => {
   const [isContactUnlocked, setIsContactUnlocked] = useState(false);
   const [isLoadingContact, setIsLoadingContact] = useState(false);
-  const [contactData, setContactData] = useState<QuarantinedPersonalInfo | null>(null);
+  const [contactData, setContactData] = useState<HRContactInfo | null>(null);
   const [contactError, setContactError] = useState<string | null>(null);
   const [copiedPhone, setCopiedPhone] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
@@ -362,11 +362,6 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose }) 
                 <span className="text-white font-bold font-sans text-sm block">
                   {contactData.full_name}
                 </span>
-                {contactData.gender && (
-                  <span className="text-slate-400 text-[11px] block mt-0.5">
-                    {contactData.gender} {contactData.birth_date ? `• ${contactData.birth_date}` : ''}
-                  </span>
-                )}
               </div>
 
               <div className="p-3 rounded-lg bg-tig-surfaceCard border border-slate-800 space-y-1.5">

@@ -20,6 +20,12 @@ export const SubmissionReceiptModal: React.FC<SubmissionReceiptModalProps> = ({
   onGoToHrDashboard,
 }) => {
   const [copied, setCopied] = React.useState(false);
+  const [submissionTime] = React.useState(() =>
+    new Date().toLocaleString('id-ID', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    })
+  );
 
   const copyAppId = () => {
     navigator.clipboard.writeText(dossier.application_id);
@@ -85,10 +91,7 @@ export const SubmissionReceiptModal: React.FC<SubmissionReceiptModalProps> = ({
           <div className="flex items-center justify-between">
             <span className="text-slate-400">Waktu Terdaftar:</span>
             <span className="text-slate-300">
-              {new Date().toLocaleString('id-ID', {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-              })}
+              {submissionTime}
             </span>
           </div>
         </div>

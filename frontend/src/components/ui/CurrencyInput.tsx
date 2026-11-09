@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Banknote } from 'lucide-react';
+import { formatRupiah, parseRupiah } from '../../utils/formatters';
 
 interface CurrencyInputProps {
   id?: string;
@@ -15,21 +16,6 @@ interface CurrencyInputProps {
   required?: boolean;
 }
 
-export const formatRupiah = (val: number): string => {
-  if (isNaN(val) || val === null || val === undefined) return '';
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0,
-  }).format(val);
-};
-
-export const parseRupiah = (str: string): number => {
-  const digitsOnly = str.replace(/[^\d]/g, '');
-  if (!digitsOnly) return 0;
-  return parseInt(digitsOnly, 10);
-};
-
 export const CurrencyInput: React.FC<CurrencyInputProps> = ({
   id,
   label,
@@ -43,19 +29,12 @@ export const CurrencyInput: React.FC<CurrencyInputProps> = ({
   hint,
   required = false,
 }) => {
-  const [displayValue, setDisplayValue] = useState<string>(() =>
-    value > 0 ? formatRupiah(value) : ''
-  );
-
-  useEffect(() => {
-    setDisplayValue(value > 0 ? formatRupiah(value) : '');
-  }, [value]);
+  const displayValue = value > 0 ? formatRupiah(value) : '';
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;
     const numeric = parseRupiah(raw);
     onChange(numeric);
-    setDisplayValue(numeric > 0 ? formatRupiah(numeric) : '');
   };
 
   const addAmount = (delta: number) => {

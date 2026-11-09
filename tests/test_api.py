@@ -117,7 +117,7 @@ def test_submit_candidate_form_and_scoring_evaluation():
     for pii_key in ["full_name", "email_address", "phone_number", "gender", "religion", "birth_date"]:
         assert pii_key not in dossier
 
-    # Verifikasi HR endpoint dapat mengakses PII terisolasi
+    # Verifikasi HR endpoint dapat mengakses PII terisolasi (kontak resmi saja, tanpa atribut demografis)
     res_hr = client.get("/api/v1/hr/contact/APP-TEST-SUBMIT-001")
     assert res_hr.status_code == 200
     hr_pii = res_hr.json()
@@ -125,6 +125,9 @@ def test_submit_candidate_form_and_scoring_evaluation():
     assert hr_pii["full_name"] == "Rizky Pratama"
     assert hr_pii["email_address"] == "rizky.pratama@example.com"
     assert hr_pii["phone_number"] == "081388776655"
+    assert "gender" not in hr_pii
+    assert "religion" not in hr_pii
+    assert "birth_date" not in hr_pii
 
 
 def test_submit_multi_position_program_with_85_percent_fallback():

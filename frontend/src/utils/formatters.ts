@@ -9,6 +9,12 @@ export const formatRupiah = (val: number): string => {
   }).format(val);
 };
 
+export const parseRupiah = (str: string): number => {
+  const digitsOnly = str.replace(/[^\d]/g, '');
+  if (!digitsOnly) return 0;
+  return parseInt(digitsOnly, 10);
+};
+
 export const formatDurationMonths = (months: number): string => {
   if (!months || months <= 0) return 'Fresh Graduate';
   const years = Math.floor(months / 12);

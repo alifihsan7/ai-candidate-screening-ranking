@@ -23,9 +23,16 @@ app = FastAPI(
 )
 
 # CORS Policy
+ALLOWED_ORIGINS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -53,9 +60,12 @@ if FRONTEND_DIST.exists() and (FRONTEND_DIST / "index.html").exists():
 
     @app.get("/{full_path:path}", tags=["Frontend Web UI"])
     def serve_frontend_spa(full_path: str):
-        file_path = FRONTEND_DIST / full_path
-        if file_path.exists() and file_path.is_file():
-            return FileResponse(file_path)
+        try:
+            resolved = (FRONTEND_DIST / full_path).resolve()
+            if resolved.is_relative_to(FRONTEND_DIST.resolve()) and resolved.is_file():
+                return FileResponse(resolved)
+        except (ValueError, RuntimeError):
+            pass
         return FileResponse(FRONTEND_DIST / "index.html")
 else:
     @app.get("/", tags=["Root"])

@@ -3,7 +3,7 @@ import type {
   CandidateScoreDossier,
   JobPositionRequirement,
   MultiPositionProgramDossier,
-  QuarantinedPersonalInfo,
+  HRContactInfo,
 } from '../types';
 
 const API_BASE = '/api/v1';
@@ -211,15 +211,12 @@ export const FALLBACK_DOSSIERS: CandidateScoreDossier[] = [
   },
 ];
 
-export const FALLBACK_CONTACTS: Record<string, QuarantinedPersonalInfo> = {
+export const FALLBACK_CONTACTS: Record<string, HRContactInfo> = {
   'APP-BE-8891A': {
     candidate_id: 'APP-BE-8891A',
     full_name: 'Rizky Pratama, S.Kom.',
     phone_number: '081388776655',
     email_address: 'rizky.pratama@example.com',
-    birth_date: '1998-07-20',
-    gender: 'Laki-laki',
-    religion: 'Islam',
     social_media_links: ['https://linkedin.com/in/rizky-pratama-dev', 'https://github.com/rizkypratama'],
   },
   'APP-BA-7742B': {
@@ -227,9 +224,6 @@ export const FALLBACK_CONTACTS: Record<string, QuarantinedPersonalInfo> = {
     full_name: 'Dewi Kartika Sari, S.T.',
     phone_number: '081299887744',
     email_address: 'dewi.kartika@example.com',
-    birth_date: '1997-03-15',
-    gender: 'Perempuan',
-    religion: 'Islam',
     social_media_links: ['https://linkedin.com/in/dewi-kartika-ba'],
   },
   'APP-JDA-6523C': {
@@ -237,9 +231,6 @@ export const FALLBACK_CONTACTS: Record<string, QuarantinedPersonalInfo> = {
     full_name: 'Fajar Nugroho, S.Si.',
     phone_number: '085711223344',
     email_address: 'fajar.nugroho@example.com',
-    birth_date: '2001-11-08',
-    gender: 'Laki-laki',
-    religion: 'Kristen',
     social_media_links: ['https://linkedin.com/in/fajar-nugroho-data'],
   },
   'APP-MT-9014D': {
@@ -247,9 +238,6 @@ export const FALLBACK_CONTACTS: Record<string, QuarantinedPersonalInfo> = {
     full_name: 'Amalia Zahra, S.T.',
     phone_number: '081122334455',
     email_address: 'amalia.zahra@example.com',
-    birth_date: '2002-04-12',
-    gender: 'Perempuan',
-    religion: 'Islam',
     social_media_links: ['https://linkedin.com/in/amalia-zahra-itb'],
   },
   'APP-BE-4412E': {
@@ -257,16 +245,13 @@ export const FALLBACK_CONTACTS: Record<string, QuarantinedPersonalInfo> = {
     full_name: 'Hendra Gunawan',
     phone_number: '087812345678',
     email_address: 'hendra.gunawan@example.com',
-    birth_date: '2000-09-01',
-    gender: 'Laki-laki',
-    religion: 'Islam',
     social_media_links: [],
   },
 };
 
 // In-memory runtime dossiers cache for freshly submitted candidates during the session
 const localSubmittedDossiers: CandidateScoreDossier[] = [];
-const localQuarantinedPii: Record<string, QuarantinedPersonalInfo> = {};
+const localContactInfo: Record<string, HRContactInfo> = {};
 
 export async function fetchVacancies(): Promise<JobPositionRequirement[]> {
   try {
@@ -334,63 +319,29 @@ export async function extractDraftFromText(
 export async function submitCandidate(
   form: CandidateDigitalForm
 ): Promise<CandidateScoreDossier> {
-  // Store PII locally for simulated offline fallback
-  localQuarantinedPii[form.application_id] = {
-    candidate_id: form.application_id,
-    full_name: form.full_name || 'Kandidat Terdaftar',
-    phone_number: form.phone_number || '',
-    email_address: form.email_address || '',
-    birth_date: form.birth_date,
-    gender: form.gender,
-    religion: form.religion,
-    social_media_links: form.social_media_links || [],
-  };
+  const res = await fetch(`${API_BASE}/candidates/submit`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(form),
+  });
 
-  try {
-    const res = await fetch(`${API_BASE}/candidates/submit`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(form),
-    });
-
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.detail || `Gagal mengirim formulir (${res.status})`);
-    }
-
-    const dossier: CandidateScoreDossier = await res.json();
-    localSubmittedDossiers.unshift(dossier);
-    return dossier;
-  } catch (err) {
-    console.warn('API submission failed, constructing local client-side evaluation dossier fallback:', err);
-    // Construct valid client-side dossier if backend unreachable
-    const isHigh = form.skills.length >= 4 && form.educations[0]?.gpa >= 3.5;
-    const finalScore = isHigh ? 86 : 72;
-    const fallbackDossier: CandidateScoreDossier = {
-      application_id: form.application_id,
-      vacancy_id: form.vacancy_id,
-      final_score: finalScore,
-      visual_band: finalScore >= 80 ? 'Tinggi' : 'Sedang',
-      sub_scores: {
-        score_skills: isHigh ? 88 : 70,
-        score_experience: form.experiences.length > 0 ? 84 : 65,
-        score_education: form.educations[0]?.gpa >= 3.5 ? 90 : 75,
-        score_preference: 80,
-      },
-      resolved_campus_tier: 'TIER_1',
-      executive_summary: `Evaluasi terstruktur untuk ${form.vacancy_id}. Kandidat memiliki rekam jejak kompetensi relevan dan kesiapan kerja terverifikasi.`,
-      kelebihan: [
-        `Keahlian teknis diverifikasi (${form.skills.slice(0, 4).join(', ')})`,
-        `Pendidikan ${form.educations[0]?.degree_level} ${form.educations[0]?.major} IPK ${form.educations[0]?.gpa}`
-      ],
-      kekurangan: [
-        'Perlu pendalaman spesifik dalam proses asesmen teknis tahap 2'
-      ],
-      evaluation_stage: 'Seleksi',
-    };
-    localSubmittedDossiers.unshift(fallbackDossier);
-    return fallbackDossier;
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Gagal mengirim formulir (${res.status})`);
   }
+
+  const dossier: CandidateScoreDossier = await res.json();
+  localSubmittedDossiers.unshift(dossier);
+  if (form.full_name) {
+    localContactInfo[form.application_id] = {
+      candidate_id: form.application_id,
+      full_name: form.full_name,
+      phone_number: form.phone_number || '',
+      email_address: form.email_address || '',
+      social_media_links: form.social_media_links || [],
+    };
+  }
+  return dossier;
 }
 
 export async function submitMultiPosition(
@@ -398,72 +349,37 @@ export async function submitMultiPosition(
   positionIds: string[],
   evaluateAllAi: boolean = false
 ): Promise<MultiPositionProgramDossier> {
-  localQuarantinedPii[form.application_id] = {
-    candidate_id: form.application_id,
-    full_name: form.full_name || 'Kandidat Terdaftar',
-    phone_number: form.phone_number || '',
-    email_address: form.email_address || '',
-    birth_date: form.birth_date,
-    gender: form.gender,
-    religion: form.religion,
-    social_media_links: form.social_media_links || [],
-  };
-
   const payload = {
     candidate_form: form,
     position_ids: positionIds,
     evaluate_all_ai: evaluateAllAi,
   };
 
-  try {
-    const res = await fetch(`${API_BASE}/candidates/submit-multi`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
+  const res = await fetch(`${API_BASE}/candidates/submit-multi`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
 
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.detail || `Gagal mengirim formulir multi-posisi (${res.status})`);
-    }
-
-    const multiDossier: MultiPositionProgramDossier = await res.json();
-    if (multiDossier.primary_dossier) {
-      localSubmittedDossiers.unshift(multiDossier.primary_dossier);
-    }
-    return multiDossier;
-  } catch (err) {
-    console.warn('API multi-position failed, using client-side fallback:', err);
-    const score = 84;
-    const opt2Score = evaluateAllAi ? 80 : Math.round(0.85 * score);
-    const fallbackMulti: MultiPositionProgramDossier = {
-      application_id: form.application_id,
-      program_id: positionIds[0] || 'VAC-MT-IT-04',
-      primary_position_title: 'Management Trainee - Information Technology',
-      primary_score: score,
-      primary_visual_band: 'Tinggi',
-      ranked_options: [
-        {
-          position_title: 'Management Trainee - Information Technology',
-          score: score,
-          priority_level: 1,
-          is_fallback_score: false,
-          brief_rationale: 'Kandidat memenuhi kriteria kepemimpinan dan teknis program.',
-        },
-        {
-          position_title: 'Management Trainee - Commercial Strategy',
-          score: opt2Score,
-          priority_level: 2,
-          is_fallback_score: !evaluateAllAi,
-          brief_rationale: evaluateAllAi
-            ? 'Evaluasi komprehensif kemampuan komersial & strategi.'
-            : 'Perhitungan fallback deterministik 85% dari skor prioritas 1.',
-        },
-      ],
-      executive_summary: 'Kandidat multi-posisi berhasil dievaluasi dengan prioritas 1 dan 2.',
-    };
-    return fallbackMulti;
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Gagal mengirim formulir multi-posisi (${res.status})`);
   }
+
+  const multiDossier: MultiPositionProgramDossier = await res.json();
+  if (multiDossier.primary_dossier) {
+    localSubmittedDossiers.unshift(multiDossier.primary_dossier);
+  }
+  if (form.full_name) {
+    localContactInfo[form.application_id] = {
+      candidate_id: form.application_id,
+      full_name: form.full_name,
+      phone_number: form.phone_number || '',
+      email_address: form.email_address || '',
+      social_media_links: form.social_media_links || [],
+    };
+  }
+  return multiDossier;
 }
 
 export async function fetchDossiers(params?: {
@@ -544,7 +460,7 @@ export async function fetchDossierDetail(candidateId: string): Promise<Candidate
   throw new Error(`Dossier kandidat ${candidateId} tidak ditemukan.`);
 }
 
-export async function fetchQuarantinedContact(candidateId: string): Promise<QuarantinedPersonalInfo> {
+export async function fetchQuarantinedContact(candidateId: string): Promise<HRContactInfo> {
   try {
     const res = await fetch(`${API_BASE}/hr/contact/${encodeURIComponent(candidateId)}`);
     if (res.ok) {
@@ -554,8 +470,8 @@ export async function fetchQuarantinedContact(candidateId: string): Promise<Quar
     console.warn(`Falling back for HR contact access ${candidateId}:`, err);
   }
 
-  if (localQuarantinedPii[candidateId]) {
-    return localQuarantinedPii[candidateId];
+  if (localContactInfo[candidateId]) {
+    return localContactInfo[candidateId];
   }
 
   if (FALLBACK_CONTACTS[candidateId]) {
