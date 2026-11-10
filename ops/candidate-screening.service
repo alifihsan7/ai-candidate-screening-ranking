@@ -1,0 +1,22 @@
+[Unit]
+Description=Candidate Screening and Ranking Platform - Production Service (Port 8000)
+After=network.target
+
+[Service]
+Type=simple
+User=alifihsan
+Group=alifihsan
+WorkingDirectory=/home/alifihsan/ai-candidate-screening-ranking
+Environment=PATH=/home/alifihsan/ai-candidate-screening-ranking/.venv/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PYTHONPATH=/home/alifihsan/ai-candidate-screening-ranking
+EnvironmentFile=-/home/alifihsan/ai-candidate-screening-ranking/.env
+ExecStart=/home/alifihsan/ai-candidate-screening-ranking/.venv/bin/uvicorn src.api.main:app --host 0.0.0.0 --port 8000 --workers 2 --proxy-headers --forwarded-allow-ips=* --access-log
+Restart=always
+RestartSec=5s
+
+# Security and Resource Constraints
+LimitNOFILE=65536
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
