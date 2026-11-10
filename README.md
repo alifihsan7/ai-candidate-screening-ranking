@@ -90,7 +90,32 @@ For multi-role application programs (e.g., Management Trainee, Multi-Track Openi
 
 ## 🚀 Technology Stack
 
-- **Backend:** FastAPI / Python 3.12, Pydantic v2, PostgreSQL
-- **Verification & LLM Engine:** TypeSafe SDK (`api.typesafe.ai`) / Jev System One
-- **Document & Ingestion:** Multi-format parser (PDF, DOCX) with form extraction mapping
-- **Architecture:** Decoupled, modular, and privacy-preserving
+- **Backend:** FastAPI, Python 3.12, Pydantic v2
+- **Frontend:** React 19, TypeScript, Tailwind CSS, Vite (Clean tactile surfaces, WCAG AAA contrast, zero AI gradients)
+- **Testing & Verification:** Pytest (Unit & Integration, 29 tests), Playwright (E2E Headless Browser Automation, 4 suites)
+- **Document & Ingestion:** Multi-format parser (`pypdf`, `pymupdf`, `python-docx`) with draft form extraction mapping
+- **Architecture:** Decoupled, modular, form-first, and privacy-preserving PII quarantine
+
+---
+
+## 🧪 Testing & Execution
+
+### 1. Run Unit & Integration Tests (Backend & Domain)
+```bash
+pytest -v tests/
+```
+
+### 2. Run End-to-End Browser Tests (Playwright)
+```bash
+# In frontend directory
+npx playwright test
+```
+
+### 3. Run Application Server (Single-Port Production Parity)
+```bash
+python scripts/run_server.py
+# Server active at http://127.0.0.1:8000
+# - Applicant Portal & HR Dashboard: http://127.0.0.1:8000/
+# - Interactive Swagger API Docs: http://127.0.0.1:8000/docs
+# - Health Endpoint: http://127.0.0.1:8000/health
+```

@@ -1,0 +1,182 @@
+import { test, expect } from '@playwright/test';
+
+test.describe('Universal Candidate Screening & Ranking Platform - E2E Test Suite', () => {
+  test.beforeEach(async ({ page }) => {
+    // Navigate to homepage served by FastAPI
+    await page.goto('/');
+  });
+
+  test('TC-01: App Header, Branding & Vacancy Selection', async ({ page }) => {
+    // Check navigation brand header (strictly without legacy company markers)
+    await expect(page.locator('header')).toBeVisible();
+    await expect(page.getByText('CANDIDATE RANKING')).toBeVisible();
+    await expect(page.getByText('CSR-ENGINE-2026')).toBeVisible();
+
+    // Check vacancy list loaded from backend
+    await expect(page.getByText('Pilihan Lowongan Kerja Aktif')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Backend Developer' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Business Analyst' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Junior Data Analyst' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Management Trainee - Information Technology' })).toBeVisible();
+  });
+
+  test('TC-02: Form-First Applicant Flow with Preset CV Extraction and Submission', async ({ page }) => {
+    // 1. Select Backend Developer position (click the card)
+    await page.getByRole('heading', { name: 'Backend Developer' }).click();
+
+    // Advance to Step 2: Ekstraksi CV
+    const nextStepBtn = page.getByRole('button', { name: /Lanjut ke Unggah CV/i });
+    await expect(nextStepBtn).toBeVisible();
+    await nextStepBtn.click();
+
+    // 2. Click Preset Sample CV for Backend Developer
+    const presetButton = page.getByRole('button', { name: /Backend Developer \(Senior Golang\)/i });
+    await expect(presetButton).toBeVisible();
+    await presetButton.click();
+
+    // 3. Digital Form should become active
+    await expect(page.getByText(/Draf Formulir Digital Kandidat/i)).toBeVisible();
+    await expect(page.getByText('Karantina Data Pribadi (Anti-Bias PII Quarantine Gate)')).toBeVisible();
+
+    // Verify extracted values pre-filled in digital form
+    const nameInput = page.locator('input[placeholder*="Rizky Pratama"]');
+    await expect(nameInput).toHaveValue(/Rizky Pratama/i);
+
+    const emailInput = page.locator('input[placeholder*="rizky@example.com"]');
+    await expect(emailInput).toHaveValue(/rizky\.pratama@example\.com/i);
+
+    const campusInput = page.locator('input[placeholder*="Universitas Indonesia / ITB"]');
+    await expect(campusInput).toHaveValue(/Universitas Indonesia/i);
+
+    // 4. Submit Candidate Form
+    const submitBtn = page.getByRole('button', { name: /Konfirmasi & Kirim Lamaran/i });
+    await expect(submitBtn).toBeEnabled();
+    await submitBtn.click();
+
+    // 5. Submission Receipt Modal
+    await expect(page.getByText('Tanda Terima Pendaftaran Resmi')).toBeVisible();
+    await expect(page.getByText('Lamaran Berhasil Didaftarkan')).toBeVisible();
+    await expect(page.getByText('SELEKSI', { exact: true })).toBeVisible();
+
+    // Verify PII quarantine assurance in receipt
+    await expect(page.getByText(/brankas karantina PII/i)).toBeVisible();
+
+    // 6. Navigate to HR Dashboard from Receipt Modal
+    const goToHrBtn = page.getByRole('button', { name: /Buka Dashboard Leaderboard HR/i });
+    await expect(goToHrBtn).toBeVisible();
+    await goToHrBtn.click();
+
+    // Verify HR Dashboard is displayed
+    await expect(page.getByText('Leaderboard Hasil Evaluasi & Screening HR')).toBeVisible();
+  });
+
+  test('TC-03: HR Leaderboard, Anti-Bias Privacy Audit, and Protected PII Contact Access', async ({ page }) => {
+    // 1. Switch to HR Dashboard tab
+    const hrTab = page.getByRole('button', { name: /Dashboard HR/i });
+    await hrTab.click();
+
+    // 2. Check Leaderboard Table
+    await expect(page.getByText('Leaderboard Hasil Evaluasi & Screening HR')).toBeVisible();
+    const table = page.locator('table');
+    await expect(table).toBeVisible();
+
+    // Verify table columns exist with actual component header labels
+    await expect(page.getByRole('columnheader', { name: 'Rank' })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'ID Pelamar (Anonim)' })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Visual Band' })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Skor Akhir (0-100)' })).toBeVisible();
+
+    // Anti-Bias verification: No candidate personal contact info in main leaderboard table
+    const tableText = await table.innerText();
+    expect(tableText).not.toContain('@example.com');
+    expect(tableText).not.toContain('081388776655');
+
+    // 3. Open Dossier for first candidate using button with name 'Dossier'
+    const viewDossierBtn = page.getByRole('button', { name: 'Dossier' }).first();
+    await expect(viewDossierBtn).toBeVisible();
+    await viewDossierBtn.click();
+
+    // 4. Dossier Modal Verification
+    await expect(page.getByText(/Dossier Penilaian Kualifikasi:/i)).toBeVisible();
+    await expect(page.getByText(/Breakdown Evaluasi 4-Dimensi/i)).toBeVisible();
+    await expect(page.getByText('1. Keahlian & Stack')).toBeVisible();
+    await expect(page.getByText('2. Pengalaman Kerja')).toBeVisible();
+    await expect(page.getByText('3. Pendidikan & IPK')).toBeVisible();
+    await expect(page.getByText('4. Preferensi & Gaji')).toBeVisible();
+
+    // Verify Strengths (Kelebihan) section
+    await expect(page.getByText(/Keunggulan & Kekuatan Utama/i)).toBeVisible();
+
+    // 5. Protected HR Contact Access
+    const unlockContactBtn = page.getByRole('button', { name: /Buka Data Kontak HR/i });
+    await expect(unlockContactBtn).toBeVisible();
+    await unlockContactBtn.click();
+
+    // Verify PII is successfully revealed inside protected drawer
+    await expect(page.getByText('NAMA LENGKAP PELAMAR:')).toBeVisible();
+    await expect(page.getByText('WHATSAPP / NO. TELEPON:')).toBeVisible();
+    await expect(page.getByText('ALAMAT EMAIL:')).toBeVisible();
+
+    // 6. Close Modal
+    const closeBtn = page.getByLabel('Tutup Dossier');
+    await closeBtn.click();
+    await expect(page.getByText(/Dossier Penilaian Kualifikasi:/i)).not.toBeVisible();
+  });
+
+  test('TC-04: Multi-Position Trainee Selection and Fallback Scoring Flow', async ({ page }) => {
+    // 1. Select Management Trainee position (program with multi-position support)
+    await page.getByRole('heading', { name: 'Management Trainee - Information Technology' }).click();
+
+    // Advance to Step 2: Ekstraksi CV
+    const nextStepBtn = page.getByRole('button', { name: /Lanjut ke Unggah CV/i });
+    await expect(nextStepBtn).toBeVisible();
+    await nextStepBtn.click();
+
+    // 2. Click manual form filling
+    const manualBtn = page.getByRole('button', { name: /Isi Formulir Manual Tanpa CV/i });
+    await expect(manualBtn).toBeVisible();
+    await manualBtn.click();
+
+    // 3. Verify Multi-Position section is visible
+    await expect(page.getByText('7. Pengaturan Multi-Posisi Program (Khusus Jalur Trainee)')).toBeVisible();
+
+    // Priority 1 is locked to MT-IT
+    await expect(page.getByText('Prioritas #1')).toBeVisible();
+
+    // Fill minimum required fields
+    const nameInput = page.locator('input[placeholder*="Rizky Pratama"]');
+    await nameInput.fill('Alif Ihsan');
+
+    const emailInput = page.locator('input[placeholder*="rizky@example.com"]');
+    await emailInput.fill('alif.trainee@example.com');
+
+    const phoneInput = page.locator('input[placeholder*="081234567890"]');
+    await phoneInput.fill('081234567890');
+
+    const domicileInput = page.locator('input[placeholder*="Jakarta Selatan"]');
+    await domicileInput.fill('Jakarta Selatan');
+
+    const campusInput = page.locator('input[placeholder*="Universitas Indonesia / ITB"]');
+    await campusInput.fill('Institut Teknologi Bandung');
+
+    const majorInput = page.locator('input[placeholder*="Teknik Informatika"]');
+    await majorInput.fill('Teknik Informatika');
+
+    // Experience section: fill or remove empty placeholder experience
+    const companyInput = page.locator('input[placeholder*="PT Solusi Cloud"]');
+    if (await companyInput.isVisible()) {
+      await companyInput.fill('PT Nusantara Solusi');
+      await page.locator('input[placeholder*="Backend Engineer"]').fill('Management Trainee Intern');
+      await page.locator('textarea[placeholder*="Deskripsikan teknologi"]').fill('Membantu koordinasi pengujian integrasi sistem.');
+    }
+
+    // Submit Multi-Position Form
+    const submitBtn = page.getByRole('button', { name: /Konfirmasi & Kirim Lamaran/i });
+    await submitBtn.click();
+
+    // Verify Receipt Modal appears
+    await expect(page.getByText('Lamaran Berhasil Didaftarkan')).toBeVisible();
+    await expect(page.getByText('SELEKSI', { exact: true })).toBeVisible();
+    await expect(page.getByText(/brankas karantina PII/i)).toBeVisible();
+  });
+});
