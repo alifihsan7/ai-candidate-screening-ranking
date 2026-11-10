@@ -154,25 +154,25 @@ export const CvExtractorDropzone: React.FC<CvExtractorDropzoneProps> = ({
   return (
     <div className="space-y-4">
       {/* Tab Switcher: Upload File vs Paste Text */}
-      <div className="flex items-center justify-between border-b border-tig-border pb-3">
+      <div className="flex items-center justify-between border-b border-[#D5DFD9] pb-3">
         <div>
-          <h2 className="text-lg font-bold text-white flex items-center gap-2">
-            <UploadCloud className="w-5 h-5 text-sky-400" />
+          <h2 className="text-lg font-bold text-[#13221C] flex items-center gap-2">
+            <UploadCloud className="w-5 h-5 text-[#1B4938]" />
             <span>Ekstraksi CV Dokumen ke Draf Digital</span>
           </h2>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <p className="text-xs text-[#385145] mt-0.5">
             Sistem otomatis memetakan isi CV ke draf formulir. Anda dapat meninjau dan merevisi seluruh isian sebelum konfirmasi submit.
           </p>
         </div>
 
-        <div className="flex items-center p-0.5 rounded-lg bg-tig-surfaceElevated border border-tig-border text-xs">
+        <div className="flex items-center p-0.5 rounded-lg bg-[#EBF1EE] border border-[#D5DFD9] text-xs">
           <button
             type="button"
             onClick={() => setActiveTab('upload')}
-            className={`px-3 py-1 rounded-md font-medium transition-colors ${
+            className={`px-3 py-1 rounded-md font-semibold transition-colors ${
               activeTab === 'upload'
-                ? 'bg-slate-800 text-white shadow-sm'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-[#1B4938] text-white shadow-tactile'
+                : 'text-[#2D4439] hover:text-[#13221C]'
             }`}
           >
             Upload PDF/Word
@@ -180,10 +180,10 @@ export const CvExtractorDropzone: React.FC<CvExtractorDropzoneProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('paste')}
-            className={`px-3 py-1 rounded-md font-medium transition-colors ${
+            className={`px-3 py-1 rounded-md font-semibold transition-colors ${
               activeTab === 'paste'
-                ? 'bg-slate-800 text-white shadow-sm'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-[#1B4938] text-white shadow-tactile'
+                : 'text-[#2D4439] hover:text-[#13221C]'
             }`}
           >
             Paste Teks Mentah
@@ -193,28 +193,28 @@ export const CvExtractorDropzone: React.FC<CvExtractorDropzoneProps> = ({
 
       {/* Error alert */}
       {errorMessage && (
-        <div className="p-3 rounded-lg bg-rose-950/40 border border-rose-800/60 text-rose-300 text-xs flex items-center gap-2.5">
-          <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-400" />
+        <div className="p-3 rounded-lg bg-[#FCEBEB] border border-[#F6C1C1] text-[#8C1819] text-xs flex items-center gap-2.5 shadow-tactile-sm">
+          <AlertCircle className="w-4 h-4 flex-shrink-0 text-[#9E2A2B]" />
           <span>{errorMessage}</span>
         </div>
       )}
 
       {/* Processing State Overlay / Card */}
       {isProcessing ? (
-        <div className="p-8 rounded-xl border border-sky-500/50 bg-tig-surfaceCard text-center space-y-4 shadow-tactile-lg">
-          <div className="w-12 h-12 mx-auto rounded-full bg-sky-500/10 border border-sky-500/30 flex items-center justify-center animate-pulse">
-            <Cpu className="w-6 h-6 text-sky-400 animate-spin" />
+        <div className="p-8 rounded-xl border border-[#BBE5CD] bg-[#FCFDFC] text-center space-y-4 shadow-tactile-lg">
+          <div className="w-12 h-12 mx-auto rounded-full bg-[#EBF6EF] border border-[#BBE5CD] flex items-center justify-center animate-pulse">
+            <Cpu className="w-6 h-6 text-[#1B4938] animate-spin" />
           </div>
           <div>
-            <h4 className="text-sm font-bold text-white mb-1">
+            <h4 className="text-sm font-bold text-[#13221C] mb-1">
               Engine Ekstraksi Sedang Memproses CV...
             </h4>
-            <p className="text-xs font-mono text-sky-400">
+            <p className="text-xs font-mono text-[#1B6C47]">
               {processStep || 'Menganalisis dokumen terstruktur...'}
             </p>
           </div>
-          <div className="w-64 h-1.5 mx-auto rounded-full bg-slate-800 overflow-hidden">
-            <div className="h-full bg-sky-500 rounded-full animate-[progress_1.5s_ease-in-out_infinite]" />
+          <div className="w-64 h-1.5 mx-auto rounded-full bg-[#EBF1EE] overflow-hidden">
+            <div className="h-full bg-[#1B4938] rounded-full animate-[progress_1.5s_ease-in-out_infinite]" />
           </div>
         </div>
       ) : activeTab === 'upload' ? (
@@ -229,8 +229,8 @@ export const CvExtractorDropzone: React.FC<CvExtractorDropzoneProps> = ({
           onClick={() => fileInputRef.current?.click()}
           className={`p-8 rounded-xl border-2 border-dashed text-center cursor-pointer transition-all duration-150 flex flex-col items-center justify-center gap-3 ${
             isDragging
-              ? 'border-sky-500 bg-sky-950/30 ring-4 ring-sky-500/10'
-              : 'border-slate-700/80 hover:border-slate-500 bg-tig-surfaceCard/70 hover:bg-tig-surfaceCard'
+              ? 'border-[#1B4938] bg-[#EBF6EF] ring-4 ring-[#1B4938]/10'
+              : 'border-[#D5DFD9] hover:border-[#1B4938] bg-[#FCFDFC] hover:bg-[#F5F8F6] shadow-tactile-sm'
           }`}
         >
           <input
@@ -245,29 +245,29 @@ export const CvExtractorDropzone: React.FC<CvExtractorDropzoneProps> = ({
             }}
           />
 
-          <div className="w-12 h-12 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 group-hover:scale-105 transition-transform">
-            <FileUp className="w-6 h-6 text-sky-400" />
+          <div className="w-12 h-12 rounded-xl bg-[#EBF1EE] border border-[#D5DFD9] flex items-center justify-center text-[#1B4938] group-hover:scale-105 transition-transform">
+            <FileUp className="w-6 h-6 text-[#1B4938]" />
           </div>
 
           <div>
-            <p className="text-sm font-semibold text-slate-100">
+            <p className="text-sm font-bold text-[#13221C]">
               Klik untuk pilih berkas CV atau drag &amp; drop ke sini
             </p>
-            <p className="text-xs text-slate-400 mt-1">
-              Mendukung format berkas <span className="font-mono text-sky-400">PDF (.pdf)</span> dan{' '}
-              <span className="font-mono text-sky-400">Word (.docx)</span> hingga 10MB
+            <p className="text-xs text-[#385145] mt-1">
+              Mendukung format berkas <span className="font-mono text-[#1B4938] font-semibold">PDF (.pdf)</span> dan{' '}
+              <span className="font-mono text-[#1B4938] font-semibold">Word (.docx)</span> hingga 10MB
             </p>
           </div>
 
-          <div className="inline-flex items-center gap-2 text-xs text-slate-400 bg-tig-surface px-3 py-1 rounded-full border border-slate-800">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+          <div className="inline-flex items-center gap-2 text-xs text-[#124B2E] bg-[#EBF6EF] px-3 py-1 rounded-full border border-[#BBE5CD]">
+            <CheckCircle2 className="w-3.5 h-3.5 text-[#1B6C47]" />
             <span>Format CV Anda langsung dikonversi menjadi draf digital terstruktur</span>
           </div>
         </div>
       ) : (
         /* Paste Raw Text */
-        <div className="p-4 rounded-xl border border-slate-700 bg-tig-surfaceCard space-y-3">
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+        <div className="p-4 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-3 shadow-tactile-sm">
+          <label className="block text-xs font-semibold uppercase tracking-wider text-[#13221C]">
             Tempelkan Teks CV Lengkap:
           </label>
           <textarea
@@ -275,14 +275,14 @@ export const CvExtractorDropzone: React.FC<CvExtractorDropzoneProps> = ({
             value={rawText}
             onChange={(e) => setRawText(e.target.value)}
             placeholder="Salin teks dari berkas CV Anda (nama, email, riwayat pendidikan, pengalaman kerja, keahlian) dan tempelkan di sini..."
-            className="w-full rounded-lg bg-tig-surfaceElevated border border-slate-700 p-3 text-sm text-slate-100 placeholder-slate-500 font-mono focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
+            className="w-full rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] p-3 text-sm text-[#13221C] placeholder-[#768F83] font-mono focus:border-[#1B4938] focus:ring-1 focus:ring-[#1B4938] outline-none"
           />
           <div className="flex justify-end">
             <button
               type="button"
               onClick={() => handleTextExtract()}
               disabled={!rawText.trim()}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:bg-slate-800 text-white text-xs font-semibold transition-colors shadow-tactile disabled:text-slate-500 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1B4938] hover:bg-[#265B46] disabled:bg-[#EBF1EE] text-white text-xs font-semibold transition-colors shadow-tactile disabled:text-[#768F83] disabled:cursor-not-allowed"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>Ekstrak Teks ke Draf Formulir</span>
@@ -292,16 +292,16 @@ export const CvExtractorDropzone: React.FC<CvExtractorDropzoneProps> = ({
       )}
 
       {/* Quick Test: 1-Click Sample CV Presets */}
-      <div className="p-3.5 rounded-xl border border-slate-800 bg-tig-surfaceElevated/60 space-y-2">
+      <div className="p-3.5 rounded-xl border border-[#D5DFD9] bg-[#EBF1EE] space-y-2 shadow-tactile-sm">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+          <span className="text-xs font-semibold text-[#13221C] flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5 text-[#8A4C05]" />
             <span>Atau Muat Cepat Contoh CV Terverifikasi (1-Click Test):</span>
           </span>
           <button
             type="button"
             onClick={onSkipToManual}
-            className="text-xs text-sky-400 hover:text-sky-300 flex items-center gap-1 hover:underline"
+            className="text-xs text-[#1B4938] hover:text-[#265B46] font-semibold flex items-center gap-1 hover:underline"
           >
             <span>Isi Formulir Manual Tanpa CV</span>
             <ArrowRight className="w-3 h-3" />
@@ -317,13 +317,13 @@ export const CvExtractorDropzone: React.FC<CvExtractorDropzoneProps> = ({
                 setRawText(preset.text);
                 handleTextExtract(preset.text);
               }}
-              className="p-2.5 rounded-lg border border-slate-700/80 bg-tig-surfaceCard hover:border-sky-500/50 hover:bg-slate-800/80 text-left transition-all duration-100 group"
+              className="p-2.5 rounded-lg border border-[#D5DFD9] bg-[#FCFDFC] hover:border-[#1B4938] hover:bg-[#F5F8F6] text-left transition-all duration-100 group shadow-tactile-sm"
             >
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200 group-hover:text-sky-300">
-                <FileText className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-400" />
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#13221C] group-hover:text-[#1B4938]">
+                <FileText className="w-3.5 h-3.5 text-[#2D4439] group-hover:text-[#1B4938]" />
                 <span className="truncate">{preset.label}</span>
               </div>
-              <span className="text-[11px] font-mono text-slate-400 block mt-1 truncate">
+              <span className="text-[11px] font-mono text-[#385145] block mt-1 truncate">
                 {preset.source}
               </span>
             </button>

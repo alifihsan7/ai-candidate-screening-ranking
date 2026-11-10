@@ -37,34 +37,34 @@ export const getVisualBandColor = (
   switch (band) {
     case 'Tinggi':
       return {
-        bg: 'bg-emerald-950/60',
-        text: 'text-emerald-300',
-        border: 'border-emerald-700/60',
-        dot: 'bg-emerald-400',
-        glow: 'shadow-[0_0_12px_rgba(16,185,129,0.2)]',
+        bg: 'bg-[#EBF6EF]',
+        text: 'text-[#124B2E]',
+        border: 'border-[#BBE5CD]',
+        dot: 'bg-[#1B6C47]',
+        glow: 'shadow-tactile-sm',
       };
     case 'Sedang':
       return {
-        bg: 'bg-amber-950/60',
-        text: 'text-amber-300',
-        border: 'border-amber-700/60',
-        dot: 'bg-amber-400',
-        glow: 'shadow-[0_0_12px_rgba(245,158,11,0.2)]',
+        bg: 'bg-[#FEF6E8]',
+        text: 'text-[#7A3E02]',
+        border: 'border-[#F8D8A7]',
+        dot: 'bg-[#8A4C05]',
+        glow: 'shadow-tactile-sm',
       };
     case 'Rendah':
       return {
-        bg: 'bg-slate-900/80',
-        text: 'text-slate-400',
-        border: 'border-slate-700/60',
-        dot: 'bg-slate-500',
-        glow: 'shadow-none',
+        bg: 'bg-[#FCEBEB]',
+        text: 'text-[#8C1819]',
+        border: 'border-[#F6C1C1]',
+        dot: 'bg-[#9E2A2B]',
+        glow: 'shadow-tactile-sm',
       };
     default:
       return {
-        bg: 'bg-slate-900/60',
-        text: 'text-slate-400',
-        border: 'border-slate-800',
-        dot: 'bg-slate-600',
+        bg: 'bg-[#EBF1EE]',
+        text: 'text-[#2D4439]',
+        border: 'border-[#D5DFD9]',
+        dot: 'bg-[#40564D]',
         glow: 'shadow-none',
       };
   }
@@ -77,31 +77,31 @@ export const getCampusTierMeta = (
     case 'TIER_1':
       return {
         label: 'Tier 1 (Top Target)',
-        badgeClass: 'bg-sky-950/70 text-sky-300 border-sky-700/60',
+        badgeClass: 'bg-[#E6F4EA] text-[#0E432B] border-[#A5D6B6]',
         desc: 'Perguruan Tinggi Klaster Unggulan Nasional',
       };
     case 'TIER_2':
       return {
         label: 'Tier 2 (Mitra)',
-        badgeClass: 'bg-slate-800 text-slate-300 border-slate-700',
+        badgeClass: 'bg-[#EBF1EE] text-[#2D4439] border-[#D5DFD9]',
         desc: 'Perguruan Tinggi Akreditasi Unggul',
       };
     case 'TIER_3':
       return {
         label: 'Tier 3 (Reguler)',
-        badgeClass: 'bg-zinc-900 text-zinc-400 border-zinc-800',
+        badgeClass: 'bg-[#F5F8F6] text-[#385145] border-[#E2E9E5]',
         desc: 'Perguruan Tinggi Terakreditasi Baik Sekali',
       };
     case 'NEUTRALIZED':
       return {
         label: 'Netral (Non-Bias)',
-        badgeClass: 'bg-emerald-950/40 text-emerald-300 border-emerald-800/40',
+        badgeClass: 'bg-[#EBF6EF] text-[#124B2E] border-[#BBE5CD]',
         desc: 'Lowongan ini menerapkan evaluasi bebas pembobotan kampus',
       };
     default:
       return {
         label: 'Unlisted',
-        badgeClass: 'bg-slate-900 text-slate-400 border-slate-800',
+        badgeClass: 'bg-[#F5F8F6] text-[#385145] border-[#D5DFD9]',
         desc: 'Institusi di luar daftar tier utama',
       };
   }
@@ -112,16 +112,16 @@ export const getRecruitmentStageBadge = (
 ): { label: string; badgeClass: string } => {
   switch (stage) {
     case 'Seleksi':
-      return { label: 'Tahap 1: Seleksi Berkas', badgeClass: 'bg-sky-950/60 text-sky-300 border-sky-800/60' };
+      return { label: 'Tahap 1: Seleksi Berkas', badgeClass: 'bg-[#EBF6EF] text-[#124B2E] border-[#BBE5CD]' };
     case 'Asesmen':
-      return { label: 'Tahap 2: Asesmen Kompetensi', badgeClass: 'bg-purple-950/60 text-purple-300 border-purple-800/60' };
+      return { label: 'Tahap 2: Asesmen Kompetensi', badgeClass: 'bg-[#FEF6E8] text-[#7A3E02] border-[#F8D8A7]' };
     case 'Interview':
-      return { label: 'Tahap 3: Wawancara Panel', badgeClass: 'bg-amber-950/60 text-amber-300 border-amber-800/60' };
+      return { label: 'Tahap 3: Wawancara Panel', badgeClass: 'bg-[#E6F4EA] text-[#0E432B] border-[#A5D6B6]' };
     case 'SPK':
-      return { label: 'Tahap 4: Penawaran Kontrak (SPK)', badgeClass: 'bg-emerald-950/60 text-emerald-300 border-emerald-800/60' };
+      return { label: 'Tahap 4: Penawaran Kontrak (SPK)', badgeClass: 'bg-[#EBF6EF] text-[#124B2E] border-[#BBE5CD]' };
     case 'Ditolak':
-      return { label: 'Tidak Lolos Kualifikasi', badgeClass: 'bg-rose-950/60 text-rose-300 border-rose-800/60' };
+      return { label: 'Tidak Lolos Kualifikasi', badgeClass: 'bg-[#FCEBEB] text-[#8C1819] border-[#F6C1C1]' };
     default:
-      return { label: stage, badgeClass: 'bg-slate-900 text-slate-300 border-slate-800' };
+      return { label: stage, badgeClass: 'bg-[#EBF1EE] text-[#2D4439] border-[#D5DFD9]' };
   }
 };

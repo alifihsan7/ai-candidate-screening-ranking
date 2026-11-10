@@ -59,28 +59,28 @@ export const TagInput: React.FC<TagInputProps> = ({
         <div className="flex items-center justify-between">
           <label
             htmlFor={id}
-            className="block text-xs font-semibold uppercase tracking-wider text-slate-300"
+            className="block text-xs font-semibold uppercase tracking-wider text-[#13221C]"
           >
-            {label} {required && <span className="text-rose-400">*</span>}
+            {label} {required && <span className="text-[#8C1819]">*</span>}
           </label>
-          <span className="text-[11px] font-mono text-slate-400">
+          <span className="text-[11px] font-mono text-[#385145]">
             {tags.length} skill terdaftar
           </span>
         </div>
       )}
 
       {/* Main Tag Container */}
-      <div className="min-h-[46px] p-1.5 rounded-lg border border-slate-700/80 bg-tig-surfaceCard hover:border-slate-600 focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20 transition-all flex flex-wrap items-center gap-1.5">
+      <div className="min-h-[46px] p-1.5 rounded-lg border border-[#D5DFD9] bg-[#FCFDFC] hover:border-[#1B4938] focus-within:border-[#1B4938] focus-within:ring-2 focus-within:ring-[#1B4938]/15 transition-all flex flex-wrap items-center gap-1.5 shadow-tactile-sm">
         {tags.map((tag, idx) => (
           <span
             key={`${tag}-${idx}`}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-mono font-medium bg-sky-950/60 text-sky-200 border border-sky-800/60 shadow-sm"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-mono font-semibold bg-[#EBF6EF] text-[#124B2E] border border-[#BBE5CD] shadow-tactile-sm"
           >
             <span>{tag}</span>
             <button
               type="button"
               onClick={() => removeTag(idx)}
-              className="text-sky-400 hover:text-white p-0.5 rounded hover:bg-sky-800/40 transition-colors"
+              className="text-[#1B6C47] hover:text-[#8C1819] p-0.5 rounded hover:bg-[#BBE5CD]/40 transition-colors"
               aria-label={`Hapus ${tag}`}
             >
               <X className="w-3 h-3" />
@@ -96,17 +96,17 @@ export const TagInput: React.FC<TagInputProps> = ({
           onKeyDown={handleKeyDown}
           onBlur={() => inputValue && addTag(inputValue)}
           placeholder={tags.length === 0 ? placeholder : 'Tambah lagi...'}
-          className="flex-1 min-w-[130px] bg-transparent text-sm text-slate-100 placeholder-slate-500 px-2 py-1 outline-none"
+          className="flex-1 min-w-[130px] bg-transparent text-sm text-[#13221C] placeholder-[#768F83] px-2 py-1 outline-none"
         />
       </div>
 
-      {hint && <p className="text-xs text-slate-400">{hint}</p>}
+      {hint && <p className="text-xs text-[#385145]">{hint}</p>}
 
       {/* Quick Suggestions from Position Requirements */}
       {remainingSuggestions.length > 0 && (
         <div className="pt-1">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400 mb-1.5">
-            <Sparkles className="w-3 h-3 text-amber-400" />
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#385145] mb-1.5">
+            <Sparkles className="w-3 h-3 text-[#8A4C05]" />
             <span>Rekomendasi Kompetensi Lowongan (Klik untuk menambahkan):</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -115,9 +115,9 @@ export const TagInput: React.FC<TagInputProps> = ({
                 key={sug}
                 type="button"
                 onClick={() => addTag(sug)}
-                className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/80 transition-colors"
+                className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded bg-[#EBF1EE] hover:bg-[#D5DFD9] text-[#2D4439] hover:text-[#13221C] border border-[#D5DFD9] transition-colors shadow-tactile-sm"
               >
-                <Plus className="w-2.5 h-2.5 text-sky-400" />
+                <Plus className="w-2.5 h-2.5 text-[#1B4938]" />
                 <span>{sug}</span>
               </button>
             ))}

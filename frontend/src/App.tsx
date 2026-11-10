@@ -247,7 +247,7 @@ export function App() {
   }, [dossiers, hrVacancyFilter, selectedBand, minScore, searchQuery]);
 
   return (
-    <div className="min-h-screen bg-tig-surface text-slate-100 flex flex-col font-sans selection:bg-sky-500/30 selection:text-sky-200">
+    <div className="min-h-screen bg-[#F2F5F3] text-[#13221C] flex flex-col font-sans selection:bg-[#1B4938]/15 selection:text-[#13221C]">
       {/* Global Anti-Slop Navbar */}
       <Navbar
         activePortal={activePortal}
@@ -261,14 +261,14 @@ export function App() {
           <div
             className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border shadow-tactile-lg text-xs font-semibold ${
               toast.type === 'success'
-                ? 'bg-emerald-950/90 text-emerald-300 border-emerald-700/80'
-                : 'bg-rose-950/90 text-rose-300 border-rose-700/80'
+                ? 'bg-[#EBF6EF] text-[#124B2E] border-[#BBE5CD]'
+                : 'bg-[#FCEBEB] text-[#8C1819] border-[#F6C1C1]'
             }`}
           >
             {toast.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              <CheckCircle2 className="w-4 h-4 text-[#1B6C47]" />
             ) : (
-              <AlertCircle className="w-4 h-4 text-rose-400" />
+              <AlertCircle className="w-4 h-4 text-[#9E2A2B]" />
             )}
             <span>{toast.message}</span>
           </div>
@@ -279,8 +279,8 @@ export function App() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {isLoadingVacancies ? (
           <div className="flex flex-col items-center justify-center p-16 space-y-3">
-            <div className="w-8 h-8 border-2 border-sky-500/20 border-t-sky-500 rounded-full animate-spin" />
-            <p className="text-xs font-mono text-slate-400">Memuat konfigurasi formasi lowongan...</p>
+            <div className="w-8 h-8 border-2 border-[#1B4938]/20 border-t-[#1B4938] rounded-full animate-spin" />
+            <p className="text-xs font-mono text-[#385145]">Memuat konfigurasi formasi lowongan...</p>
           </div>
         ) : activePortal === 'applicant' ? (
           /* ========================================================
@@ -288,36 +288,36 @@ export function App() {
              ======================================================== */
           <div className="space-y-6">
             {/* Applicant Flow Stepper */}
-            <div className="p-3 rounded-xl border border-tig-border bg-tig-surfaceElevated flex items-center justify-between overflow-x-auto text-xs font-mono">
+            <div className="p-2.5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] flex items-center justify-between overflow-x-auto text-xs font-mono shadow-tactile-sm">
               <button
                 type="button"
                 onClick={() => setApplicantStep('select-vacancy')}
                 className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${
                   applicantStep === 'select-vacancy'
-                    ? 'bg-sky-600 text-white font-bold shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-[#1B4938] text-white font-bold shadow-tactile'
+                    : 'text-[#2D4439] hover:text-[#13221C] hover:bg-[#EBF1EE]'
                 }`}
               >
                 <Briefcase className="w-4 h-4" />
                 <span>1. Pilih Formasi</span>
               </button>
 
-              <ArrowRight className="w-4 h-4 text-slate-600 flex-shrink-0 mx-2" />
+              <ArrowRight className="w-4 h-4 text-[#768F83] flex-shrink-0 mx-2" />
 
               <button
                 type="button"
                 onClick={() => setApplicantStep('extract-cv')}
                 className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${
                   applicantStep === 'extract-cv'
-                    ? 'bg-sky-600 text-white font-bold shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-[#1B4938] text-white font-bold shadow-tactile'
+                    : 'text-[#2D4439] hover:text-[#13221C] hover:bg-[#EBF1EE]'
                 }`}
               >
                 <UploadCloud className="w-4 h-4" />
                 <span>2. Ekstraksi CV Dokumen</span>
               </button>
 
-              <ArrowRight className="w-4 h-4 text-slate-600 flex-shrink-0 mx-2" />
+              <ArrowRight className="w-4 h-4 text-[#768F83] flex-shrink-0 mx-2" />
 
               <button
                 type="button"
@@ -325,8 +325,8 @@ export function App() {
                 disabled={!draftForm}
                 className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${
                   applicantStep === 'digital-form'
-                    ? 'bg-sky-600 text-white font-bold shadow-sm'
-                    : 'text-slate-400 disabled:opacity-40 disabled:hover:text-slate-400'
+                    ? 'bg-[#1B4938] text-white font-bold shadow-tactile'
+                    : 'text-[#2D4439] disabled:opacity-40 disabled:hover:text-[#2D4439]'
                 }`}
               >
                 <FileCheck2 className="w-4 h-4" />
@@ -347,7 +347,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => setApplicantStep('extract-cv')}
-                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition-all shadow-tactile hover:shadow-glow-primary"
+                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#1B4938] hover:bg-[#265B46] text-white text-xs font-bold transition-all shadow-tactile hover:shadow-glow-primary"
                   >
                     <span>Lanjut ke Unggah CV ({activeVacancy.position_title})</span>
                     <ArrowRight className="w-4 h-4" />
@@ -359,17 +359,17 @@ export function App() {
             {/* Step 2: Upload / Extract CV */}
             {applicantStep === 'extract-cv' && (
               <div className="space-y-6">
-                <div className="p-3.5 rounded-xl border border-sky-800/40 bg-sky-950/20 flex items-center justify-between text-xs">
+                <div className="p-3.5 rounded-xl border border-[#BBE5CD] bg-[#EBF6EF] flex items-center justify-between text-xs shadow-tactile-sm">
                   <div className="flex items-center gap-2">
-                    <span className="text-slate-400">Target Lowongan:</span>
-                    <span className="font-bold text-sky-300">
+                    <span className="text-[#385145]">Target Lowongan:</span>
+                    <span className="font-bold text-[#124B2E]">
                       {activeVacancy.position_title} ({activeVacancy.vacancy_id})
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setApplicantStep('select-vacancy')}
-                    className="text-sky-400 hover:text-sky-300 underline"
+                    className="text-[#1B4938] hover:text-[#265B46] font-semibold underline"
                   >
                     Ubah Pilihan
                   </button>
@@ -401,13 +401,13 @@ export function App() {
              DASHBOARD HR EVALUASI & LEADERBOARD RANKING
              ======================================================== */
           <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-tig-border pb-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#D5DFD9] pb-3">
               <div>
-                <h1 className="text-xl font-bold text-white flex items-center gap-2.5">
-                  <ShieldCheck className="w-6 h-6 text-sky-400" />
+                <h1 className="text-xl font-bold text-[#13221C] flex items-center gap-2.5">
+                  <ShieldCheck className="w-6 h-6 text-[#1B4938]" />
                   <span>Leaderboard Hasil Evaluasi &amp; Screening HR</span>
                 </h1>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs text-[#385145] mt-0.5">
                   Pemeringkatan kandidat berbasis rubrik deterministik 4-dimensi dan isolasi identitas pribadi anti-bias.
                 </p>
               </div>
@@ -416,7 +416,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setActivePortal('applicant')}
-                  className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold shadow-tactile transition-colors"
+                  className="px-3.5 py-1.5 rounded-lg bg-[#1B4938] hover:bg-[#265B46] text-white text-xs font-semibold shadow-tactile transition-colors"
                 >
                   + Tambah Pelamar Baru
                 </button>
@@ -467,8 +467,8 @@ export function App() {
       )}
 
       {/* Clean Tactile Footer */}
-      <footer className="mt-auto border-t border-tig-border py-4 bg-tig-surface">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 font-mono">
+      <footer className="mt-auto border-t border-[#D5DFD9] py-4 bg-[#FCFDFC]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#385145] font-mono">
           <div className="flex items-center gap-2">
             <span>Candidate Screening &amp; Ranking Platform</span>
             <span>•</span>

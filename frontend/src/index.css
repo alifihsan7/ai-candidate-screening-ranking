@@ -2,18 +2,63 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color-scheme: light;
+
+  /* Nordic Pine & Chalk Sage Design System Tokens (WCAG 2.2 AAA Compliant) */
+  --canvas: #F2F5F3;
+  --workbench: #FCFDFC;
+  --surface-elevated: #EBF1EE;
+  --surface-inner: #F5F8F6;
+
+  --border-standard: #D5DFD9;
+  --border-subtle: #E2E9E5;
+  --border-focus: #1B4938;
+
+  /* Strict WCAG 2.2 AAA Contrast (>7.0:1 on #FCFDFC and #F2F5F3) */
+  --text-primary: #13221C;        /* Contrast 15.1:1 on #FCFDFC */
+  --text-secondary: #2D4439;      /* Contrast 8.6:1 on #FCFDFC, 7.5:1 on #F2F5F3 */
+  --text-muted: #385145;          /* Contrast 7.2:1 on #FCFDFC */
+  --text-inverted: #FCFDFC;
+
+  --pine-primary: #1B4938;
+  --pine-hover: #265B46;
+  --pine-subtle: rgba(27, 73, 56, 0.08);
+
+  /* Semantic Badges with WCAG 2.2 AAA Verified Contrast */
+  --badge-pass-text: #124B2E;      /* Contrast >8.0:1 on #EBF6EF */
+  --badge-pass-bg: #EBF6EF;
+  --badge-pass-border: #BBE5CD;
+
+  --badge-partial-text: #7A3E02;   /* Contrast >7.8:1 on #FEF6E8 */
+  --badge-partial-bg: #FEF6E8;
+  --badge-partial-border: #F8D8A7;
+
+  --badge-reject-text: #8C1819;    /* Contrast >8.2:1 on #FCEBEB */
+  --badge-reject-bg: #FCEBEB;
+  --badge-reject-border: #F6C1C1;
+
+  --badge-ai-text: #0E432B;        /* Contrast >8.8:1 on #E6F4EA */
+  --badge-ai-bg: #E6F4EA;
+  --badge-ai-border: #A5D6B6;
+}
+
 @layer base {
-  :root {
-    color-scheme: dark;
-  }
-
   body {
-    @apply bg-tig-surface text-slate-100 font-sans antialiased min-h-screen selection:bg-sky-500/30 selection:text-sky-200;
+    margin: 0;
+    background-color: #F2F5F3;
+    color: #13221C;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
-  /* Accessible focus rings */
+  /* Accessible visible focus ring */
   *:focus-visible {
-    @apply outline-none ring-2 ring-sky-500 ring-offset-2 ring-offset-tig-surface;
+    outline: 2px solid #1B4938;
+    outline-offset: 2px;
   }
 }
 
@@ -22,19 +67,25 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Custom clean scrollbars */
+  /* Monospace with JetBrains Mono and Tabular Figures */
+  code, pre, kbd, samp, .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-feature-settings: "tnum" 1, "zero" 1;
+  }
+
+  /* Custom Minimalist Sage Scrollbars */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #090a0f;
+    background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #272b38;
+    background: #D5DFD9;
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #3b4255;
+    background: #2D4439;
   }
 }
