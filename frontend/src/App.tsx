@@ -470,12 +470,12 @@ export function App() {
       <footer className="mt-auto border-t border-tig-border py-4 bg-tig-surface">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 font-mono">
           <div className="flex items-center gap-2">
-            <span>TIG Recruitment Engine</span>
+            <span>Candidate Screening &amp; Ranking Platform</span>
             <span>•</span>
-            <span>RFC SPEC-TIG-2026-RECRUIT-01</span>
+            <span>RFC SPEC-CSR-2026-RECRUIT-01</span>
           </div>
           <div>
-            Built by Iris (Lead UI/UX Artisan &amp; Anti-Slop Frontend Architect)
+            Universal 4-Dimension Deterministic Scoring &amp; Anti-Bias Pipeline
           </div>
         </div>
       </footer>

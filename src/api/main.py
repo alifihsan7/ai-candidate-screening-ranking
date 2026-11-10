@@ -16,7 +16,7 @@ from src.api.routes import router as api_router
 
 app = FastAPI(
     title="Universal Candidate Screening & Ranking Engine",
-    description="Engine Penilaian & Peringkat Kandidat Terpadu Berbasis Standar TIG (Form-First, 4-Dimensi, Anti-Bias)",
+    description="Engine Penilaian & Peringkat Kandidat Terpadu (Form-First, 4-Dimensi, Anti-Bias)",
     version="1.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
@@ -48,7 +48,7 @@ def health_check():
         "status": "healthy",
         "service": "ai-candidate-screening-ranking",
         "version": "1.0.0",
-        "compliance": "SPEC-TIG-2026-RECRUIT-01",
+        "compliance": "SPEC-CSR-2026-RECRUIT-01",
         "architecture": "Form-First / 4-Dimension Deterministic Scoring / Anti-Bias Isolation"
     }
 

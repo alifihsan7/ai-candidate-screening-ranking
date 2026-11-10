@@ -105,7 +105,7 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose }) 
               Dossier Penilaian Kualifikasi: {dossier.vacancy_id}
             </h2>
             <p className="text-xs text-slate-400 font-mono">
-              Engine Evaluasi Deterministik RFC SPEC-TIG-2026-RECRUIT-01
+              Engine Evaluasi Deterministik RFC SPEC-CSR-2026-RECRUIT-01
             </p>
           </div>
 
@@ -151,7 +151,7 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose }) 
           </div>
         </div>
 
-        {/* 4-Dimension Breakdown Cards (Official TIG Weights) */}
+        {/* 4-Dimension Breakdown Cards (Standard 4-Dimension Weights) */}
         <div className="space-y-3">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 font-mono">
             Breakdown Evaluasi 4-Dimensi Rubrik Resmi:

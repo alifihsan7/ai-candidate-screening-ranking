@@ -31,7 +31,7 @@ export const VacancySelector: React.FC<VacancySelectorProps> = ({
             <span>Pilihan Lowongan Kerja Aktif</span>
           </h2>
           <p className="text-xs text-slate-400 mt-0.5">
-            Pilih formasi target. Setiap posisi memiliki rubrik 4-dimensi dan bobot spesifik sesuai standar TIG.
+            Pilih formasi target. Setiap posisi memiliki rubrik 4-dimensi dan bobot spesifik terstandarisasi.
           </p>
         </div>
         <span className="text-xs font-mono px-2.5 py-1 rounded bg-slate-800 border border-slate-700 text-slate-300 self-start sm:self-auto">

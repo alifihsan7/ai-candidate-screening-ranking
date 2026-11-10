@@ -14,7 +14,7 @@ def test_serve_frontend_index():
     assert response.status_code == 200
     assert "text/html" in response.headers.get("content-type", "")
     assert "<!doctype html>" in response.text.lower()
-    assert "TIG Recruitment" in response.text or "vite" in response.text or "root" in response.text
+    assert "Candidate Screening" in response.text or "vite" in response.text or "root" in response.text
 
 
 def test_serve_frontend_spa_fallback_route():

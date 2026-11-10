@@ -272,7 +272,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
             Karantina Data Pribadi (Anti-Bias PII Quarantine Gate)
           </h4>
           <p className="text-slate-300 leading-relaxed">
-            Sesuai standar resmi TIG (<span className="font-mono text-sky-400">SPEC-TIG-2026-RECRUIT-01</span>), data identitas diri (Nama, No HP, Email, Agama, Gender, Tanggal Lahir) akan secara otomatis dipisahkan dan dikarantina dalam brankas terisolasi. Model AI penilaian hanya akan menerima parameter kualifikasi murni untuk menjamin keputusan bebas bias.
+            Sesuai standar etika rekrutmen (<span className="font-mono text-sky-400">SPEC-CSR-2026-RECRUIT-01</span>), data identitas diri (Nama, No HP, Email, Agama, Gender, Tanggal Lahir) akan secara otomatis dipisahkan dan dikarantina dalam brankas terisolasi. Model AI penilaian hanya akan menerima parameter kualifikasi murni untuk menjamin keputusan bebas bias.
           </p>
         </div>
       </div>
@@ -844,7 +844,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
               <span>7. Pengaturan Multi-Posisi Program (Khusus Jalur Trainee)</span>
             </h3>
             <p className="text-[11px] text-amber-200/80">
-              Sesuai aturan Bab 5 Spesifikasi Rekrutmen TIG: Pelamar program dapat memilih 2 opsi posisi. Opsi 1 dinilai oleh AI, opsi 2 secara default mendapatkan skor fallback 85%.
+              Sesuai aturan evaluasi program: Pelamar program dapat memilih 2 opsi posisi. Opsi 1 dinilai oleh AI, opsi 2 secara default mendapatkan skor fallback 85%.
             </p>
           </div>
 

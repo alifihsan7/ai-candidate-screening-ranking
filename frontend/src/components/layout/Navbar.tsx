@@ -24,10 +24,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-bold tracking-tight text-white text-base">
-                  TIG RECRUITMENT
+                  CANDIDATE RANKING
                 </span>
                 <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/20">
-                  SPEC-TIG-2026
+                  CSR-ENGINE-2026
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 font-mono tracking-tight hidden md:block">
