@@ -195,3 +195,27 @@ def test_postgres_auth_store_users_sessions_and_contact_log(pool):
     with pool.connection() as conn:
         conn.execute("UPDATE users SET is_active = false WHERE username = 'admin.uji'")
     assert store.user_for_token(store.create_session(user.id)) is None
+
+
+def test_postgres_campus_store_seed_search_and_import(pool):
+    from src.storage.campuses import Campus, PostgresCampusStore
+
+    store = PostgresCampusStore(pool)
+    assert len(store.list_all()) >= 40  # diisi dari kamus singkatan saat tabel kosong
+    assert store.search("itb")[0].name == "Institut Teknologi Bandung"
+    assert store.search("ui")[0].name == "Universitas Indonesia"
+
+    added = store.add(Campus(name="Universitas Uji Basis Data", aliases=["UUBD"], kode_pt="997001"))
+    assert store.search("uubd")[0].id == added.id
+    import pytest as _pytest
+    with _pytest.raises(ValueError):
+        store.add(Campus(name="universitas uji basis data"))
+
+    result = store.import_many([Campus(name="Universitas Uji Basis Data", aliases=["UUBD2"], kode_pt="997001")])
+    assert result == {"added": 0, "updated": 1}
+    assert set(store.get(added.id).aliases) == {"UUBD", "UUBD2"}
+
+    store.update(added.id, added.model_copy(update={"is_active": False}))
+    assert store.search("uubd") == []
+    PostgresCampusStore(pool)  # tidak mengisi ulang tabel yang sudah berisi
+    assert sum(1 for c in store.list_all() if c.name == "Universitas Indonesia") == 1

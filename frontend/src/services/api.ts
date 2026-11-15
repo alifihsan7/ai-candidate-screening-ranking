@@ -275,6 +275,49 @@ export async function updateCandidateStage(
   return await res.json();
 }
 
+export interface CampusSuggestion {
+  id: number;
+  name: string;
+  aliases: string[];
+}
+
+export interface Campus extends CampusSuggestion {
+  kode_pt: string | null;
+  is_active: boolean;
+}
+
+export async function searchCampuses(q: string): Promise<CampusSuggestion[]> {
+  const res = await fetch(`${API_BASE}/campuses?q=${encodeURIComponent(q)}`);
+  if (!res.ok) return [];
+  return await res.json();
+}
+
+export async function fetchAdminCampuses(): Promise<Campus[]> {
+  const res = await fetch(`${API_BASE}/admin/campuses`);
+  if (!res.ok) await failure(res, 'Gagal memuat daftar kampus');
+  return await res.json();
+}
+
+export async function saveCampus(campus: Omit<Campus, 'id'>, id?: number): Promise<Campus> {
+  const res = await fetch(`${API_BASE}/admin/campuses${id ? `/${id}` : ''}`, {
+    method: id ? 'PUT' : 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(campus),
+  });
+  if (!res.ok) await failureWithValidation(res, 'Gagal menyimpan kampus');
+  return await res.json();
+}
+
+export async function importCampuses(csv: string): Promise<{ added: number; updated: number }> {
+  const res = await fetch(`${API_BASE}/admin/campuses/import`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ csv }),
+  });
+  if (!res.ok) await failureWithValidation(res, 'Gagal mengimpor daftar kampus');
+  return await res.json();
+}
+
 export async function fetchAdminVacancies(): Promise<AdminVacancyView[]> {
   const res = await fetch(`${API_BASE}/admin/vacancies`);
   if (!res.ok) await failure(res, 'Gagal memuat lowongan');

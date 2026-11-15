@@ -26,6 +26,7 @@ import type {
 import { CustomSelect, type Option } from '../ui/CustomSelect';
 import { CurrencyInput } from '../ui/CurrencyInput';
 import { TagInput } from '../ui/TagInput';
+import { CampusInput } from '../ui/CampusInput';
 
 interface ApplicantDigitalFormProps {
   initialData: CandidateDigitalForm;
@@ -460,18 +461,22 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="lg:col-span-2">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#2D4439] mb-1">
+                <label
+                  htmlFor={`edu-inst-${idx}`}
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#2D4439] mb-1"
+                >
                   Nama Perguruan Tinggi / Sekolah <span className="text-[#8C1819]">*</span>
                 </label>
-                <input
-                  type="text"
+                <CampusInput
+                  id={`edu-inst-${idx}`}
                   value={edu.institution_name}
-                  onChange={(e) =>
-                    updateEducation(idx, { institution_name: e.target.value })
-                  }
+                  onChange={(val) => updateEducation(idx, { institution_name: val })}
                   placeholder="Contoh: Universitas Indonesia / ITB"
                   className="w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] placeholder-[#768F83] focus:border-[#1B4938] outline-none"
                 />
+                <p className="mt-1 text-[11px] text-[#385145]">
+                  Pilih dari saran atau ketik sendiri bila kampus tidak ada di daftar.
+                </p>
               </div>
 
               <div>

@@ -11,6 +11,7 @@ interface TagInputProps {
   className?: string;
   hint?: string;
   required?: boolean;
+  countNoun?: string;
 }
 
 export const TagInput: React.FC<TagInputProps> = ({
@@ -23,6 +24,7 @@ export const TagInput: React.FC<TagInputProps> = ({
   className = '',
   hint,
   required = false,
+  countNoun = 'skill',
 }) => {
   const [inputValue, setInputValue] = useState('');
 
@@ -64,7 +66,7 @@ export const TagInput: React.FC<TagInputProps> = ({
             {label} {required && <span className="text-[#8C1819]">*</span>}
           </label>
           <span className="text-[11px] font-mono text-[#385145]">
-            {tags.length} skill terdaftar
+            {tags.length} {countNoun} terdaftar
           </span>
         </div>
       )}

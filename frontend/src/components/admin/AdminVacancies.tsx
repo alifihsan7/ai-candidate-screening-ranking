@@ -8,6 +8,7 @@ import {
   updateVacancy,
 } from '../../services/api';
 import { TagInput } from '../ui/TagInput';
+import { CampusTagInput } from '../ui/CampusInput';
 import { CustomSelect } from '../ui/CustomSelect';
 import { CurrencyInput } from '../ui/CurrencyInput';
 
@@ -311,9 +312,9 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
               <input id="adm-exp" type="number" min="0" value={d.required_experience_months} onChange={(e) => update({ required_experience_months: e.target.value })} className={inputClass} />
             </div>
           </div>
-          <TagInput label="Jurusan yang direkomendasikan" tags={d.recommended_majors} onChange={(tags) => update({ recommended_majors: tags })} placeholder="Ketik jurusan lalu Enter" />
-          <TagInput label="Kompetensi kunci *" tags={d.key_competencies} onChange={(tags) => update({ key_competencies: tags })} placeholder="Ketik kompetensi lalu Enter" />
-          <TagInput label="Kualifikasi" tags={d.key_qualifications} onChange={(tags) => update({ key_qualifications: tags })} placeholder="Ketik kualifikasi lalu Enter" />
+          <TagInput label="Jurusan yang direkomendasikan" tags={d.recommended_majors} onChange={(tags) => update({ recommended_majors: tags })} placeholder="Ketik jurusan lalu Enter" countNoun="jurusan" />
+          <TagInput label="Kompetensi kunci *" tags={d.key_competencies} onChange={(tags) => update({ key_competencies: tags })} placeholder="Ketik kompetensi lalu Enter" countNoun="kompetensi" />
+          <TagInput label="Kualifikasi" tags={d.key_qualifications} onChange={(tags) => update({ key_qualifications: tags })} placeholder="Ketik kualifikasi lalu Enter" countNoun="kualifikasi" />
         </section>
 
         <section className={sectionClass}>
@@ -374,9 +375,9 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
               <p className="text-xs text-[#385145]">
                 Kosongkan ketiganya bila nama kampus tidak boleh berpengaruh pada skor. Kampus di luar daftar mendapat nilai dasar.
               </p>
-              <TagInput label="Tier 1" tags={d.tier_1} onChange={(tags) => update({ tier_1: tags })} placeholder="Nama kampus lalu Enter" />
-              <TagInput label="Tier 2" tags={d.tier_2} onChange={(tags) => update({ tier_2: tags })} placeholder="Nama kampus lalu Enter" />
-              <TagInput label="Tier 3" tags={d.tier_3} onChange={(tags) => update({ tier_3: tags })} placeholder="Nama kampus lalu Enter" />
+              <CampusTagInput label="Tier 1" tags={d.tier_1} onChange={(tags) => update({ tier_1: tags })} />
+              <CampusTagInput label="Tier 2" tags={d.tier_2} onChange={(tags) => update({ tier_2: tags })} />
+              <CampusTagInput label="Tier 3" tags={d.tier_3} onChange={(tags) => update({ tier_3: tags })} />
             </>
           )}
         </section>

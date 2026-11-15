@@ -10,6 +10,7 @@ import {
 } from './services/api';
 import { HrLoginForm } from './components/hr/HrLoginForm';
 import { AdminVacancies } from './components/admin/AdminVacancies';
+import { AdminCampuses } from './components/admin/AdminCampuses';
 import type {
   AuthUser,
   CandidateDigitalForm,
@@ -37,6 +38,7 @@ import {
 export function App() {
   // Navigation & View State
   const [activePortal, setActivePortal] = useState<'applicant' | 'hr' | 'admin'>('applicant');
+  const [adminTab, setAdminTab] = useState<'lowongan' | 'kampus'>('lowongan');
   const [applicantStep, setApplicantStep] = useState<
     'select-vacancy' | 'extract-cv' | 'digital-form'
   >('select-vacancy');
@@ -424,12 +426,34 @@ export function App() {
         ) : !hrUser ? (
           <HrLoginForm onLoggedIn={handleLoggedIn} />
         ) : activePortal === 'admin' && hrUser.role === 'admin' ? (
-          <AdminVacancies
-            onVacanciesChanged={async () => {
-              setVacancies(await fetchVacancies());
-              await refreshDossiers();
-            }}
-          />
+          <div className="space-y-5">
+            <div role="tablist" aria-label="Menu admin" className="inline-flex p-1 rounded-xl bg-[#EBF1EE] border border-[#D5DFD9]">
+              {(['lowongan', 'kampus'] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={adminTab === tab}
+                  onClick={() => setAdminTab(tab)}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold ${
+                    adminTab === tab ? 'bg-[#1B4938] text-white' : 'text-[#2D4439]'
+                  }`}
+                >
+                  {tab === 'lowongan' ? 'Lowongan' : 'Master Kampus'}
+                </button>
+              ))}
+            </div>
+            {adminTab === 'lowongan' ? (
+              <AdminVacancies
+                onVacanciesChanged={async () => {
+                  setVacancies(await fetchVacancies());
+                  await refreshDossiers();
+                }}
+              />
+            ) : (
+              <AdminCampuses />
+            )}
+          </div>
         ) : (
           /* ========================================================
              DASHBOARD HR EVALUASI & LEADERBOARD RANKING

@@ -53,7 +53,7 @@ Prinsip: kode membaca dan mengambil nilai; Jev memutuskan hal yang butuh pemaham
 
 Pengecekan Jev hanya berjalan bila `SCORING_ENGINE=jev`. Data yang dikirim melewati gerbang data pribadi dengan daftar izin sendiri (entri pengalaman dan potongan teks pendidikan; nama, kontak, dan pola kontak dihapus).
 
-Belum dikerjakan: pencocokan kampus ke master daftar kampus dengan Jev, karena master daftar kampus belum ada di sistem.
+Master daftar kampus (Rule Bagian 4) dipakai hanya untuk saran isian: kolom kampus di formulir dan daftar tier di menu admin menyarankan nama resmi saat kandidat atau admin mengetik nama atau singkatan. Teks bebas tetap diizinkan. Pencocokan kampus kandidat dengan daftar tier tetap dilakukan Jev saat penilaian (`tier_kampus`). Isi awal berasal dari kamus singkatan di kode (45 kampus); daftar resmi PDDIKTI diimpor admin lewat CSV (`kode_pt,nama,singkatan`).
 
 ## 4. Penilaian lowongan reguler
 
@@ -153,4 +153,5 @@ K-01 sampai K-05 dari PRD sebelumnya ditutup: semuanya mengikuti aturan.
 | Menu admin lowongan: persyaratan, bobot (wajib 100%), Target Pendidikan, opsi program, buka/tutup | Selesai |
 | Skor "usang" saat persyaratan berubah, nilai ulang semua kandidat satu lowongan | Selesai |
 | Peringatan kata bias di persyaratan (usia, gender, agama, status pernikahan, penampilan) | Selesai (peringatan, tidak menolak) |
+| Master daftar kampus: saran isian, kelola dan impor CSV oleh admin | Selesai (isi awal 45 kampus; daftar resmi PDDIKTI belum diimpor) |
 | Kelola akun HR/admin lewat web | Belum (masih lewat terminal) |

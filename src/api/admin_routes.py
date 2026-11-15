@@ -19,6 +19,7 @@ from src.api.routes import reassess
 from src.auth.routes import require_admin
 from src.auth.store import User
 from src.domain.schemas import CandidateScoreDossier, JobPositionRequirement
+from src.storage.campuses import Campus, campus_store, parse_campus_csv
 from src.storage.repository import dossier_repo, vacancy_repo
 
 router = APIRouter(prefix="/api/v1/admin", tags=["Admin Lowongan"])
@@ -155,3 +156,45 @@ def admin_reassess_all(
     return ReassessAllResult(reassessed=count)
 
 
+
+
+# ---------------------------------------------------------------------------
+# Master daftar kampus
+# ---------------------------------------------------------------------------
+
+
+class CampusImport(BaseModel):
+    csv: str = Field(..., min_length=1, max_length=2_000_000, description="kode_pt,nama,singkatan;singkatan")
+
+
+@router.get("/campuses", response_model=List[Campus])
+def admin_list_campuses(user: User = Depends(require_admin)) -> List[Campus]:
+    return campus_store.list_all()
+
+
+@router.post("/campuses", response_model=Campus, status_code=status.HTTP_201_CREATED)
+def admin_add_campus(campus: Campus, user: User = Depends(require_admin)) -> Campus:
+    try:
+        return campus_store.add(campus)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+
+
+@router.put("/campuses/{campus_id}", response_model=Campus)
+def admin_update_campus(campus_id: int, campus: Campus, user: User = Depends(require_admin)) -> Campus:
+    try:
+        updated = campus_store.update(campus_id, campus)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    if not updated:
+        raise HTTPException(status_code=404, detail="Kampus tidak ditemukan.")
+    return updated
+
+
+@router.post("/campuses/import")
+def admin_import_campuses(payload: CampusImport, user: User = Depends(require_admin)) -> dict:
+    try:
+        campuses = parse_campus_csv(payload.csv)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return campus_store.import_many(campuses)

@@ -42,6 +42,7 @@ from src.ingestion.sanitizer import (
 )
 from src.auth.routes import require_hr
 from src.auth.store import User, auth_store
+from src.storage.campuses import campus_store
 from src.storage.repository import (
     assessment_store,
     dossier_repo,
@@ -435,6 +436,18 @@ def update_candidate_stage(
 # ============================================================================
 # 3. LOWONGAN & TELEMETRI EVALUASI
 # ============================================================================
+
+@router.get(
+    "/campuses",
+    summary="Saran nama kampus dari master daftar kampus",
+    description="Rule Screening Bagian 4: master daftar kampus hanya untuk saran isian formulir.",
+)
+def search_campuses(q: str = Query("", max_length=100)) -> List[Dict[str, Any]]:
+    return [
+        {"id": c.id, "name": c.name, "aliases": c.aliases}
+        for c in campus_store.search(q)
+    ]
+
 
 @router.get(
     "/vacancies",

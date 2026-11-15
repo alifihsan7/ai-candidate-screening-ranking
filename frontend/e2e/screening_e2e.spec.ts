@@ -270,4 +270,28 @@ test.describe('Universal Candidate Screening & Ranking Platform - E2E Test Suite
     await page.getByRole('button', { name: /Portal Lowongan/i }).click();
     await expect(page.getByRole('heading', { name: 'QA Engineer E2E' })).toBeVisible();
   });
+
+  test('TC-08: Master Kampus entry is suggested in the applicant form', async ({ page }) => {
+    await loginHr(page, ADMIN_USER, ADMIN_PASSWORD);
+    await page.getByRole('button', { name: 'Admin Lowongan' }).click();
+    await page.getByRole('tab', { name: 'Master Kampus' }).click();
+    await expect(page.getByRole('heading', { name: 'Master Kampus' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Tambah kampus' }).click();
+    await page.getByLabel('Nama resmi *').fill('Politeknik Uji Saran E2E');
+    await page.getByLabel('Singkatan / nama lain (pisahkan dengan koma)').fill('PUSE');
+    await page.getByRole('button', { name: 'Simpan' }).click();
+    await expect(page.getByText('Politeknik Uji Saran E2E disimpan.')).toBeVisible();
+
+    // Di formulir pelamar, singkatan memunculkan saran nama resmi
+    await page.getByRole('button', { name: /Portal Pelamar/i }).click();
+    await page.getByRole('button', { name: /Portal Lowongan/i }).click();
+    await page.getByRole('button', { name: /Lanjut ke Unggah CV/i }).click();
+    await page.getByRole('button', { name: /Isi Formulir Manual Tanpa CV/i }).click();
+    const campus = page.locator('input[placeholder*="Universitas Indonesia / ITB"]');
+    await campus.fill('puse');
+    await page.getByRole('option', { name: /Politeknik Uji Saran E2E/ }).click();
+    await expect(campus).toHaveValue('Politeknik Uji Saran E2E');
+  });
 });
+

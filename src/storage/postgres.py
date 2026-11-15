@@ -125,6 +125,19 @@ MIGRATIONS: List[str] = [
     );
     CREATE INDEX contact_access_app_idx ON contact_access_log (application_id, accessed_at);
     """,
+    # 3: master daftar kampus (Rule Bagian 4: hanya untuk saran isian formulir, tanpa tier)
+    """
+    CREATE TABLE campuses (
+        id         bigserial PRIMARY KEY,
+        name       text NOT NULL,
+        aliases    text[] NOT NULL DEFAULT '{}',
+        kode_pt    text UNIQUE,
+        is_active  boolean NOT NULL DEFAULT true,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE UNIQUE INDEX campuses_name_idx ON campuses (lower(name));
+    """,
 ]
 
 
