@@ -41,14 +41,14 @@ export interface EducationHistory {
   institution_name: string;
   degree_level: EducationLevel | string;
   major: string;
-  gpa: number;
-  graduation_year: number;
+  gpa: number | null;
+  graduation_year: number | null;
 }
 
 export interface WorkExperience {
   company_name: string;
   job_title: string;
-  duration_months: number;
+  duration_months: number | null;
   job_scope_description: string;
   start_year?: number;
   start_month?: number;
@@ -65,7 +65,7 @@ export interface CandidateProjectPortfolio {
 }
 
 export interface CandidatePreference {
-  expected_salary: number;
+  expected_salary: number | null;
   current_domicile: string;
   willing_to_relocate: boolean;
 }
@@ -89,7 +89,9 @@ export interface CandidateDigitalForm {
   skills: string[];
   languages: LanguageCertification[];
   preference: CandidatePreference;
-  priority_choice?: number;
+  priority_choice?: number | null;
+  // Path kolom yang diisi otomatis dari CV (mis. "educations.0.gpa")
+  autofilled_fields?: string[];
 }
 
 export interface DimensionWeights {

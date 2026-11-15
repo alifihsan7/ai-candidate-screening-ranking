@@ -98,10 +98,10 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
   const addEducation = () => {
     const newEdu: EducationHistory = {
       institution_name: '',
-      degree_level: 'D4/S1',
+      degree_level: '',
       major: '',
-      gpa: 3.5,
-      graduation_year: new Date().getFullYear(),
+      gpa: null,
+      graduation_year: null,
     };
     updateField('educations', [...form.educations, newEdu]);
   };
@@ -123,7 +123,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
     const newExp: WorkExperience = {
       company_name: '',
       job_title: '',
-      duration_months: 12,
+      duration_months: null,
       job_scope_description: '',
     };
     updateField('experiences', [...form.experiences, newExp]);
@@ -198,14 +198,32 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
         if (!edu.institution_name?.trim()) {
           newErrors[`edu_inst_${idx}`] = 'Nama perguruan tinggi / sekolah wajib diisi.';
         }
-        if (edu.gpa < 0 || edu.gpa > 4.0 || isNaN(edu.gpa)) {
+        if (!edu.degree_level) {
+          newErrors[`edu_level_${idx}`] = 'Jenjang pendidikan wajib dipilih.';
+        }
+        if (edu.gpa === null || isNaN(edu.gpa)) {
+          newErrors[`edu_gpa_${idx}`] = 'IPK wajib diisi.';
+        } else if (edu.gpa < 0 || edu.gpa > 4.0) {
           newErrors[`edu_gpa_${idx}`] = 'IPK harus berada pada rentang 0.00 - 4.00';
+        }
+        if (edu.graduation_year === null || isNaN(edu.graduation_year)) {
+          newErrors[`edu_year_${idx}`] = 'Tahun kelulusan wajib diisi.';
         }
       });
     }
 
     if (!form.skills || form.skills.length === 0) {
       newErrors.skills = 'Minimal cantumkan 1 keahlian teknis / kompetensi.';
+    }
+
+    form.experiences.forEach((exp, idx) => {
+      if (exp.duration_months === null || isNaN(exp.duration_months)) {
+        newErrors[`exp_duration_${idx}`] = 'Durasi pengalaman wajib diisi.';
+      }
+    });
+
+    if (!form.preference?.expected_salary || form.preference.expected_salary <= 0) {
+      newErrors.expected_salary = 'Ekspektasi gaji wajib diisi.';
     }
 
     if (!form.preference?.current_domicile?.trim()) {
@@ -261,6 +279,27 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
           </span>
         </div>
       </div>
+
+      {Object.keys(errors).length > 0 && (
+        <div
+          role="alert"
+          className="p-4 rounded-xl bg-[#FDEEEE] border border-[#F2C4C4] text-xs text-[#8C1819] space-y-1"
+        >
+          <p className="font-bold">Lengkapi kolom berikut sebelum mengirim:</p>
+          <ul className="list-disc pl-5 space-y-0.5">
+            {Object.entries(errors).map(([key, msg]) => (
+              <li key={key}>{msg}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {(form.autofilled_fields?.length ?? 0) > 0 && (
+        <p className="text-xs text-[#385145]">
+          Sebagian kolom diisi otomatis dari CV. Kolom yang kosong tidak ditemukan di CV dan perlu
+          Anda isi sendiri.
+        </p>
+      )}
 
       {/* Anti-Bias PII Isolation Gate Notice */}
       <div className="p-4 rounded-xl bg-[#EBF6EF] border border-[#BBE5CD] shadow-tactile flex items-start gap-3.5">
@@ -424,6 +463,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
                 <CustomSelect
                   label="Jenjang Pendidikan"
                   options={EDUCATION_LEVEL_OPTIONS}
+                  placeholder="Pilih jenjang..."
                   value={edu.degree_level}
                   onChange={(val) => updateEducation(idx, { degree_level: val })}
                 />
@@ -451,9 +491,11 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
                   step="0.01"
                   min="0.0"
                   max="4.0"
-                  value={edu.gpa}
+                  value={edu.gpa ?? ''}
                   onChange={(e) =>
-                    updateEducation(idx, { gpa: parseFloat(e.target.value) || 0 })
+                    updateEducation(idx, {
+                      gpa: e.target.value === '' ? null : parseFloat(e.target.value),
+                    })
                   }
                   className="w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] font-mono focus:border-[#1B4938] outline-none"
                 />
@@ -467,10 +509,11 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
                   type="number"
                   min="1980"
                   max="2035"
-                  value={edu.graduation_year}
+                  value={edu.graduation_year ?? ''}
                   onChange={(e) =>
                     updateEducation(idx, {
-                      graduation_year: parseInt(e.target.value, 10) || 2024,
+                      graduation_year:
+                        e.target.value === '' ? null : parseInt(e.target.value, 10),
                     })
                   }
                   className="w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] font-mono focus:border-[#1B4938] outline-none"
@@ -580,10 +623,11 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
                     type="number"
                     min="0"
                     max="600"
-                    value={exp.duration_months}
+                    value={exp.duration_months ?? ''}
                     onChange={(e) =>
                       updateExperience(idx, {
-                        duration_months: parseInt(e.target.value, 10) || 0,
+                        duration_months:
+                          e.target.value === '' ? null : parseInt(e.target.value, 10),
                       })
                     }
                     className="w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] font-mono focus:border-[#1B4938] outline-none"
@@ -795,7 +839,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
           <div>
             <CurrencyInput
               label="Ekspektasi Gaji Pokok Bulanan (IDR)"
-              value={form.preference.expected_salary}
+              value={form.preference.expected_salary ?? 0}
               onChange={(val) =>
                 updateField('preference', { ...form.preference, expected_salary: val })
               }

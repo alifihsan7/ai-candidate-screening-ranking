@@ -24,6 +24,29 @@ PHONE_REGEX = re.compile(r"(?:\+62|62|08)[0-9 -]{8,15}")
 GPA_REGEX = re.compile(r"(?:ipk|gpa)\s*[:=]?\s*([0-4](?:[.,]\d{1,2})?)", re.IGNORECASE)
 TOEFL_REGEX = re.compile(r"(?:toefl\s*(?:itp|ibt)?)\s*[:=]?\s*(\d{3})", re.IGNORECASE)
 IELTS_REGEX = re.compile(r"(?:ielts)\s*[:=]?\s*([1-9](?:[.,]\d)?)", re.IGNORECASE)
+GRADUATION_YEAR_REGEX = re.compile(r"(?:lulus|graduated|graduation)\s*(?:tahun)?\s*[:=]?\s*((?:19|20)\d{2})", re.IGNORECASE)
+
+SALARY_REGEX = re.compile(
+    r"(?:gaji|salary)[^\d\n]{0,30}?(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(juta|jt)?",
+    re.IGNORECASE,
+)
+DOMICILE_REGEX = re.compile(r"domisili\s*[:=]?\s*([A-Za-z][A-Za-z ]{1,40}?)\s*(?=[,.;\n]|$)", re.IGNORECASE)
+
+MAJOR_PATTERNS = [
+    (("teknik informatika", "informatics engineering"), "Teknik Informatika"),
+    (("sistem informasi", "information systems"), "Sistem Informasi"),
+    (("ilmu komputer", "computer science"), "Ilmu Komputer"),
+    (("sains data", "data science", "statistika", "statistics"), "Sains Data"),
+    (("manajemen bisnis", "business management"), "Manajemen Bisnis"),
+]
+
+CAMPUS_PATTERNS = [
+    (("institut teknologi bandung", "itb"), "Institut Teknologi Bandung"),
+    (("universitas gadjah mada", "ugm"), "Universitas Gadjah Mada"),
+    (("telkom university", "universitas telkom"), "Universitas Telkom"),
+    (("universitas padjadjaran", "unpad"), "Universitas Padjadjaran"),
+    (("universitas indonesia",), "Universitas Indonesia"),
+]
 
 KNOWN_TECH_SKILLS = [
     "Python", "Golang", "Go", "Java", "JavaScript", "TypeScript", "Node.js", "React",
@@ -93,6 +116,20 @@ def extract_text_from_file(source: Union[bytes, str, Path], filename: str = "") 
                 return f.read()
 
 
+def _parse_expected_salary(cv_text: str) -> Optional[float]:
+    """Membaca ekspektasi gaji bulanan (IDR) bila CV menyebutnya secara eksplisit."""
+    match = SALARY_REGEX.search(cv_text)
+    if not match:
+        return None
+    number, unit = match.group(1), match.group(2)
+    if unit:
+        value = float(number.replace(",", "."))
+        return value * 1_000_000
+    value = float(re.sub(r"[.,]", "", number))
+    # Angka di bawah 100 ribu tanpa satuan tidak masuk akal sebagai gaji bulanan
+    return value if value >= 100_000 else None
+
+
 def parse_cv_text_to_draft_form(
     cv_text: str,
     application_id: str = "APP-DRAFT",
@@ -115,21 +152,38 @@ def parse_cv_text_to_draft_form(
     elif phone.startswith("62"):
         phone = "0" + phone[2:]
 
-    # Nama diambil dari baris pertama non-kosong yang wajar
-    candidate_name = "Pelamar Terdaftar"
+    # Kolom yang tidak ditemukan di CV dibiarkan kosong (None / "" / []), tidak
+    # pernah diisi nilai bawaan. Lihat PRD F-02 dan audit G-02.
+    found: List[str] = []
+
+    candidate_name = ""
     for line in lines[:5]:
-        if len(line.split()) in (2, 3, 4) and not any(char in line for char in "@/:|"):
-            candidate_name = line.title()
+        # "Rizky Pratama, S.Kom." -> "Rizky Pratama"; gelar di belakang koma diabaikan
+        head = line.split(",")[0].strip()
+        if (
+            len(head.split()) in (2, 3, 4)
+            and not any(char in head for char in "@/:|.!?()")
+            and not any(c.isdigit() for c in head)
+        ):
+            candidate_name = head.title()
             break
+    if candidate_name:
+        found.append("full_name")
+    if email:
+        found.append("email_address")
+    if phone:
+        found.append("phone_number")
 
     # 2. IPK & Bahasa
+    gpa: Optional[float] = None
     gpa_match = GPA_REGEX.search(cv_text)
-    gpa = 3.50
     if gpa_match:
         try:
-            gpa = float(gpa_match.group(1).replace(",", "."))
+            parsed_gpa = float(gpa_match.group(1).replace(",", "."))
+            if 0.0 <= parsed_gpa <= 4.0:
+                gpa = parsed_gpa
         except ValueError:
-            gpa = 3.50
+            pass
 
     languages: List[Dict[str, Any]] = []
     toefl_match = TOEFL_REGEX.search(cv_text)
@@ -162,41 +216,63 @@ def parse_cv_text_to_draft_form(
         if re.search(pattern, text_lower):
             detected_skills.append(skill)
 
-    if not detected_skills:
-        detected_skills = ["Komunikasi", "Kerja Sama Tim", "Problem Solving"]
-
     # 4. Jenjang Pendidikan
-    degree_level = EducationLevel.D4_S1.value
-    if re.search(r"\b(?:s2|magister|master)\b", text_lower):
+    degree_level = ""
+    if re.search(r"\b(?:s3|doktor|doctor|ph\.?d)\b", text_lower):
+        degree_level = EducationLevel.S3.value
+    elif re.search(r"\b(?:s2|magister|master)\b", text_lower):
         degree_level = EducationLevel.S2.value
+    elif re.search(r"\b(?:s1|d4|sarjana|bachelor)\b", text_lower):
+        degree_level = EducationLevel.D4_S1.value
     elif re.search(r"\b(?:d3|diploma)\b", text_lower):
         degree_level = EducationLevel.D3.value
     elif re.search(r"\b(?:sma|smk)\b", text_lower):
         degree_level = EducationLevel.SMA_SMK.value
 
-    # Cari jurusan
-    major = "Teknik Informatika"
-    if "sistem informasi" in text_lower:
-        major = "Sistem Informasi"
-    elif "ilmu komputer" in text_lower:
-        major = "Ilmu Komputer"
-    elif "statistika" in text_lower or "sains data" in text_lower:
-        major = "Sains Data"
-    elif "manajemen" in text_lower or "bisnis" in text_lower:
-        major = "Manajemen Bisnis"
+    major = ""
+    for keywords, label in MAJOR_PATTERNS:
+        if any(re.search(r"\b" + re.escape(k) + r"\b", text_lower) for k in keywords):
+            major = label
+            break
 
-    # Cari kampus
-    campus = "Universitas Indonesia"
-    if "institut teknologi bandung" in text_lower or "itb" in text_lower:
-        campus = "Institut Teknologi Bandung"
-    elif "universitas gadjah mada" in text_lower or "ugm" in text_lower:
-        campus = "Universitas Gadjah Mada"
-    elif "telkom university" in text_lower or "universitas telkom" in text_lower:
-        campus = "Universitas Telkom"
-    elif "padjadjaran" in text_lower or "unpad" in text_lower:
-        campus = "Universitas Padjadjaran"
+    campus = ""
+    for keywords, label in CAMPUS_PATTERNS:
+        if any(re.search(r"\b" + re.escape(k) + r"\b", text_lower) for k in keywords):
+            campus = label
+            break
 
-    # 5. Draf Bentuk JSON Siap Review Pelamar
+    graduation_year: Optional[int] = None
+    grad_match = GRADUATION_YEAR_REGEX.search(cv_text)
+    if grad_match:
+        graduation_year = int(grad_match.group(1))
+
+    education = {
+        "institution_name": campus,
+        "degree_level": degree_level,
+        "major": major,
+        "gpa": gpa,
+        "graduation_year": graduation_year,
+    }
+    for key, value in education.items():
+        if value not in (None, ""):
+            found.append(f"educations.0.{key}")
+    if detected_skills:
+        found.append("skills")
+    if languages:
+        found.append("languages")
+
+    expected_salary = _parse_expected_salary(cv_text)
+    if expected_salary is not None:
+        found.append("preference.expected_salary")
+
+    domicile = ""
+    domicile_match = DOMICILE_REGEX.search(cv_text)
+    if domicile_match:
+        domicile = domicile_match.group(1).strip()
+        found.append("preference.current_domicile")
+
+    # 5. Draf formulir untuk ditinjau kandidat. Pengalaman kerja tidak
+    # diekstrak dan selalu dikosongkan untuk diisi kandidat.
     draft_form: Dict[str, Any] = {
         "application_id": application_id,
         "vacancy_id": vacancy_id,
@@ -204,32 +280,18 @@ def parse_cv_text_to_draft_form(
         "email_address": email,
         "phone_number": phone,
         "is_fresh_graduate": False,
-        "educations": [
-            {
-                "institution_name": campus,
-                "degree_level": degree_level,
-                "major": major,
-                "gpa": gpa,
-                "graduation_year": 2023,
-            }
-        ],
-        "experiences": [
-            {
-                "company_name": "PT Industri Rekayasa Digital",
-                "job_title": "Software Engineer",
-                "duration_months": 24,
-                "job_scope_description": "Mengembangkan layanan API backend dan integrasi database sistem perusahaan.",
-            }
-        ],
+        "educations": [education],
+        "experiences": [],
         "portfolios": [],
         "skills": detected_skills,
         "languages": languages,
         "preference": {
-            "expected_salary": 10_000_000.0,
-            "current_domicile": "Jakarta",
+            "expected_salary": expected_salary,
+            "current_domicile": domicile,
             "willing_to_relocate": True,
         },
-        "priority_choice": 1,
+        "priority_choice": None,
+        "autofilled_fields": found,
     }
 
     return draft_form

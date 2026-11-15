@@ -48,6 +48,9 @@ test.describe('Universal Candidate Screening & Ranking Platform - E2E Test Suite
     const campusInput = page.locator('input[placeholder*="Universitas Indonesia / ITB"]');
     await expect(campusInput).toHaveValue(/Universitas Indonesia/i);
 
+    // Kolom yang tidak ditemukan di CV harus kosong, bukan nilai karangan
+    await expect(page.getByText(/Sebagian kolom diisi otomatis dari CV/i)).toBeVisible();
+
     // 4. Submit Candidate Form
     const submitBtn = page.getByRole('button', { name: /Konfirmasi & Kirim Lamaran/i });
     await expect(submitBtn).toBeEnabled();
@@ -161,6 +164,19 @@ test.describe('Universal Candidate Screening & Ranking Platform - E2E Test Suite
 
     const majorInput = page.locator('input[placeholder*="Teknik Informatika"]');
     await majorInput.fill('Teknik Informatika');
+
+    // Formulir kosong tidak lagi berisi nilai bawaan (G-02): isi jenjang, IPK,
+    // tahun lulus, keahlian, dan gaji secara eksplisit.
+    await page.getByRole('button', { name: 'Pilih jenjang...' }).click();
+    await page.getByRole('option', { name: /Sarjana Terapan/ }).click();
+    await page.locator('input[type="number"][step="0.01"]').first().fill('3.45');
+    await page.locator('input[type="number"][min="1980"]').first().fill('2024');
+
+    const skillInput = page.locator('input[placeholder*="Ketik skill"]');
+    await skillInput.fill('Python');
+    await skillInput.press('Enter');
+
+    await page.locator('input[inputmode="numeric"]').first().fill('8000000');
 
     // Experience section: fill or remove empty placeholder experience
     const companyInput = page.locator('input[placeholder*="PT Solusi Cloud"]');

@@ -129,25 +129,18 @@ export function App() {
       educations: [
         {
           institution_name: '',
-          degree_level: 'D4/S1',
+          degree_level: '',
           major: '',
-          gpa: 3.5,
-          graduation_year: new Date().getFullYear(),
+          gpa: null,
+          graduation_year: null,
         },
       ],
-      experiences: [
-        {
-          company_name: '',
-          job_title: '',
-          duration_months: 12,
-          job_scope_description: '',
-        },
-      ],
+      experiences: [],
       portfolios: [],
-      skills: activeVacancy.key_competencies.slice(0, 3),
+      skills: [],
       languages: [],
       preference: {
-        expected_salary: (activeVacancy.salary_bracket_min + activeVacancy.salary_bracket_max) / 2,
+        expected_salary: null,
         current_domicile: '',
         willing_to_relocate: true,
       },

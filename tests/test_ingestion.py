@@ -66,6 +66,9 @@ def test_sanitize_and_isolate_pii_strict_quarantine():
     draft["birth_date"] = "1999-05-12"
     draft["religion"] = "Islam"
     draft["social_media_links"] = ["https://linkedin.com/in/fachri"]
+    # Kolom yang tidak ada di CV dilengkapi kandidat sebelum submit
+    draft["preference"]["expected_salary"] = 12_000_000.0
+    draft["preference"]["current_domicile"] = "Bandung"
 
     quarantined, clean_submission = sanitize_and_isolate_pii(draft)
 
@@ -86,3 +89,61 @@ def test_sanitize_and_isolate_pii_strict_quarantine():
     # 3. Kualifikasi murni tetap utuh
     assert len(clean_submission.skills) >= 5
     assert clean_submission.educations[0].gpa == 3.72
+
+
+def test_parse_cv_extracts_degree_major_and_graduation_year():
+    draft = parse_cv_text_to_draft_form(SAMPLE_RAW_CV_TEXT)
+    edu = draft["educations"][0]
+    assert edu["degree_level"] == "D4/S1"
+    assert edu["major"] == "Teknik Informatika"
+    assert edu["graduation_year"] == 2022
+    assert "educations.0.gpa" in draft["autofilled_fields"]
+
+
+def test_parse_cv_never_fabricates_missing_fields():
+    """G-02: kolom yang tidak ditemukan di CV harus kosong, bukan nilai karangan."""
+    draft = parse_cv_text_to_draft_form("Halo, saya tertarik melamar.\nTerima kasih.")
+    edu = draft["educations"][0]
+
+    assert draft["full_name"] == ""
+    assert draft["email_address"] == ""
+    assert draft["phone_number"] == ""
+    assert edu == {
+        "institution_name": "",
+        "degree_level": "",
+        "major": "",
+        "gpa": None,
+        "graduation_year": None,
+    }
+    assert draft["experiences"] == []
+    assert draft["skills"] == []
+    assert draft["languages"] == []
+    assert draft["preference"]["expected_salary"] is None
+    assert draft["preference"]["current_domicile"] == ""
+    assert draft["priority_choice"] is None
+    assert draft["autofilled_fields"] == []
+
+
+def test_parse_cv_does_not_match_campus_abbreviation_inside_words():
+    """'itb' di dalam kata lain tidak boleh dianggap Institut Teknologi Bandung."""
+    draft = parse_cv_text_to_draft_form("Bekerja di bidang digitbase dan sugmentasi data.")
+    assert draft["educations"][0]["institution_name"] == ""
+
+
+def test_parse_cv_skips_out_of_range_gpa():
+    draft = parse_cv_text_to_draft_form("IPK: 4.5")
+    assert draft["educations"][0]["gpa"] is None
+
+
+def test_parse_cv_reads_salary_and_domicile_when_stated():
+    text = (
+        "Rizky Pratama, S.Kom.\n"
+        "Ekspektasi gaji Rp 14.000.000 / bulan. Domisili Jakarta Selatan, siap relokasi."
+    )
+    draft = parse_cv_text_to_draft_form(text)
+    assert draft["full_name"] == "Rizky Pratama"
+    assert draft["preference"]["expected_salary"] == 14_000_000.0
+    assert draft["preference"]["current_domicile"] == "Jakarta Selatan"
+
+    draft_juta = parse_cv_text_to_draft_form("Expected salary: 12,5 juta")
+    assert draft_juta["preference"]["expected_salary"] == 12_500_000.0
