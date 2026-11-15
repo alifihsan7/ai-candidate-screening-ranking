@@ -17,6 +17,14 @@ from src.domain.schemas import (
     EducationLevel,
     LanguageTestType,
 )
+from src.ingestion.cv_parser import (
+    degree_level_from_text,
+    parse_education,
+    parse_experiences,
+    parse_skill_items,
+    section_of_heading,
+    split_sections,
+)
 
 
 EMAIL_REGEX = re.compile(r"[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+")
@@ -58,12 +66,10 @@ KNOWN_TECH_SKILLS = [
 ]
 
 
-# Rule Screening Bagian 1 poin 2: CV hasil scan/gambar tidak dapat dibaca dan
-# kandidat mengisi formulir secara manual.
+# Dipakai bila teks tetap tidak terbaca setelah OCR (gambar buram, tulisan tangan, dsb.)
 UNREADABLE_CV_MESSAGE = (
-    "CV ini berupa gambar atau hasil scan sehingga isinya tidak dapat dibaca. "
-    "Silakan isi formulir secara manual, atau unggah CV yang teksnya bisa dipilih "
-    "(misalnya ekspor ulang dari Canva/Word sebagai PDF biasa, bukan PDF terkompresi gambar)."
+    "Isi CV ini tidak dapat dibaca, termasuk dengan OCR. Silakan isi formulir secara manual, "
+    "atau unggah CV yang teksnya bisa dipilih (misalnya ekspor ulang dari Canva/Word sebagai PDF biasa)."
 )
 MIN_READABLE_CHARS = 30
 
@@ -145,160 +151,203 @@ def _parse_expected_salary(cv_text: str) -> Optional[float]:
     return value if value >= 100_000 else None
 
 
+ROLE_WORDS = re.compile(
+    r"\b(?:developer|engineer|engineering|analyst|manager|designer|intern|staff|specialist|consultant|"
+    r"programmer|officer|administrator|admin|lead|scientist|architect|curriculum|vitae|resume)\b",
+    re.IGNORECASE,
+)
+TOEIC_REGEX = re.compile(r"toeic\s*[:=]?\s*(\d{3})", re.IGNORECASE)
+
+
+def _name_candidates(lines: List[str]) -> List[str]:
+    found = []
+    for line in lines:
+        head = re.sub(r"^#+\s*", "", line).split(",")[0].strip()
+        words = head.split()
+        if (
+            2 <= len(words) <= 4
+            and all(w.replace("'", "").replace("-", "").isalpha() for w in words)
+            and not section_of_heading(head)
+            and not ROLE_WORDS.search(head)
+        ):
+            found.append(head)
+    return found
+
+
+def _guess_name(lines: List[str], email: str) -> str:
+    """Nama: baris yang katanya cocok dengan alamat email, atau baris wajar di awal CV."""
+    local = re.sub(r"[^a-z]", "", email.split("@")[0].lower()) if email else ""
+    if local:
+        for cand in _name_candidates(lines[:80]):
+            words = [w.lower() for w in cand.split()]
+            hits = sum(1 for w in words if len(w) >= 3 and w in local)
+            if hits >= max(2, len(words) - 1):
+                return cand.title()
+    first = _name_candidates(lines[:5])
+    return first[0].title() if first else ""
+
+
+def _known_skills(text: str) -> List[str]:
+    found = []
+    lower = text.lower()
+    for skill in KNOWN_TECH_SKILLS:
+        if skill == "Go":
+            # "go" adalah kata umum dalam bahasa Inggris; hanya "Go" berhuruf kapital
+            if re.search(r"(?<![\w.])Go(?![\w.])", text):
+                found.append(skill)
+        elif re.search(r"(?<![\w.])" + re.escape(skill.lower()) + r"(?![\w])", lower):
+            found.append(skill)
+    return found
+
+
+def _dedupe(items: List[str], limit: int) -> List[str]:
+    seen = set()
+    out = []
+    for item in items:
+        key = item.lower()
+        if key not in seen:
+            seen.add(key)
+            out.append(item)
+    return out[:limit]
+
+
+def _empty_education() -> Dict[str, Any]:
+    return {"institution_name": "", "degree_level": "", "major": "", "gpa": None, "graduation_year": None}
+
+
+def _legacy_education(text: str) -> Dict[str, Any]:
+    """Pendidikan dari CV tanpa nama institusi yang dikenali, memakai pola lama."""
+    edu = _empty_education()
+    lower = text.lower()
+    edu["degree_level"] = degree_level_from_text(text)
+    for keywords, label in MAJOR_PATTERNS:
+        if any(re.search(r"\b" + re.escape(k) + r"\b", lower) for k in keywords):
+            edu["major"] = label
+            break
+    for keywords, label in CAMPUS_PATTERNS:
+        if any(re.search(r"\b" + re.escape(k) + r"\b", lower) for k in keywords):
+            edu["institution_name"] = label
+            break
+    gpa_match = GPA_REGEX.search(text)
+    if gpa_match:
+        value = float(gpa_match.group(1).replace(",", "."))
+        if 0.0 <= value <= 4.0:
+            edu["gpa"] = value
+    grad = GRADUATION_YEAR_REGEX.search(text)
+    if grad:
+        edu["graduation_year"] = int(grad.group(1))
+    return edu
+
+
 def parse_cv_text_to_draft_form(
     cv_text: str,
     application_id: str = "APP-DRAFT",
     vacancy_id: str = "VAC-001"
 ) -> Dict[str, Any]:
-    """
-    Heuristik cerdas membaca teks CV dan menyusun draf formulir digital untuk ditinjau kandidat.
-    Sesuai Bagian 1 Dokumen TIG: Ekstraksi mengisi form otomatis, lalu kandidat mereview sebelum submit.
-    """
-    lines = [line.strip() for line in cv_text.split("\n") if line.strip()]
+    """Menyusun draf formulir dari teks CV untuk ditinjau kandidat.
 
-    # 1. Kontak & Data Diri (Quarantine Candidates)
-    emails = EMAIL_REGEX.findall(cv_text)
+    Teks bisa berupa Markdown dari Docling atau teks biasa. Kolom yang tidak
+    ditemukan dibiarkan kosong (None / "" / []), tidak pernah diisi nilai
+    karangan.
+    """
+    lines = [re.sub(r"^#+\s*", "", ln).strip() for ln in cv_text.split("\n")]
+    lines = [ln for ln in lines if ln and not ln.startswith("<!--")]
+    plain = "\n".join(lines)
+    sections = split_sections(cv_text)
+    found: List[str] = []
+
+    # 1. Kontak dan nama (dikarantina saat lamaran dikirim)
+    emails = EMAIL_REGEX.findall(plain)
     email = emails[0] if emails else ""
-
-    phones = PHONE_REGEX.findall(cv_text)
+    phones = PHONE_REGEX.findall(plain)
     phone = phones[0].strip().replace(" ", "").replace("-", "") if phones else ""
     if phone.startswith("+62"):
         phone = "0" + phone[3:]
     elif phone.startswith("62"):
         phone = "0" + phone[2:]
+    candidate_name = _guess_name(lines, email)
+    for key, value in (("full_name", candidate_name), ("email_address", email), ("phone_number", phone)):
+        if value:
+            found.append(key)
 
-    # Kolom yang tidak ditemukan di CV dibiarkan kosong (None / "" / []), tidak
-    # pernah diisi nilai bawaan. Lihat PRD F-02 dan audit G-02.
-    found: List[str] = []
+    # 2. Pendidikan
+    edu_entries = parse_education(sections.get("education") or plain)
+    educations: List[Dict[str, Any]] = []
+    education_sources: List[str] = [entry.source_text for entry in edu_entries]
+    for entry in edu_entries:
+        edu = {
+            "institution_name": entry.institution_name,
+            "degree_level": entry.degree_level,
+            "major": entry.major,
+            "gpa": entry.gpa,
+            "graduation_year": entry.graduation_year,
+        }
+        if not edu["major"]:
+            edu["major"] = _legacy_education(entry.source_text)["major"]
+        educations.append(edu)
+    if not educations:
+        legacy = _legacy_education(plain)
+        educations = [legacy]
+        education_sources = []
+    if len(educations) == 1 and educations[0]["gpa"] is None:
+        educations[0]["gpa"] = _legacy_education(plain)["gpa"]
+    for i, edu in enumerate(educations):
+        for key, value in edu.items():
+            if value not in (None, ""):
+                found.append(f"educations.{i}.{key}")
 
-    candidate_name = ""
-    for line in lines[:5]:
-        # "Rizky Pratama, S.Kom." -> "Rizky Pratama"; gelar di belakang koma diabaikan
-        head = line.split(",")[0].strip()
-        if (
-            len(head.split()) in (2, 3, 4)
-            and not any(char in head for char in "@/:|.!?()")
-            and not any(c.isdigit() for c in head)
-        ):
-            candidate_name = head.title()
-            break
-    if candidate_name:
-        found.append("full_name")
-    if email:
-        found.append("email_address")
-    if phone:
-        found.append("phone_number")
+    # 3. Pengalaman kerja
+    experiences = [
+        {
+            "company_name": e.company_name,
+            "job_title": e.job_title,
+            "duration_months": e.duration_months,
+            "job_scope_description": e.job_scope_description,
+        }
+        for e in parse_experiences(sections.get("experience", ""))
+    ]
+    if experiences:
+        found.append("experiences")
 
-    # 2. IPK & Bahasa
-    gpa: Optional[float] = None
-    gpa_match = GPA_REGEX.search(cv_text)
-    if gpa_match:
-        try:
-            parsed_gpa = float(gpa_match.group(1).replace(",", "."))
-            if 0.0 <= parsed_gpa <= 4.0:
-                gpa = parsed_gpa
-        except ValueError:
-            pass
-
-    languages: List[Dict[str, Any]] = []
-    toefl_match = TOEFL_REGEX.search(cv_text)
-    if toefl_match:
-        try:
-            score_toefl = float(toefl_match.group(1))
-            languages.append({
-                "test_type": LanguageTestType.TOEFL_ITP.value,
-                "score": score_toefl,
-            })
-        except ValueError:
-            pass
-
-    ielts_match = IELTS_REGEX.search(cv_text)
-    if ielts_match:
-        try:
-            score_ielts = float(ielts_match.group(1).replace(",", "."))
-            languages.append({
-                "test_type": LanguageTestType.IELTS.value,
-                "score": score_ielts,
-            })
-        except ValueError:
-            pass
-
-    # 3. Identifikasi Skills
-    detected_skills: List[str] = []
-    text_lower = cv_text.lower()
-    for skill in KNOWN_TECH_SKILLS:
-        pattern = r"\b" + re.escape(skill.lower()) + r"\b"
-        if re.search(pattern, text_lower):
-            detected_skills.append(skill)
-
-    # 4. Jenjang Pendidikan
-    degree_level = ""
-    if re.search(r"\b(?:s3|doktor|doctor|ph\.?d)\b", text_lower):
-        degree_level = EducationLevel.S3.value
-    elif re.search(r"\b(?:s2|magister|master)\b", text_lower):
-        degree_level = EducationLevel.S2.value
-    elif re.search(r"\b(?:s1|d4|sarjana|bachelor)\b", text_lower):
-        degree_level = EducationLevel.D4_S1.value
-    elif re.search(r"\b(?:d3|diploma)\b", text_lower):
-        degree_level = EducationLevel.D3.value
-    elif re.search(r"\b(?:sma|smk)\b", text_lower):
-        degree_level = EducationLevel.SMA_SMK.value
-
-    major = ""
-    for keywords, label in MAJOR_PATTERNS:
-        if any(re.search(r"\b" + re.escape(k) + r"\b", text_lower) for k in keywords):
-            major = label
-            break
-
-    campus = ""
-    for keywords, label in CAMPUS_PATTERNS:
-        if any(re.search(r"\b" + re.escape(k) + r"\b", text_lower) for k in keywords):
-            campus = label
-            break
-
-    graduation_year: Optional[int] = None
-    grad_match = GRADUATION_YEAR_REGEX.search(cv_text)
-    if grad_match:
-        graduation_year = int(grad_match.group(1))
-
-    education = {
-        "institution_name": campus,
-        "degree_level": degree_level,
-        "major": major,
-        "gpa": gpa,
-        "graduation_year": graduation_year,
-    }
-    for key, value in education.items():
-        if value not in (None, ""):
-            found.append(f"educations.0.{key}")
-    if detected_skills:
+    # 4. Keahlian
+    skills = _dedupe(parse_skill_items(sections.get("skills", "")) + _known_skills(plain), 30)
+    if skills:
         found.append("skills")
+
+    # 5. Sertifikat bahasa
+    languages: List[Dict[str, Any]] = []
+    for regex, test_type in (
+        (TOEFL_REGEX, LanguageTestType.TOEFL_ITP),
+        (IELTS_REGEX, LanguageTestType.IELTS),
+        (TOEIC_REGEX, LanguageTestType.TOEIC),
+    ):
+        match = regex.search(plain)
+        if match:
+            languages.append({"test_type": test_type.value, "score": float(match.group(1).replace(",", "."))})
     if languages:
         found.append("languages")
 
-    expected_salary = _parse_expected_salary(cv_text)
+    # 6. Preferensi (hanya bila ditulis eksplisit di CV)
+    expected_salary = _parse_expected_salary(plain)
     if expected_salary is not None:
         found.append("preference.expected_salary")
-
     domicile = ""
-    domicile_match = DOMICILE_REGEX.search(cv_text)
+    domicile_match = DOMICILE_REGEX.search(plain)
     if domicile_match:
         domicile = domicile_match.group(1).strip()
         found.append("preference.current_domicile")
 
-    # 5. Draf formulir untuk ditinjau kandidat. Pengalaman kerja tidak
-    # diekstrak dan selalu dikosongkan untuk diisi kandidat.
-    draft_form: Dict[str, Any] = {
+    return {
         "application_id": application_id,
         "vacancy_id": vacancy_id,
         "full_name": candidate_name,
         "email_address": email,
         "phone_number": phone,
         "is_fresh_graduate": False,
-        "educations": [education],
-        "experiences": [],
+        "educations": educations,
+        "experiences": experiences,
         "portfolios": [],
-        "skills": detected_skills,
+        "skills": skills,
         "languages": languages,
         "preference": {
             "expected_salary": expected_salary,
@@ -307,6 +356,7 @@ def parse_cv_text_to_draft_form(
         },
         "priority_choice": None,
         "autofilled_fields": found,
+        "autofill_notes": [],
+        # Internal: teks asal tiap entri pendidikan untuk pengecekan Jev; dibuang sebelum dikirim ke klien
+        "_education_sources": education_sources,
     }
-
-    return draft_form

@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse, FileResponse
 
 from src.api.routes import router as api_router
+from src.ingestion.document_reader import preload_docling
 
 app = FastAPI(
     title="Universal Candidate Screening & Ranking Engine",
@@ -41,6 +42,12 @@ app.add_middleware(
 
 # Mount API Routers
 app.include_router(api_router)
+
+
+@app.on_event("startup")
+def _preload_cv_reader() -> None:
+    # Model layout Docling butuh ~20 detik untuk dimuat; muat di latar saat layanan mulai
+    preload_docling()
 
 
 @app.get("/health", tags=["Health & Status"])

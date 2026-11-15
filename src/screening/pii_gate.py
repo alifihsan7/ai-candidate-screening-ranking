@@ -76,12 +76,26 @@ ALLOWED_STATE_SCHEMA: Dict[str, Any] = {
 }
 
 
+# Data untuk pengecekan isian formulir hasil ekstraksi CV (sebelum lamaran
+# dikirim). Hanya entri pengalaman dan pendidikan yang sudah dibersihkan.
+EXTRACTION_STATE_SCHEMA: Dict[str, Any] = {
+    "pengalaman": [{"jabatan": str, "perusahaan": str, "durasi_bulan": int, "uraian": str}],
+    "pendidikan": [{"teks": str}],
+}
+
+SCHEMAS: Dict[str, Dict[str, Any]] = {
+    "penilaian": ALLOWED_STATE_SCHEMA,
+    "ekstraksi": EXTRACTION_STATE_SCHEMA,
+}
+
+
 @dataclass(frozen=True)
 class JevState:
-    """Data kandidat yang sudah melewati gerbang. Dibuat hanya lewat `build_jev_state`."""
+    """Data kandidat yang sudah melewati gerbang. Dibuat hanya lewat fungsi build_* di modul ini."""
 
     data: Dict[str, Any]
     _token: object = field(repr=False, compare=False)
+    schema: str = "penilaian"
 
     def __post_init__(self) -> None:
         if self._token is not _GATE_TOKEN:
@@ -147,9 +161,44 @@ def build_jev_state(submission: CandidateFormSubmission, *, include_campus: bool
     return JevState(data=data, _token=_GATE_TOKEN)
 
 
-def assert_state_allowed(data: Any) -> None:
-    """Memastikan data hanya berisi kunci dari daftar izin dan tidak memuat pola kontak (P-06)."""
-    _check(data, ALLOWED_STATE_SCHEMA, "state")
+def assert_state_allowed(data: Any, schema: str = "penilaian") -> None:
+    """Memastikan data hanya berisi kunci dari daftar izin dan tidak memuat pola kontak."""
+    _check(data, SCHEMAS[schema], "state")
+
+
+def build_extraction_state(
+    experiences: List[Dict[str, Any]],
+    education_texts: List[str],
+    *,
+    remove_terms: Optional[List[str]] = None,
+) -> JevState:
+    """Data untuk Jev saat memeriksa isian hasil ekstraksi CV.
+
+    `remove_terms` (misalnya kata-kata nama kandidat) dihapus dari teks bebas.
+    """
+    terms = [t for t in (remove_terms or []) if len(t) >= 3]
+
+    def clean(text: Optional[str]) -> str:
+        out = _text(text)
+        for term in terms:
+            out = re.sub(rf"\b{re.escape(term)}\b", REDACTED, out, flags=re.IGNORECASE)
+        return out
+
+    data: Dict[str, Any] = {
+        "pengalaman": [],
+        "pendidikan": [{"teks": clean(t)} for t in education_texts],
+    }
+    for exp in experiences:
+        item: Dict[str, Any] = {
+            "jabatan": clean(exp.get("job_title")),
+            "perusahaan": clean(exp.get("company_name")),
+            "uraian": clean(exp.get("job_scope_description")),
+        }
+        if isinstance(exp.get("duration_months"), int):
+            item["durasi_bulan"] = exp["duration_months"]
+        data["pengalaman"].append(item)
+    assert_state_allowed(data, "ekstraksi")
+    return JevState(data=data, _token=_GATE_TOKEN, schema="ekstraksi")
 
 
 def _check(value: Any, schema: Any, path: str) -> None:

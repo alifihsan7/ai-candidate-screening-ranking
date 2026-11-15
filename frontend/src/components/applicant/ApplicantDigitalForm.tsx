@@ -215,6 +215,12 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
     }
 
     form.experiences.forEach((exp, idx) => {
+      if (!exp.job_title?.trim() || exp.job_title.trim().length < 2) {
+        newErrors[`exp_title_${idx}`] = `Jabatan pada pengalaman ke-${idx + 1} wajib diisi.`;
+      }
+      if (!exp.company_name?.trim()) {
+        newErrors[`exp_company_${idx}`] = `Nama perusahaan pada pengalaman ke-${idx + 1} wajib diisi.`;
+      }
       if (exp.duration_months === null || isNaN(exp.duration_months)) {
         newErrors[`exp_duration_${idx}`] = 'Durasi pengalaman wajib diisi.';
       }
@@ -297,6 +303,17 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
           Sebagian kolom diisi otomatis dari CV. Kolom yang kosong tidak ditemukan di CV dan perlu
           Anda isi sendiri.
         </p>
+      )}
+
+      {(form.autofill_notes?.length ?? 0) > 0 && (
+        <div className="p-4 rounded-xl bg-[#FEF6E8] border border-[#F8D8A7] text-xs text-[#7A3E02] space-y-1">
+          <p className="font-bold">Periksa hasil pembacaan CV:</p>
+          <ul className="list-disc pl-5 space-y-0.5">
+            {form.autofill_notes!.map((note, idx) => (
+              <li key={idx}>{note}</li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {/* Anti-Bias PII Isolation Gate Notice */}

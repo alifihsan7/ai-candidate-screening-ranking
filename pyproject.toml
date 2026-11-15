@@ -10,6 +10,17 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "pydantic>=2.0.0",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "python-multipart>=0.0.9",
+    "pypdf>=4.0",
+    "python-docx>=1.1",
+    "pymupdf>=1.24",
+    # Membaca CV berlayout desain dan CV gambar (OCR lewat Tesseract CLI, paket
+    # sistem tesseract-ocr + tesseract-ocr-ind). Pasang torch versi CPU:
+    #   uv pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+    "docling>=2.150",
+    "typesafe-sdk>=0.7.5",
 ]
 
 [tool.pytest.ini_options]

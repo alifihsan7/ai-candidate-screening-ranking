@@ -92,6 +92,8 @@ export interface CandidateDigitalForm {
   priority_choice?: number | null;
   // Path kolom yang diisi otomatis dari CV (mis. "educations.0.gpa")
   autofilled_fields?: string[];
+  // Catatan untuk kandidat dari pembacaan CV (OCR, pengecekan AI)
+  autofill_notes?: string[];
 }
 
 export interface DimensionWeights {

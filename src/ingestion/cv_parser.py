@@ -1,0 +1,482 @@
+"""
+Memecah teks CV menjadi bagian dan mengambil isian formulir dengan aturan tetap.
+
+Masukan bisa berupa Markdown dari Docling (judul bagian `## EXPERIENCE`, baris
+dalam satu blok sering digabung jadi satu paragraf) atau teks biasa dari
+PyMuPDF/DOCX/tempelan (satu baris per baris). Parser harus menangani keduanya.
+
+Hanya nilai yang benar-benar ditemukan di CV yang diisi. Nilai yang tidak
+ditemukan dibiarkan kosong.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Dict, List, Optional, Tuple
+
+# ---------------------------------------------------------------------------
+# Bagian CV
+# ---------------------------------------------------------------------------
+
+SECTION_KEYWORDS: Dict[str, Tuple[str, ...]] = {
+    "about": ("about me", "about", "profile", "personal profile", "summary", "professional summary",
+              "profil", "ringkasan", "tentang saya", "objective"),
+    "contact": ("contact", "get in contact", "contact me", "contact me at", "kontak", "contact information"),
+    "experience": ("experience", "work experience", "professional experience", "employment history",
+                   "work history", "pengalaman", "pengalaman kerja", "riwayat pekerjaan",
+                   "pengalaman profesional", "career history"),
+    "education": ("education", "education history", "educational background", "academic background",
+                  "pendidikan", "riwayat pendidikan", "latar belakang pendidikan"),
+    "skills": ("skills", "skill", "technical skills", "areas of expertise", "expertise", "other skills",
+               "keahlian", "keterampilan", "kemampuan", "kompetensi", "core competencies", "hard skills",
+               "soft skills", "tools", "tech stack", "keahlian teknis"),
+    "certificate": ("certificate", "certificates", "certification", "certifications", "sertifikat",
+                    "sertifikasi", "licenses", "licenses & certifications", "sertifikasi bahasa"),
+    "project": ("project", "projects", "proyek", "portfolio", "portofolio", "personal projects"),
+    "organization": ("organization", "organizations", "organisasi", "pengalaman organisasi",
+                     "volunteer", "volunteering", "kepanitiaan", "leadership"),
+    "award": ("award", "awards", "achievement", "achievements", "prestasi", "penghargaan", "honors"),
+    "language": ("language", "languages", "bahasa", "kemampuan bahasa"),
+    "preference": ("preferensi", "preference", "preferences"),
+}
+_KEYWORD_TO_SECTION = {kw: key for key, kws in SECTION_KEYWORDS.items() for kw in kws}
+
+
+def _normalize_heading(line: str) -> str:
+    text = re.sub(r"^#+\s*", "", line.strip())
+    text = re.sub(r"[^\w&\s]", " ", text.lower())
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def section_of_heading(line: str) -> Optional[str]:
+    """Nama bagian bila baris adalah judul bagian CV (pendek dan cocok kata kunci)."""
+    norm = _normalize_heading(line)
+    if not norm or len(norm.split()) > 4:
+        return None
+    return _KEYWORD_TO_SECTION.get(norm)
+
+
+def split_sections(text: str) -> Dict[str, str]:
+    """Memecah teks menjadi bagian. Teks sebelum judul pertama masuk ke "header"."""
+    sections: Dict[str, List[str]] = {"header": []}
+    current = "header"
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("<!--"):
+            continue
+        heading_line = line.rstrip(":")
+        key = section_of_heading(heading_line)
+        if key:
+            current = key
+            sections.setdefault(current, [])
+            continue
+        sections.setdefault(current, []).append(re.sub(r"^#+\s*", "", line))
+    return {k: "\n".join(v) for k, v in sections.items() if v}
+
+
+# ---------------------------------------------------------------------------
+# Tanggal dan durasi
+# ---------------------------------------------------------------------------
+
+MONTHS = {
+    "jan": 1, "januari": 1, "january": 1,
+    "feb": 2, "februari": 2, "february": 2, "pebruari": 2,
+    "mar": 3, "maret": 3, "march": 3,
+    "apr": 4, "april": 4,
+    "may": 5, "mei": 5,
+    "jun": 6, "juni": 6, "june": 6,
+    "jul": 7, "juli": 7, "july": 7,
+    "aug": 8, "agu": 8, "agt": 8, "agustus": 8, "august": 8,
+    "sep": 9, "sept": 9, "september": 9,
+    "oct": 10, "okt": 10, "oktober": 10, "october": 10,
+    "nov": 11, "nop": 11, "november": 11, "nopember": 11,
+    "dec": 12, "des": 12, "desember": 12, "december": 12,
+}
+_MONTH_RE = "|".join(sorted(MONTHS, key=len, reverse=True))
+_DATE = rf"(?:(?:{_MONTH_RE})\.?\s+(?:19|20)\d{{2}}|\d{{1,2}}/(?:19|20)\d{{2}}|(?:19|20)\d{{2}})"
+_PRESENT = r"(?:present|now|current|sekarang|saat\s+ini|kini)"
+DATE_RANGE_RE = re.compile(
+    rf"(?P<start>{_DATE})\s*(?:-|–|—|to|sampai|hingga|s/d|s\.d\.)\s*(?P<end>{_DATE}|{_PRESENT})",
+    re.IGNORECASE,
+)
+EXPLICIT_DURATION_RE = re.compile(
+    r"\(?\s*(?:(?P<y>\d{1,2})\s*(?:years?|thn|tahun|yrs?))?[\s,]*(?:(?P<m>\d{1,2})\s*(?:months?|bulan|bln|mos?))?\s*\)?",
+    re.IGNORECASE,
+)
+INLINE_DURATION_RE = re.compile(
+    r"(?P<n>\d{1,3})\s*(?P<unit>bulan|bln|months?|tahun|thn|years?)\b", re.IGNORECASE
+)
+
+
+def _parse_date(raw: str, *, is_end: bool, today: date) -> Optional[Tuple[int, int]]:
+    raw = raw.strip().lower().rstrip(".")
+    if re.fullmatch(_PRESENT, raw, re.IGNORECASE):
+        return today.year, today.month
+    match = re.fullmatch(rf"({_MONTH_RE})\.?\s+(\d{{4}})", raw)
+    if match:
+        return int(match.group(2)), MONTHS[match.group(1)]
+    match = re.fullmatch(r"(\d{1,2})/(\d{4})", raw)
+    if match:
+        return int(match.group(2)), max(1, min(12, int(match.group(1))))
+    match = re.fullmatch(r"(\d{4})", raw)
+    if match:
+        return int(match.group(1)), 12 if is_end else 1
+    return None
+
+
+def months_between(start: str, end: str, today: Optional[date] = None) -> Optional[int]:
+    today = today or date.today()
+    s = _parse_date(start, is_end=False, today=today)
+    e = _parse_date(end, is_end=True, today=today)
+    if not s or not e:
+        return None
+    months = (e[0] - s[0]) * 12 + (e[1] - s[1]) + 1
+    return months if 0 < months <= 600 else None
+
+
+def _explicit_duration(text: str) -> Optional[int]:
+    """Durasi yang ditulis kandidat, misalnya "(3 years, 1 months)" atau "(2 month)"."""
+    match = re.match(r"\s*\(([^)]*)\)", text)
+    if not match:
+        return None
+    inner = match.group(1)
+    years = re.search(r"(\d{1,2})\s*(?:years?|tahun|thn|yrs?)", inner, re.IGNORECASE)
+    months = re.search(r"(\d{1,2})\s*(?:months?|bulan|bln|mos?)", inner, re.IGNORECASE)
+    if not years and not months:
+        return None
+    return (int(years.group(1)) * 12 if years else 0) + (int(months.group(1)) if months else 0)
+
+
+# ---------------------------------------------------------------------------
+# Pengalaman kerja
+# ---------------------------------------------------------------------------
+
+COMPANY_MARKERS = re.compile(
+    r"\b(?:pt|cv|tbk|inc|ltd|llc|corp|corporation|company|co|group|bank|persero|perum|"
+    r"koperasi|yayasan|universitas|university|dinas|kementerian|badan|startup|studio|agency|"
+    r"telkom|consulting|solutions?|technologies|teknologi|indonesia)\b\.?",
+    re.IGNORECASE,
+)
+_UPPER_TOKEN = r"[A-Z0-9(][A-Z0-9.&,()'/+-]*"
+# Rangkaian kata berhuruf kapital di akhir teks, dimulai di awal kata
+_UPPER_SUFFIX_RE = re.compile(rf"(?<!\S)((?:{_UPPER_TOKEN}\s+)*{_UPPER_TOKEN})\s*$")
+_ABBREVIATIONS = {"PT.", "(PT.", "CV.", "(CV.", "TBK.", "CO.", "INC.", "LTD.", "ST.", "DR.", "IR.", "S.KOM."}
+_BULLET_RE = re.compile(r"^\s*(?:[-*+•·«»▪◦●○➢>]|\d+[.)])\s*")
+
+
+@dataclass
+class ExperienceEntry:
+    job_title: str
+    company_name: str
+    duration_months: Optional[int]
+    job_scope_description: str
+    period: str = ""
+
+
+def _strip_bullets(line: str) -> str:
+    previous = None
+    while previous != line:
+        previous, line = line, _BULLET_RE.sub("", line)
+    return line.strip()
+
+
+def _clean(text: str) -> str:
+    lines = [_strip_bullets(ln) for ln in text.splitlines()]
+    text = " ".join(ln for ln in lines if ln)
+    return re.sub(r"\s+", " ", text).strip(" ,;|-–—")
+
+
+def _nice_case(text: str) -> str:
+    """Huruf kapital semua menjadi Title Case, kecuali singkatan seperti PT, CV, IT."""
+    if not text or text != text.upper():
+        return text
+    keep_upper = {"PT", "PT.", "CV", "CV.", "IT", "UI", "UX", "HR", "QA", "BNSP", "TBK", "TBK.", "OS", "SMK",
+                  "SMKN", "SMA", "SMAN", "UMKM", "IBM", "AI", "API", "ITB", "UGM"}
+    small = {"of", "in", "and", "dan", "di", "the", "at", "for", "untuk"}
+    words = []
+    for i, word in enumerate(text.split()):
+        bare = word.strip("().,")
+        if i > 0 and bare.lower() in small:
+            words.append(word.lower())
+        elif bare.upper() in keep_upper or len(bare) <= 2 and bare.isalpha():
+            words.append(word)
+        else:
+            words.append(word.capitalize() if word[:1] != "(" else "(" + word[1:].capitalize())
+    return " ".join(words)
+
+
+def split_title_company(header: str) -> Tuple[str, str]:
+    header = _clean(header)
+    header = INLINE_DURATION_RE.sub("", header)
+    header = re.sub(r"\(\s*[,;]?\s*\)", "", header)
+    header = re.sub(r"[,;\s]+\)", ")", header).strip(" ,;")
+    for sep in (r"\s+(?:in|at|di)\s+", r"\s+[-–—|@]\s+", r"\s*,\s*"):
+        parts = re.split(sep, header, maxsplit=1, flags=re.IGNORECASE)
+        if len(parts) == 2 and all(p.strip() for p in parts):
+            left, right = parts[0].strip(), parts[1].strip()
+            if COMPANY_MARKERS.search(left) and not COMPANY_MARKERS.search(right):
+                return _nice_case(right), _nice_case(left)
+            return _nice_case(left), _nice_case(right)
+    match = re.match(r"^(?P<out>[^()]+?)\s*\((?P<in>.+)\)\s*$", header)
+    if match:
+        outside, inside = match.group("out").strip(), match.group("in").strip(" ,")
+        if COMPANY_MARKERS.search(outside) and not COMPANY_MARKERS.search(inside):
+            return _nice_case(inside), _nice_case(outside)
+        return _nice_case(outside), _nice_case(inside)
+    return _nice_case(header), ""
+
+
+def _upper_suffix(text: str) -> Optional[int]:
+    """Posisi awal judul berhuruf kapital di akhir teks, atau None."""
+    match = _UPPER_SUFFIX_RE.search(text)
+    if not match or sum(ch.isalpha() for ch in match.group(1)) < 4:
+        return None
+    start = match.start(1)
+    # "klien UMKM. KETUA HIMPUNAN" -> judul dimulai setelah akhir kalimat "UMKM."
+    tokens = list(re.finditer(r"\S+", match.group(1)))
+    for tok in reversed(tokens[:-1]):
+        if tok.group().endswith(".") and tok.group().upper() not in _ABBREVIATIONS:
+            return start + tok.end()
+    return start
+
+
+def _title_from_segment(segment: str) -> Tuple[str, str]:
+    """Memisahkan (sisa uraian sebelumnya, judul entri berikutnya) dari teks sebelum rentang tanggal."""
+    lines = [ln for ln in segment.split("\n") if ln.strip()]
+    if not lines:
+        return "", ""
+    before_lines, last = lines[:-1], lines[-1].strip()
+    cut = _upper_suffix(last)
+    if cut is not None and cut > 0:
+        before_lines.append(last[:cut])
+        return "\n".join(before_lines), last[cut:].strip()
+    if cut == 0 or len(lines) > 1:
+        return "\n".join(before_lines), last
+    before, sep, tail = last.rpartition(". ")
+    if sep and len(tail.split()) <= 12:
+        return before + ".", tail
+    return "", last
+
+
+def parse_experiences(section_text: str, today: Optional[date] = None) -> List[ExperienceEntry]:
+    text = section_text.strip()
+    if not text:
+        return []
+    ranges = list(DATE_RANGE_RE.finditer(text))
+    if ranges:
+        return _parse_dated_experiences(text, ranges, today)
+    return _parse_duration_line_experiences(text)
+
+
+def _parse_dated_experiences(text: str, ranges: list, today: Optional[date]) -> List[ExperienceEntry]:
+    entries: List[ExperienceEntry] = []
+    cursor = 0
+    pending_header = ""
+    for i, match in enumerate(ranges):
+        segment = text[cursor: match.start()]
+        if i == 0:
+            prev_desc, header = _title_from_segment(segment)
+        else:
+            prev_desc, header = _title_from_segment(segment)
+            entries[-1].job_scope_description = _clean(prev_desc)
+        pending_header = header
+        after = text[match.end():]
+        explicit = _explicit_duration(after)
+        duration = explicit if explicit is not None else months_between(match.group("start"), match.group("end"), today)
+        cursor = match.end()
+        dur_match = re.match(r"\s*\([^)]*\)", after)
+        if explicit is not None and dur_match:
+            cursor += dur_match.end()
+        title, company = split_title_company(pending_header)
+        entries.append(
+            ExperienceEntry(
+                job_title=title,
+                company_name=company,
+                duration_months=duration,
+                job_scope_description="",
+                period=match.group(0),
+            )
+        )
+    if entries:
+        entries[-1].job_scope_description = _clean(text[cursor:])
+    return [e for e in entries if e.job_title]
+
+
+def _parse_duration_line_experiences(text: str) -> List[ExperienceEntry]:
+    """Format "PT Contoh (Backend Engineer, 30 bulan)" diikuti uraian di baris berikutnya."""
+    entries: List[ExperienceEntry] = []
+    for line in text.splitlines():
+        line = _BULLET_RE.sub("", line).strip()
+        if not line:
+            continue
+        duration = INLINE_DURATION_RE.search(line)
+        if duration and len(line) <= 160:
+            n = int(duration.group("n"))
+            months = n * 12 if duration.group("unit").lower().startswith(("t", "y")) else n
+            title, company = split_title_company(line)
+            entries.append(ExperienceEntry(title, company, months, ""))
+        elif entries:
+            desc = entries[-1].job_scope_description
+            entries[-1].job_scope_description = (desc + " " + line).strip()
+    return [e for e in entries if e.job_title]
+
+
+# ---------------------------------------------------------------------------
+# Pendidikan
+# ---------------------------------------------------------------------------
+
+INSTITUTION_RE = re.compile(
+    r"(?P<name>\b(?:universitas|university|institut|institute|politeknik|polytechnic|state\s+polytechnic|"
+    r"sekolah\s+tinggi|akademi|academy|college|stmik|stie|uin|iain|smkn?|sman?|madrasah|"
+    r"vocational\s+high\s+school|senior\s+high\s+school|high\s+school)\b[^,\n|]*)",
+    re.IGNORECASE,
+)
+GENERIC_SCHOOL = {"vocational high school", "senior high school", "high school"}
+GPA_RE = re.compile(r"(?:ipk|gpa)\s*[:=]?\s*([0-4](?:[.,]\d{1,2})?)(?:\s*/\s*4(?:[.,]0{1,2})?)?", re.IGNORECASE)
+YEAR_RE = re.compile(r"\b((?:19|20)\d{2})\b")
+MAJOR_RE = re.compile(
+    r"(?:major(?:ing)?\s+in|jurusan|program\s+studi|prodi|department\s+of|fakultas)\s*:?\s*"
+    r"(?P<major>[A-Za-z][A-Za-z &]+?)(?=\s*(?:,|\||\(|\d|$|\n|ipk|gpa|-))",
+    re.IGNORECASE,
+)
+DEGREE_PREFIX_MAJOR_RE = re.compile(
+    r"\b(?i:s1|s2|s3|d3|d4|sarjana|magister|bachelor\s+of\s+[a-z ]+?|master\s+of\s+[a-z ]+?)\s*[-:]?\s*"
+    r"(?P<major>(?:[A-Z][a-z]+)(?:\s+(?:[A-Z][a-z]+|&|dan))*)",
+)
+
+
+def degree_level_from_text(text: str) -> str:
+    low = text.lower()
+    if re.search(r"\b(?:s3|doktor|doctor(?:al)?|ph\.?\s?d)\b", low):
+        return "S3"
+    if re.search(r"\b(?:s2|magister|master|m\.\s?(?:sc|kom|t|m))\b", low):
+        return "S2"
+    if re.search(r"\b(?:s1|d4|d-iv|div|sarjana|bachelor|applied\s+science|s\.\s?(?:kom|t|si|e|tr\.?\s?kom))\b", low):
+        return "D4/S1"
+    if re.search(r"\b(?:d3|d-iii|diii|diploma|ahli\s+madya|a\.\s?md)\b", low):
+        return "D3"
+    if re.search(r"\b(?:sma|smk|smkn|sman|ma|madrasah\s+aliyah|high\s+school|vocational)\b", low):
+        return "SMA/SMK"
+    return ""
+
+
+@dataclass
+class EducationEntry:
+    institution_name: str
+    degree_level: str
+    major: str
+    gpa: Optional[float]
+    graduation_year: Optional[int]
+    source_text: str = field(default="", repr=False)
+
+
+def _institution_name(raw: str) -> str:
+    name = re.sub(r"\s*\([^)]*\)\s*", " ", raw)  # "(ITB)" dihapus
+    name = re.split(r"\s+(?:-|–|\|)\s+|,|\s+(?:ipk|gpa)\b", name, flags=re.IGNORECASE)[0]
+    name = YEAR_RE.sub("", name)
+    return _nice_case(re.sub(r"\s+", " ", name).strip(" .-"))
+
+
+def _major(chunk: str) -> str:
+    match = MAJOR_RE.search(chunk)
+    if match:
+        return _nice_case(match.group("major").strip())
+    match = DEGREE_PREFIX_MAJOR_RE.search(chunk)
+    if match:
+        return match.group("major").strip()
+    return ""
+
+
+def _gpa(chunk: str) -> Optional[float]:
+    match = GPA_RE.search(chunk)
+    if not match:
+        return None
+    value = float(match.group(1).replace(",", "."))
+    return value if 0.0 <= value <= 4.0 else None
+
+
+def parse_education(section_text: str) -> List[EducationEntry]:
+    text = section_text.strip()
+    matches = [m for m in INSTITUTION_RE.finditer(text)]
+    if not matches:
+        return []
+    chunks: List[Tuple[str, str]] = []  # (nama institusi, potongan teks)
+    for i, match in enumerate(matches):
+        start = text.rfind("\n", 0, match.start()) + 1 if i == 0 else matches[i].start()
+        start = min(start, match.start())
+        end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
+        chunks.append((match.group("name"), text[start:end]))
+
+    # Gabungkan potongan tanpa tahun/IPK dengan potongan berikutnya, misalnya
+    # "VOCATIONAL HIGH SCHOOL, MAJOR IN ..." + "SMKN 1 Dlanggu, 2016".
+    merged: List[Tuple[str, str]] = []
+    carry: Optional[Tuple[str, str]] = None
+    for name, chunk in chunks:
+        if carry:
+            first_name = carry[0]
+            chosen = name if first_name.strip().lower() in GENERIC_SCHOOL else first_name
+            name, chunk = chosen, carry[1] + " " + chunk
+            carry = None
+        if not YEAR_RE.search(chunk) and not GPA_RE.search(chunk):
+            carry = (name, chunk)
+            continue
+        merged.append((name, chunk))
+    if carry:
+        merged.append(carry)
+
+    # Teks sebelum institusi pertama di baris yang sama (misalnya "S1 Teknik
+    # Informatika - Universitas Indonesia") ikut menjadi bagian entri pertama.
+    entries: List[EducationEntry] = []
+    for name, chunk in merged:
+        years = YEAR_RE.findall(chunk)
+        entries.append(
+            EducationEntry(
+                institution_name=_institution_name(name),
+                degree_level=degree_level_from_text(chunk),
+                major=_major(chunk),
+                gpa=_gpa(chunk),
+                graduation_year=int(years[-1]) if years else None,
+                source_text=_clean(chunk),
+            )
+        )
+    return entries
+
+
+# ---------------------------------------------------------------------------
+# Keahlian
+# ---------------------------------------------------------------------------
+
+SKILL_LABELS = re.compile(
+    r"(?:programming\s+langu\w*|bahasa\s+pemrograman|frameworks?(?:\s+(?:and|&)\s+libraries)?|libraries|"
+    r"database(?:\s+systems?)?|basis\s+data|version\s+control|other\s+tools|tools|devops|cloud|"
+    r"operating\s+systems?|testing|soft\s+skills?|hard\s+skills?|technical\s+skills?|design)\s*:",
+    re.IGNORECASE,
+)
+
+
+def parse_skill_items(section_text: str) -> List[str]:
+    items: List[str] = []
+    for raw_line in section_text.splitlines():
+        line = _strip_bullets(raw_line)
+        if not line:
+            continue
+        is_bullet = bool(_BULLET_RE.match(raw_line))
+        line = SKILL_LABELS.sub(",", line)
+        if ":" in line:
+            line = line.split(":", 1)[1]
+        if "," in line or "/" in line or ";" in line:
+            parts = [x for x in re.split(r"\s*[,;/]\s*", line) if x.strip()]
+            # Kalimat yang kebetulan berkoma ("Can analyze, design and implement ...") bukan daftar
+            if parts and sum(len(x.split()) for x in parts) / len(parts) > 2.5:
+                continue
+        elif is_bullet and len(line.split()) <= 4:
+            parts = [line]
+        else:
+            continue
+        for part in parts:
+            part = part.strip(" .-")
+            if 1 <= len(part.split()) <= 5 and 1 < len(part) <= 40:
+                items.append(part)
+    return items

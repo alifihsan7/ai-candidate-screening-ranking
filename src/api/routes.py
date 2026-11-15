@@ -29,12 +29,15 @@ from src.screening.rule_engine import (
     pending_dossier,
     resolve_program,
 )
+import asyncio
+
+from src.ingestion.document_reader import read_document
 from src.ingestion.extractor import (
     UNREADABLE_CV_MESSAGE,
-    extract_text_from_file,
     has_readable_text,
     parse_cv_text_to_draft_form,
 )
+from src.ingestion.jev_checks import check_draft_with_jev
 from src.ingestion.sanitizer import (
     sanitize_and_isolate_pii,
 )
@@ -58,13 +61,38 @@ def scoring_engine() -> str:
 
 _assessment_store = InMemoryAssessmentStore()
 _assessor: Optional[JevAssessor] = None
+_jev_client: Optional[JevClient] = None
+
+
+def get_jev_client() -> JevClient:
+    global _jev_client
+    if _jev_client is None:
+        _jev_client = JevClient.from_env()
+    return _jev_client
 
 
 def get_assessor() -> JevAssessor:
     global _assessor
     if _assessor is None:
-        _assessor = JevAssessor(JevClient.from_env(), _assessment_store)
+        _assessor = JevAssessor(get_jev_client(), _assessment_store)
     return _assessor
+
+
+async def _finish_draft(draft: Dict[str, Any], *, used_ocr: bool) -> Dict[str, Any]:
+    """Pengecekan Jev (bila aktif), catatan untuk kandidat, lalu buang kolom internal."""
+    if scoring_engine() == "jev" and (draft.get("experiences") or draft.get("_education_sources")):
+        try:
+            await check_draft_with_jev(draft, get_assessor()._client)
+        except Exception:  # noqa: BLE001 - draf tetap dipakai tanpa pengecekan Jev
+            logger.exception("Pengecekan Jev draf CV gagal")
+    notes = draft.setdefault("autofill_notes", [])
+    if used_ocr:
+        notes.insert(
+            0,
+            "CV ini berupa gambar dan dibaca dengan OCR. Periksa ejaan nama, angka, dan tanggal.",
+        )
+    draft.pop("_education_sources", None)
+    return draft
 
 
 # ============================================================================
@@ -185,22 +213,27 @@ async def extract_cv_to_draft_form(
         )
 
     try:
-        extracted_text = extract_text_from_file(content, filename=file.filename or "cv.pdf")
-    except Exception as exc:
+        # Docling/OCR berat di CPU; jalankan di thread agar permintaan lain tidak tertahan
+        result = await asyncio.to_thread(read_document, content, file.filename or "cv.pdf")
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+    except Exception:
+        logger.exception("Gagal membaca berkas CV")
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Gagal mengekstrak teks dari berkas: {str(exc)}"
+            detail="Berkas CV tidak dapat dibaca. Pastikan berkas PDF atau DOCX tidak rusak, atau isi formulir secara manual.",
         )
 
-    if not has_readable_text(extracted_text):
+    if not has_readable_text(result.text):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=UNREADABLE_CV_MESSAGE)
 
     app_id = f"APP-{uuid.uuid4().hex[:8].upper()}"
     draft_form = parse_cv_text_to_draft_form(
-        cv_text=extracted_text,
+        cv_text=result.text,
         application_id=app_id,
         vacancy_id=vacancy_id,
     )
+    draft_form = await _finish_draft(draft_form, used_ocr=result.used_ocr)
 
     return {
         "status": "success",
@@ -213,7 +246,7 @@ async def extract_cv_to_draft_form(
     "/extract-draft-text",
     summary="Ekstraksi Teks Mentah CV menjadi Draf Formulir Digital"
 )
-def extract_raw_text_to_draft_form(payload: ExtractTextPayload) -> Dict[str, Any]:
+async def extract_raw_text_to_draft_form(payload: ExtractTextPayload) -> Dict[str, Any]:
     app_id = payload.application_id or f"APP-{uuid.uuid4().hex[:8].upper()}"
     vac_id = payload.vacancy_id or "VAC-BE-01"
 
@@ -222,6 +255,7 @@ def extract_raw_text_to_draft_form(payload: ExtractTextPayload) -> Dict[str, Any
         application_id=app_id,
         vacancy_id=vac_id,
     )
+    draft_form = await _finish_draft(draft_form, used_ocr=False)
 
     return {
         "status": "success",

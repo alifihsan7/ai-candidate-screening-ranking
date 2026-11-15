@@ -1,0 +1,247 @@
+"""
+Uji pembacaan CV: parser bagian, OCR, Docling, dan pengecekan Jev.
+
+Semua CV di sini sintetis (lihat tests/cv_fixtures.py).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import shutil
+from datetime import date
+
+import httpx2
+import pytest
+from typesafe_sdk import AsyncTypeSafeClient, RetryPolicy
+
+from cv_fixtures import EMAIL, NAME, PHONE, image_cv_pdf, text_cv_pdf
+from src.ingestion.cv_parser import parse_education, parse_experiences, split_sections, split_title_company
+from src.ingestion.document_reader import read_document
+from src.ingestion.extractor import parse_cv_text_to_draft_form
+from src.ingestion.jev_checks import check_draft_with_jev
+from src.screening.jev_client import JevClient, JevSettings
+
+TODAY = date(2026, 11, 15)
+
+# Bentuk keluaran Docling: judul bagian "##", baris satu blok digabung jadi satu paragraf
+DOCLING_MARKDOWN = f"""## {NAME.upper()}
+
+Email : {EMAIL} Mobile : {PHONE}
+
+## SKILLS
+
+Programming Languages : Go, Python, SQL Frameworks : FastAPI, Gin, Laravel Database Systems : PostgreSQL, Redis Tools : Docker, Git, Jira
+
+## CERTIFICATE
+
+TOEFL ITP: 560
+
+## EXPERIENCE
+
+BACKEND ENGINEER (PT. SINAR DATA NUSANTARA) March 2022 - Present Membangun layanan pembayaran dengan Go dan PostgreSQL. JUNIOR DEVELOPER IN CV. KODE KREATIF Januari 2020 - Februari 2022 (2 years, 1 months) Mengembangkan aplikasi web Laravel untuk klien UMKM. KETUA HIMPUNAN MAHASISWA INFORMATIKA Agustus 2018 - Juli 2019 Memimpin 40 pengurus dan menyelenggarakan seminar.
+
+## EDUCATION
+
+POLITEKNIK NEGERI BANDUNG, GPA 3.58 Bachelor of Applied Science, Major in Informatics Engineering, 2019 SMK NEGERI 4 BANDUNG, Rekayasa Perangkat Lunak, 2015
+"""
+
+# Bentuk CV berlayout desain dengan setiap entri di barisnya sendiri
+LINE_BASED_CV = """## EXPERIENCE
+SENIOR FULLSTACK DEVELOPER (PT. CONTOH SOLUSI DIGITAL)
+July 2024 - Present
+FULLSTACK DEVELOPER IN PT. BANK CONTOH (OS PT. MITRA TENAGA)
+Januari 2024 - July 2024
+## FREELANCE WEBSITE AND ANDROID DEVELOPER
+August 2017 - January 2021 (3 years, 6 months)
+## INTERNSHIP IN TELKOM INDONESIA, CABANG CONTOH
+Januari 2019 - Februari 2019 (2 month)
+## EDUCATION HISTORY
+STATE POLYTECHNIC OF CONTOH, GPA 3.65
+Bachelor of Applied Science Degree, Major in Technical Information, 2020
+## VOCATIONAL HIGH SCHOOL, MAJOR IN COMPUTER AND NETWORK ENGINEERING
+SMKN 1 Contoh, 2016
+"""
+
+
+# ----------------------------------------------------------------------------
+# Parser
+# ----------------------------------------------------------------------------
+
+def test_sections_ignore_entry_headings_that_are_not_section_names():
+    sections = split_sections(LINE_BASED_CV)
+    assert set(sections) == {"experience", "education"}
+    assert "FREELANCE WEBSITE AND ANDROID DEVELOPER" in sections["experience"]
+    assert "SMKN 1 Contoh" in sections["education"]
+
+
+def test_experiences_from_merged_docling_paragraph():
+    exps = parse_experiences(split_sections(DOCLING_MARKDOWN)["experience"], today=TODAY)
+    assert [(e.job_title, e.company_name, e.duration_months) for e in exps] == [
+        ("Backend Engineer", "PT. Sinar Data Nusantara", 57),
+        ("Junior Developer", "CV. Kode Kreatif", 25),
+        ("Ketua Himpunan Mahasiswa Informatika", "", 12),
+    ]
+    assert exps[0].job_scope_description == "Membangun layanan pembayaran dengan Go dan PostgreSQL."
+    assert exps[1].job_scope_description == "Mengembangkan aplikasi web Laravel untuk klien UMKM."
+
+
+def test_experiences_one_per_line_with_explicit_durations():
+    exps = parse_experiences(split_sections(LINE_BASED_CV)["experience"], today=TODAY)
+    assert [(e.job_title, e.company_name, e.duration_months) for e in exps] == [
+        ("Senior Fullstack Developer", "PT. Contoh Solusi Digital", 29),
+        ("Fullstack Developer", "PT. Bank Contoh (OS PT. Mitra Tenaga)", 7),
+        ("Freelance Website and Android Developer", "", 42),
+        ("Internship", "Telkom Indonesia, Cabang Contoh", 2),
+    ]
+
+
+def test_education_entries_merge_generic_school_line():
+    edus = parse_education(split_sections(LINE_BASED_CV)["education"])
+    assert [(e.institution_name, e.degree_level, e.major, e.gpa, e.graduation_year) for e in edus] == [
+        ("State Polytechnic of Contoh", "D4/S1", "Technical Information", 3.65, 2020),
+        ("SMKN 1 Contoh", "SMA/SMK", "Computer and Network Engineering", None, 2016),
+    ]
+
+
+def test_title_company_split_variants():
+    assert split_title_company("PT Solusi Cloud (Backend Engineer, 30 bulan)") == ("Backend Engineer", "PT Solusi Cloud")
+    assert split_title_company("PT Digital Nusantara - Backend Engineer") == ("Backend Engineer", "PT Digital Nusantara")
+    assert split_title_company("Data Analyst at PT Contoh Analitika") == ("Data Analyst", "PT Contoh Analitika")
+
+
+def test_draft_from_docling_markdown():
+    draft = parse_cv_text_to_draft_form(DOCLING_MARKDOWN)
+    assert draft["full_name"] == NAME
+    assert draft["email_address"] == EMAIL
+    assert draft["phone_number"] == PHONE
+    assert [e["institution_name"] for e in draft["educations"]] == ["Politeknik Negeri Bandung", "SMK Negeri 4 Bandung"]
+    assert draft["educations"][0]["gpa"] == 3.58
+    assert len(draft["experiences"]) == 3
+    assert {"Go", "Python", "FastAPI", "PostgreSQL", "Docker", "Jira"} <= set(draft["skills"])
+    assert draft["languages"] == [{"test_type": "TOEFL_ITP", "score": 560.0}]
+
+
+def test_skills_skip_sentences_and_bullet_symbols():
+    draft = parse_cv_text_to_draft_form(
+        "## OTHER SKILLS\n- « JIRA Management tools\n* Can analyze, design and implement database structures\n"
+        "- « MS. Word, MS. Excel, MS. Power Point\n- » Detail oriented"
+    )
+    assert "JIRA Management tools" in draft["skills"]
+    assert "MS. Excel" in draft["skills"]
+    assert "Detail oriented" in draft["skills"]
+    assert not any("analyze" in s or "«" in s for s in draft["skills"])
+
+
+# ----------------------------------------------------------------------------
+# Pembacaan berkas
+# ----------------------------------------------------------------------------
+
+needs_tesseract = pytest.mark.skipif(shutil.which("tesseract") is None, reason="tesseract tidak terpasang")
+
+
+def test_text_pdf_read_without_ocr():
+    result = read_document(text_cv_pdf(), "cv.pdf")
+    assert result.method == "pymupdf" and not result.used_ocr
+    assert "EXPERIENCE" in result.text
+
+
+@needs_tesseract
+def test_image_pdf_falls_back_to_tesseract_ocr():
+    result = read_document(image_cv_pdf(), "cv.pdf")
+    assert result.method == "pymupdf_ocr" and result.used_ocr
+    assert "BACKEND ENGINEER" in result.text
+    assert "POLITEKNIK NEGERI BANDUNG" in result.text
+
+
+@needs_tesseract
+def test_extract_endpoint_reads_image_cv_and_adds_ocr_note():
+    from starlette.testclient import TestClient
+
+    from src.api.main import app
+
+    with TestClient(app) as api:
+        res = api.post(
+            "/api/v1/extract-draft?vacancy_id=VAC-BE-01",
+            files={"file": ("cv-gambar.pdf", image_cv_pdf(), "application/pdf")},
+        )
+    assert res.status_code == 200, res.text
+    draft = res.json()["draft_form"]
+    assert draft["educations"][0]["institution_name"] == "Politeknik Negeri Bandung"
+    assert "OCR" in draft["autofill_notes"][0]
+    assert "_education_sources" not in draft
+
+
+@pytest.mark.skipif(os.environ.get("RUN_DOCLING_TESTS") != "1", reason="memuat model Docling (~20 detik)")
+@needs_tesseract
+def test_docling_reads_two_column_image_cv(monkeypatch):
+    monkeypatch.setenv("CV_READER", "docling")
+    result = read_document(image_cv_pdf(), "cv.pdf")
+    assert result.method == "docling_ocr"
+    draft = parse_cv_text_to_draft_form(result.text)
+    assert len(draft["experiences"]) == 3
+    assert [e["institution_name"] for e in draft["educations"]] == ["Politeknik Negeri Bandung", "SMK Negeri 4 Bandung"]
+
+
+# ----------------------------------------------------------------------------
+# Pengecekan Jev
+# ----------------------------------------------------------------------------
+
+class FakeJev:
+    def __init__(self) -> None:
+        self.bodies: list = []
+
+    def handler(self, request: httpx2.Request) -> httpx2.Response:
+        body = json.loads(request.content)
+        self.bodies.append(body)
+        answers = {}
+        for name, q in body["questions"].items():
+            if q["type"] == "noul":
+                # Entri ke-3 (organisasi) bukan pengalaman kerja
+                answers[name] = {"type": "noul", "noul": 0.1 if name == "kerja_2" else 0.95}
+            else:
+                labels = list(q["criteria"])
+                pick = "d4_s1" if name == "jenjang_0" else "sma_smk"
+                answers[name] = {
+                    "type": "choice",
+                    "choice": pick,
+                    "confidence": 0.9,
+                    "probabilities": {lbl: (0.9 if lbl == pick else 0.1 / (len(labels) - 1)) for lbl in labels},
+                }
+        return httpx2.Response(200, json={"model": "jev-test", "usage": {"input_tokens": 10, "output_tokens": 1}, "answers": answers})
+
+    def client(self) -> JevClient:
+        sdk = AsyncTypeSafeClient(
+            api_key="test-key-not-real",
+            transport=httpx2.MockTransport(self.handler),
+            compression=False,
+            retry=RetryPolicy(max_retries=0),
+        )
+        return JevClient(sdk, JevSettings(model="jev-test", max_retries=0))
+
+
+def test_jev_flags_non_work_entry_and_sets_degree_without_leaking_contacts():
+    draft = parse_cv_text_to_draft_form(DOCLING_MARKDOWN)
+    draft["educations"][1]["degree_level"] = ""  # misalnya kode tidak bisa menentukan
+    fake = FakeJev()
+
+    async def run():
+        client = fake.client()
+        try:
+            await check_draft_with_jev(draft, client)
+        finally:
+            await client.aclose()
+
+    asyncio.run(run())
+
+    assert len(draft["autofill_notes"]) == 1
+    assert "Ketua Himpunan Mahasiswa Informatika" in draft["autofill_notes"][0]
+    assert draft["educations"][1]["degree_level"] == "SMA/SMK"
+    assert len(draft["experiences"]) == 3  # tidak dihapus otomatis; kandidat yang memutuskan
+
+    sent = json.dumps(fake.bodies[0], ensure_ascii=False)
+    for value in (EMAIL, PHONE, "Raka", "Wiguna"):
+        assert value not in sent
+    questions = json.dumps(fake.bodies[0]["questions"], ensure_ascii=False)
+    assert "Sinar Data" not in questions and "Politeknik" not in questions

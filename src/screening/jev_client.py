@@ -91,7 +91,7 @@ class JevClient:
         if not isinstance(state, JevState):
             raise TypeError("state wajib berupa JevState dari build_jev_state().")
         # Pemeriksaan ulang tepat sebelum dikirim, kalau-kalau data diubah setelah dibuat.
-        assert_state_allowed(state.data)
+        assert_state_allowed(state.data, state.schema)
         try:
             return await self._sdk.system_one(
                 state=state.data,

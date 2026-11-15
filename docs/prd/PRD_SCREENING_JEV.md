@@ -22,20 +22,38 @@ Pemilik produk memutuskan **aturan diikuti apa adanya**. PRD versi sebelumnya me
 
 Model AI yang dipakai adalah **Jev** dari TypeSafe (`typesafe-sdk`).
 
-## 2. Hal yang tidak bisa diikuti persis
+## 2. Hal yang tidak diikuti persis
 
-| Aturan | Kendala | Penanganan |
+| Aturan | Kendala atau keputusan | Penanganan |
 | :--- | :--- | :--- |
+| Bagian 1 poin 2: CV hasil scan/gambar tidak dapat dibaca, kandidat mengisi manual | **Penyimpangan yang disengaja** (keputusan pemilik produk, 15 November 2026). Banyak CV desain (misalnya ekspor Canva yang dikompres) berupa gambar tanpa teks | CV gambar dibaca dengan OCR lokal (Docling + Tesseract). Kandidat diberi catatan bahwa CV dibaca dengan OCR dan tetap meninjau semua isian. Bila OCR pun gagal, kandidat diminta mengisi manual |
 | Bagian 1 poin 4: hasil berupa ringkasan, kelebihan, dan kekurangan dari model AI | Jev tidak menghasilkan teks; hanya menjawab `score`, `choice`, `noul` | Jev menilai tiap kompetensi kunci dan kualifikasi (`noul`). Kode menyusun kalimat dari jawaban itu. Setiap butir merujuk ke kompetensi, kualifikasi, atau subskor yang dinilai Jev |
 | Bagian 7: opsi lain mendapat "alasan singkat" | Sama | Jev memilih faktor ringkasan persyaratan yang paling sesuai dan paling kurang sesuai (`choice`); kode menyusun alasannya |
 
 ## 3. Alur
 
 1. Kandidat datang dari portal rekrutmen lewat tautan lowongan (`/?vacancy=<ID>`) dan langsung masuk ke unggah CV. Layar daftar lowongan di aplikasi hanya simulasi portal untuk demo.
-2. Unggah CV (opsional), PDF atau Word. Sistem mengisi draf formulir. Kolom yang tidak ditemukan di CV dibiarkan kosong; sistem tidak mengisi nilai karangan.
+2. Unggah CV (opsional), PDF atau Word. Sistem mengisi draf formulir (Bagian 4a). Kolom yang tidak ditemukan di CV dibiarkan kosong; sistem tidak mengisi nilai karangan.
 3. Kandidat meninjau, melengkapi, dan mengirim formulir. Pada lowongan program, kandidat boleh memilih urutan prioritas posisi.
 4. Sistem memisahkan data pribadi, menyimpan lamaran, dan menilai dengan Jev di latar. Selama penilaian berjalan atau bila gagal, lamaran berstatus "Belum dinilai".
 5. HR melihat skor dan penjelasan, mengurutkan dan memfilter, meminta penilaian ulang, dan mengubah status secara manual: Seleksi → Asesmen → Interview → SPK, atau Ditolak.
+
+## 4a. Pembacaan CV dan pengisian formulir
+
+Prinsip: kode membaca dan mengambil nilai; Jev memutuskan hal yang butuh pemahaman makna. Jev tidak menghasilkan teks, jadi tidak dipakai untuk "membaca" CV.
+
+| Langkah | Oleh | Cara |
+| :--- | :--- | :--- |
+| Membaca PDF | Kode (Docling) | Model layout memisahkan kolom dan bagian CV, menghasilkan teks berjudul bagian. Berjalan di server |
+| CV gambar/scan | Kode (Docling + Tesseract, bahasa Inggris dan Indonesia) | OCR hanya bila halaman hampir tanpa teks tetapi berisi gambar. Berjalan di server; CV tidak dikirim ke pihak luar |
+| Cadangan | Kode (PyMuPDF, Tesseract langsung) | Bila Docling dimatikan (`CV_READER=basic`) atau gagal. Kurang baik untuk layout dua kolom |
+| Memecah bagian dan mengambil nilai | Kode | Kontak, nama, pendidikan (institusi, jenjang, jurusan, IPK, tahun), pengalaman (jabatan, perusahaan, rentang tanggal → durasi bulan, uraian), keahlian, sertifikat bahasa, gaji dan domisili bila ditulis |
+| Apakah entri pengalaman benar pekerjaan | Jev (`noul`) | Entri yang kemungkinan organisasi, proyek, atau pendidikan diberi catatan untuk kandidat; tidak dihapus otomatis |
+| Jenjang pendidikan | Jev (`choice`), kode sebagai cadangan | Jawaban Jev dipakai bila keyakinannya ≥ 0,6 |
+
+Pengecekan Jev hanya berjalan bila `SCORING_ENGINE=jev`. Data yang dikirim melewati gerbang data pribadi dengan daftar izin sendiri (entri pengalaman dan potongan teks pendidikan; nama, kontak, dan pola kontak dihapus).
+
+Belum dikerjakan: pencocokan kampus ke master daftar kampus dengan Jev, karena master daftar kampus belum ada di sistem.
 
 ## 4. Penilaian lowongan reguler
 
@@ -119,6 +137,7 @@ K-01 sampai K-05 dari PRD sebelumnya ditutup: semuanya mengikuti aturan.
 | Bagian | Status |
 | :--- | :--- |
 | Ekstraksi CV tanpa nilai karangan | Selesai |
+| Pembacaan CV dengan Docling, OCR untuk CV gambar, pengecekan Jev atas isian | Selesai |
 | Gerbang data pribadi dan uji kebocoran | Selesai |
 | Penilaian reguler dan program dengan Jev | Selesai, diuji dengan respons Jev tiruan; belum ada panggilan nyata |
 | "Belum dinilai", penilaian di latar, penilaian ulang, ubah status manual | Selesai |
