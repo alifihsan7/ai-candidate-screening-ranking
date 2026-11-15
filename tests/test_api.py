@@ -222,3 +222,22 @@ def test_list_dossiers_leaderboard():
     # Leaderboard wajib sorted descending by final_score
     scores = [d["final_score"] for d in dossiers if d["final_score"] is not None]
     assert scores == sorted(scores, reverse=True)
+
+
+def test_extract_draft_rejects_image_only_pdf_with_manual_fill_message():
+    """Rule Bagian 1 poin 2: CV gambar/scan tidak dapat dibaca; kandidat mengisi manual."""
+    import io
+
+    import pypdf
+
+    writer = pypdf.PdfWriter()
+    writer.add_blank_page(width=595, height=842)  # halaman tanpa teks, seperti CV hasil ekspor gambar
+    buf = io.BytesIO()
+    writer.write(buf)
+
+    res = client.post(
+        "/api/v1/extract-draft?vacancy_id=VAC-BE-01",
+        files={"file": ("cv-gambar.pdf", buf.getvalue(), "application/pdf")},
+    )
+    assert res.status_code == 422
+    assert "isi formulir secara manual" in res.json()["detail"]

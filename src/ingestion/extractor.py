@@ -58,6 +58,21 @@ KNOWN_TECH_SKILLS = [
 ]
 
 
+# Rule Screening Bagian 1 poin 2: CV hasil scan/gambar tidak dapat dibaca dan
+# kandidat mengisi formulir secara manual.
+UNREADABLE_CV_MESSAGE = (
+    "CV ini berupa gambar atau hasil scan sehingga isinya tidak dapat dibaca. "
+    "Silakan isi formulir secara manual, atau unggah CV yang teksnya bisa dipilih "
+    "(misalnya ekspor ulang dari Canva/Word sebagai PDF biasa, bukan PDF terkompresi gambar)."
+)
+MIN_READABLE_CHARS = 30
+
+
+def has_readable_text(text: str) -> bool:
+    """True bila teks hasil ekstraksi cukup untuk dibaca (bukan CV gambar/scan)."""
+    return sum(ch.isalnum() for ch in text) >= MIN_READABLE_CHARS
+
+
 def extract_text_from_pdf(source: Union[bytes, str, Path]) -> str:
     """Mengekstrak seluruh teks halaman dari berkas PDF."""
     if isinstance(source, (str, Path)):

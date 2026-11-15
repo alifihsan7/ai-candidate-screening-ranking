@@ -30,7 +30,9 @@ from src.screening.rule_engine import (
     resolve_program,
 )
 from src.ingestion.extractor import (
+    UNREADABLE_CV_MESSAGE,
     extract_text_from_file,
+    has_readable_text,
     parse_cv_text_to_draft_form,
 )
 from src.ingestion.sanitizer import (
@@ -189,6 +191,9 @@ async def extract_cv_to_draft_form(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Gagal mengekstrak teks dari berkas: {str(exc)}"
         )
+
+    if not has_readable_text(extracted_text):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=UNREADABLE_CV_MESSAGE)
 
     app_id = f"APP-{uuid.uuid4().hex[:8].upper()}"
     draft_form = parse_cv_text_to_draft_form(
