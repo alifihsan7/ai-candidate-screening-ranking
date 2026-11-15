@@ -1,0 +1,170 @@
+"""
+Gerbang data pribadi untuk permintaan ke Jev (PRD P-01 s.d. P-04, P-06).
+
+Data yang dikirim ke Jev disusun dari daftar izin: hanya kolom yang disebut di
+`ALLOWED_STATE_SCHEMA` yang diambil dari formulir. Kolom lain (nama, kontak,
+tanggal lahir, nama kampus, tahun lulus, tanggal kerja, URL proyek, dan apa pun
+yang ditambahkan ke skema formulir di kemudian hari) tidak ikut, tanpa perlu
+didaftarkan sebagai kolom terlarang.
+
+`JevState` hanya dibuat oleh `build_jev_state`, sehingga klien Jev tidak bisa
+menerima dict mentah dari formulir.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Mapping, Optional
+
+from src.domain.schemas import CandidateFormSubmission
+
+
+class PiiLeakError(ValueError):
+    """Data yang akan dikirim ke Jev memuat kolom atau isi yang tidak diizinkan."""
+
+
+REDACTED = "[dihapus]"
+
+# Urutan penting: email dan URL dihapus lebih dulu agar sisa domain atau
+# angka di dalamnya tidak dikenali sebagai pola lain.
+_EMAIL = re.compile(r"[A-Za-z0-9_.+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+# Domain tanpa skema hanya dianggap URL bila punya path, berupa situs media
+# sosial, atau berakhiran .com/.co.id (huruf kecil), supaya nama teknologi seperti
+# "ASP.NET" atau "socket.io" tidak ikut terhapus.
+_URL = re.compile(
+    r"(?i:https?://|www\.)\S+"
+    r"|\b(?:[A-Za-z0-9-]+\.)+(?i:com|co\.id|id|net|org|io|dev|me|app|ai)/\S*"
+    r"|\b(?i:linkedin|github|gitlab|instagram|facebook|twitter|tiktok|medium|behance|dribbble)\.com\b\S*"
+    r"|\b[a-z0-9-]+\.(?:com|co\.id|my\.id|web\.id)\b"
+)
+_NIK = re.compile(r"(?<!\d)\d{16}(?!\d)")
+_PHONE = re.compile(r"(?<![\w+])(?:\+?62|0)[\s-]?8\d(?:[\s-]?\d){6,11}(?!\d)")
+_INTL_PHONE = re.compile(r"(?<!\w)\+\d(?:[\s-]?\d){7,14}(?!\d)")
+_HANDLE = re.compile(r"(?<![\w.])@[A-Za-z0-9_.]{2,30}")
+
+_SCRUB_PATTERNS = (_EMAIL, _URL, _NIK, _PHONE, _INTL_PHONE, _HANDLE)
+
+
+def scrub_free_text(text: str) -> str:
+    """Menghapus email, URL, NIK, nomor telepon, dan akun media sosial dari teks bebas (P-04)."""
+    cleaned = text
+    for pattern in _SCRUB_PATTERNS:
+        cleaned = pattern.sub(REDACTED, cleaned)
+    return cleaned
+
+
+def find_contact_patterns(text: str) -> List[str]:
+    """Mengembalikan nama pola kontak yang masih ditemukan di teks."""
+    names = ("email", "url", "nik", "telepon", "telepon_internasional", "akun_media_sosial")
+    return [name for name, pattern in zip(names, _SCRUB_PATTERNS) if pattern.search(text)]
+
+
+# Struktur data yang boleh dikirim ke Jev. dict = objek dengan kunci tetap,
+# [x] = daftar berisi x, str/int/float/bool = nilai skalar.
+ALLOWED_STATE_SCHEMA: Dict[str, Any] = {
+    "pendidikan": [{"jenjang": str, "jurusan": str, "ipk": float}],
+    "pengalaman": [{"perusahaan": str, "jabatan": str, "durasi_bulan": int, "uraian": str}],
+    "proyek": [{"nama": str, "peran": str, "teknologi": [str]}],
+    "keahlian": [str],
+    "bahasa": [{"jenis_tes": str, "skor": float}],
+    "preferensi": {"gaji_diharapkan": float, "domisili_kota": str, "bersedia_ditempatkan": bool},
+}
+
+
+@dataclass(frozen=True)
+class JevState:
+    """Data kandidat yang sudah melewati gerbang. Dibuat hanya lewat `build_jev_state`."""
+
+    data: Dict[str, Any]
+    _token: object = field(repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if self._token is not _GATE_TOKEN:
+            raise PiiLeakError("JevState hanya boleh dibuat oleh build_jev_state().")
+
+
+_GATE_TOKEN = object()
+
+
+def _text(value: Optional[str]) -> str:
+    return scrub_free_text(value or "").strip()
+
+
+def build_jev_state(submission: CandidateFormSubmission) -> JevState:
+    """Menyusun data untuk Jev dari daftar izin (P-01) dan memvalidasinya."""
+    data: Dict[str, Any] = {
+        "pendidikan": [
+            {
+                "jenjang": edu.degree_level.value,
+                "jurusan": _text(edu.major),
+                "ipk": float(edu.gpa),
+            }
+            for edu in submission.educations
+        ],
+        "pengalaman": [
+            {
+                "perusahaan": _text(exp.company_name),
+                "jabatan": _text(exp.job_title),
+                "durasi_bulan": int(exp.duration_months),
+                "uraian": _text(exp.job_scope_description),
+            }
+            for exp in submission.experiences
+        ],
+        "proyek": [
+            {
+                "nama": _text(p.project_name),
+                "peran": _text(p.role_description),
+                "teknologi": [_text(t) for t in p.technologies_used],
+            }
+            for p in submission.portfolios
+        ],
+        "keahlian": [_text(s) for s in submission.skills],
+        "bahasa": [
+            {"jenis_tes": lang.test_type.value, "skor": float(lang.score)}
+            for lang in submission.languages
+        ],
+        "preferensi": {
+            "gaji_diharapkan": float(submission.preference.expected_salary),
+            "domisili_kota": _text(submission.preference.current_domicile),
+            "bersedia_ditempatkan": bool(submission.preference.willing_to_relocate),
+        },
+    }
+    assert_state_allowed(data)
+    return JevState(data=data, _token=_GATE_TOKEN)
+
+
+def assert_state_allowed(data: Any) -> None:
+    """Memastikan data hanya berisi kunci dari daftar izin dan tidak memuat pola kontak (P-06)."""
+    _check(data, ALLOWED_STATE_SCHEMA, "state")
+
+
+def _check(value: Any, schema: Any, path: str) -> None:
+    if isinstance(schema, dict):
+        if not isinstance(value, Mapping):
+            raise PiiLeakError(f"{path}: harus berupa objek")
+        extra = set(value) - set(schema)
+        if extra:
+            raise PiiLeakError(f"{path}: kunci tidak diizinkan {sorted(extra)}")
+        for key, sub_schema in schema.items():
+            if key in value:
+                _check(value[key], sub_schema, f"{path}.{key}")
+    elif isinstance(schema, list):
+        if not isinstance(value, list):
+            raise PiiLeakError(f"{path}: harus berupa daftar")
+        for idx, item in enumerate(value):
+            _check(item, schema[0], f"{path}[{idx}]")
+    elif schema is str:
+        if not isinstance(value, str):
+            raise PiiLeakError(f"{path}: harus berupa teks")
+        leaked = find_contact_patterns(value)
+        if leaked:
+            raise PiiLeakError(f"{path}: memuat pola kontak {leaked}")
+    elif schema is bool:
+        if not isinstance(value, bool):
+            raise PiiLeakError(f"{path}: harus berupa boolean")
+    elif schema in (int, float):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise PiiLeakError(f"{path}: harus berupa angka")
+    else:  # pragma: no cover - skema internal
+        raise PiiLeakError(f"{path}: skema tidak dikenal")
