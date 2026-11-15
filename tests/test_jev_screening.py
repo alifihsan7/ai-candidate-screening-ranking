@@ -29,7 +29,13 @@ from src.screening.pii_gate import (
     build_jev_state,
     scrub_free_text,
 )
-from src.screening.rubric import RUBRIC_VERSION, build_single_questions, normalized
+from src.screening.rubric import (
+    MAX_SCORE_LEVELS,
+    RUBRIC_VERSION,
+    build_program_option_questions,
+    build_single_questions,
+    normalized,
+)
 from src.screening.rule_engine import assess_program, assess_single, resolve_program
 
 CANDIDATE_NAME = "Yohanes Bramantyo Wicaksono"
@@ -370,7 +376,7 @@ def test_final_score_comes_from_model_not_formula():
     fake = FakeJev(level_fraction=0.62)
     dossier = _run(fake, lambda a: assess_single(a, _clean_submission(), REQUIREMENT))
 
-    # skor_akhir punya 11 level (0..10): 10 * 0.62 = 6.2 -> 62
+    # skor_akhir: nilai harapan / level tertinggi * 100 = 0.62 * 100 -> 62
     assert dossier.final_score == 62
     assert dossier.visual_band.value == "Sedang"
     assert dossier.sub_scores.score_skills == pytest.approx(62.0)
@@ -492,6 +498,15 @@ def test_resolve_program_priorities():
         ("OPT-A", 1, False),
         ("OPT-B", 2, True),
     ]
+
+
+def test_score_questions_respect_typesafe_level_limit():
+    """API TypeSafe menolak pertanyaan score dengan lebih dari 10 level (422)."""
+    for questions in (build_single_questions(TIERED), build_program_option_questions(OPT_A)):
+        for name, question in questions.items():
+            dumped = question.model_dump()
+            if dumped["type"] == "score":
+                assert len(dumped["criteria"]) <= MAX_SCORE_LEVELS, name
 
 
 def test_normalized_score_scales_to_hundred():

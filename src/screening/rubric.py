@@ -22,7 +22,11 @@ from src.domain.schemas import JobPositionRequirement
 
 from typesafe_sdk import Choice, Noul, Question, Score
 
-RUBRIC_VERSION = "rule-v1"
+RUBRIC_VERSION = "rule-v2"
+
+# Batas API TypeSafe: pertanyaan `score` paling banyak 10 level
+# (422 "List should have at most 10 items" pada rule-v1 dengan 11 level).
+MAX_SCORE_LEVELS = 10
 
 DIMENSION_LEVELS = [
     "Tidak sesuai dengan persyaratan.",
@@ -32,8 +36,19 @@ DIMENSION_LEVELS = [
     "Sesuai penuh atau melebihi persyaratan.",
 ]
 
-# 0, 10, ..., 100. Nilai harapan Jev dikali 10 menjadi skor 0-100.
-OVERALL_LEVELS = [f"Kecocokan {n} dari 100." for n in range(0, 101, 10)]
+# 10 level (0-9). Nilai harapan Jev dibagi level tertinggi lalu dikali 100.
+OVERALL_LEVELS = [
+    "Sama sekali tidak cocok.",
+    "Sangat sedikit cocok.",
+    "Sedikit cocok.",
+    "Kurang cocok.",
+    "Agak cocok.",
+    "Cukup cocok.",
+    "Cocok.",
+    "Sangat cocok.",
+    "Hampir sepenuhnya cocok.",
+    "Sepenuhnya cocok.",
+]
 
 DIMENSIONS = {
     "skor_keahlian": "Keahlian & Kompetensi",

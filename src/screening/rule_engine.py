@@ -9,6 +9,7 @@ dan kekurangan disusun kode dari jawaban Jev per kompetensi dan per kriteria.
 from __future__ import annotations
 
 import asyncio
+import logging
 import math
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -31,6 +32,8 @@ from src.screening.rubric import (
     campus_tier_applies,
     normalized,
 )
+
+logger = logging.getLogger(__name__)
 
 FALLBACK_RATIO = 0.85
 MET_THRESHOLD = 0.6
@@ -158,7 +161,14 @@ async def assess_single(
             force=force,
         )
         return dossier_from_single_record(record, requirement)
-    except (JevUnavailableError, IncompleteAnswerError):
+    except (JevUnavailableError, IncompleteAnswerError) as exc:
+        logger.error(
+            "Penilaian Jev gagal untuk %s (%s): %s; penyebab: %s",
+            submission.application_id,
+            requirement.vacancy_id,
+            exc,
+            exc.__cause__,
+        )
         return pending_dossier(submission.application_id, requirement.vacancy_id)
 
 
@@ -257,7 +267,14 @@ async def assess_program(
                 force=force,
             )
             return opt.vacancy_id, _option_result(record)
-        except (JevUnavailableError, IncompleteAnswerError):
+        except (JevUnavailableError, IncompleteAnswerError) as exc:
+            logger.error(
+                "Penilaian Jev gagal untuk %s opsi %s: %s; penyebab: %s",
+                submission.application_id,
+                opt.vacancy_id,
+                exc,
+                exc.__cause__,
+            )
             return opt.vacancy_id, None
 
     pairs = await asyncio.gather(*(one(opt) for opt in options))

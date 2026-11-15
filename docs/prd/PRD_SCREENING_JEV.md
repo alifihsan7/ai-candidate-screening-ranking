@@ -47,21 +47,21 @@ Satu permintaan Jev per lamaran. `state` berisi data formulir yang lolos gerbang
 | `skor_pengalaman` | `score`, 5 level | Relevansi bidang, lingkup, durasi, kedalaman. Untuk fresh graduate pada posisi junior: potensi dan proyek relevan |
 | `skor_pendidikan` | `score`, 5 level | Jenjang dan IPK terhadap syarat minimum, relevansi jurusan, dan tier kampus bila berlaku |
 | `skor_preferensi` | `score`, 5 level | Gaji terhadap rentang, domisili terhadap lokasi dan model kerja, kesiapan ditempatkan |
-| `skor_akhir` | `score`, 11 level (0, 10, …, 100) | Kecocokan keseluruhan; bobot empat kriteria disebut sebagai pedoman |
+| `skor_akhir` | `score`, 10 level | Kecocokan keseluruhan; bobot empat kriteria disebut sebagai pedoman |
 | `tier_kampus` | `choice` | Tier 1 / Tier 2 / Tier 3 / di luar daftar. Hanya bila lowongan reguler dan daftar tier diisi |
 | `kompetensi_i`, `kualifikasi_i` | `noul` | Apakah kandidat menguasai/memenuhi butir itu; dasar kelebihan dan kekurangan |
 
 Hasil:
 
 - Subskor = nilai harapan Jev dibagi level tertinggi × 100.
-- Skor akhir = nilai harapan `skor_akhir` × 10, dibulatkan setengah ke atas, bilangan bulat 0–100. **Tidak** dihitung dari subskor.
+- Skor akhir = nilai harapan `skor_akhir` dibagi level tertinggi × 100, dibulatkan setengah ke atas, bilangan bulat 0–100. **Tidak** dihitung dari subskor.
 - Kategori: Tinggi ≥ 80, Sedang 50–79, Rendah < 50, Belum dinilai bila skor belum ada.
 - Kelebihan: subskor tertinggi dan butir dengan peluang `noul` ≥ 0,6. Kekurangan: subskor terendah dan butir dengan peluang < 0,4.
 
 ## 5. Penilaian lowongan program (multi-posisi)
 
 - Opsi posisi satu program ditandai dengan `program_id` yang sama, dalam urutan konfigurasi.
-- Kandidat dinilai terhadap semua opsi sekaligus: satu permintaan Jev per opsi, dijalankan paralel. Pertanyaan: `skor_posisi` (`score`, 11 level), `faktor_terkuat` dan `faktor_terlemah` (`choice`), memakai ringkasan persyaratan (pendidikan, IPK, kompetensi kunci, kualifikasi, jurusan), tanpa bobot kriteria. Tier kampus tidak dipakai dan nama kampus tidak dikirim.
+- Kandidat dinilai terhadap semua opsi sekaligus: satu permintaan Jev per opsi, dijalankan paralel. Pertanyaan: `skor_posisi` (`score`, 10 level), `faktor_terkuat` dan `faktor_terlemah` (`choice`), memakai ringkasan persyaratan (pendidikan, IPK, kompetensi kunci, kualifikasi, jurusan), tanpa bobot kriteria. Tier kampus tidak dipakai dan nama kampus tidak dikirim.
 - Kandidat memilih prioritas: skor utama = skor prioritas pertama. Bila hanya satu pilihan, prioritas 2 ditetapkan sistem dari skor tertinggi berikutnya.
 - Kandidat tidak memilih: dua skor tertinggi menjadi prioritas 1 dan 2. Seri diputus urutan konfigurasi. Penetapan sistem ditandai di dossier.
 - Opsi yang tidak mendapat penilaian dari Jev (permintaan gagal atau jawaban tidak lengkap) mendapat round(0,85 × skor utama), ditandai fallback.
@@ -80,7 +80,7 @@ Rule Bagian 5: usia/tanggal lahir, jenis kelamin, agama, kontak (email/HP), dan 
 
 ## 7. Catatan penilaian dan penilaian ulang
 
-- Setiap permintaan Jev disimpan sebagai catatan: waktu, nama model yang diminta dan yang menjawab, versi pertanyaan (`rule-v1`), salinan persyaratan lowongan, sidik data masukan, dan seluruh jawaban Jev. Catatan tidak menyimpan isi formulir.
+- Setiap permintaan Jev disimpan sebagai catatan: waktu, nama model yang diminta dan yang menjawab, versi pertanyaan (`rule-v2`), salinan persyaratan lowongan, sidik data masukan, dan seluruh jawaban Jev. Catatan tidak menyimpan isi formulir.
 - Masukan yang sama (data, persyaratan, model, versi pertanyaan) mengembalikan catatan tersimpan tanpa memanggil Jev lagi.
 - Penilaian ulang oleh HR selalu memanggil Jev lagi dan menambah catatan baru; catatan lama tetap ada. Aturan menyebut hasil penilaian ulang boleh sedikit berbeda.
 - Penilaian ulang dan perubahan skor tidak mengubah status kandidat.
@@ -107,7 +107,7 @@ K-01 sampai K-05 dari PRD sebelumnya ditutup: semuanya mengikuti aturan.
 
 ## 10. Pertanyaan untuk TypeSafe
 
-1. Batas jumlah pertanyaan, jumlah level rubrik, dan ukuran masukan per permintaan.
+1. Batas jumlah pertanyaan dan ukuran masukan per permintaan. (Sudah diketahui dari uji nyata: pertanyaan `score` paling banyak 10 level.)
 2. Apakah jawaban untuk masukan yang sama selalu identik.
 3. Mutu pada teks bahasa Indonesia dan campuran Indonesia–Inggris.
 4. Nama model tetap yang bisa dipakai menggantikan `jev-latest`, dan kebijakan penghentian model.
