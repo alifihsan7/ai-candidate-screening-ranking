@@ -111,14 +111,17 @@ Rule Bagian 5: usia/tanggal lahir, jenis kelamin, agama, kontak (email/HP), dan 
 | `TYPESAFE_API_KEY` | Rahasia lingkungan di `.env`, tidak di repo |
 | `JEV_MODEL` | Nama model tetap. Bila kosong dipakai `jev-latest` dengan peringatan, karena alias bisa berubah |
 | Log | SDK mencatat isi permintaan pada level debug; level log produksi tidak boleh `debug` |
-| Worker | Satu worker uvicorn selama data masih disimpan di memori |
+| `DATABASE_URL` | Database PostgreSQL `candidate_screening` di server yang sama (socket lokal). Bila kosong, data disimpan di memori dan hilang saat layanan dimulai ulang |
+| `PII_ENCRYPTION_KEY` | Kunci enkripsi data pribadi (`pgp_sym_encrypt`). Wajib bila `DATABASE_URL` diisi. Kehilangan kunci = data pribadi tidak bisa dibuka |
+| `CV_READER` | `basic` mematikan Docling (dipakai uji); selain itu Docling aktif |
+| Worker | Satu worker uvicorn (model Docling dimuat per worker, sekitar 0,8 GB) |
 
 ## 9. Keputusan yang masih terbuka
 
 | ID | Keputusan | Status |
 | :-- | :--- | :--- |
 | K-06 | Apakah data kandidat boleh dikirim ke TypeSafe, dan dengan perjanjian apa (UU PDP, transfer ke luar negeri) | **Terbuka.** Syarat untuk `SCORING_ENGINE=jev` di produksi |
-| K-07 | Penyimpanan permanen (basis data) untuk lamaran, catatan penilaian, dan riwayat status | Terbuka. Saat ini data hilang setiap layanan dimulai ulang |
+| K-07 | Penyimpanan permanen untuk lamaran, catatan penilaian, dan riwayat status | **Selesai**: PostgreSQL `candidate_screening`; data pribadi terenkripsi di tabel terpisah. Masa simpan data (R-21) belum ditetapkan |
 | K-08 | Autentikasi HR untuk dashboard dan kontak kandidat | Terbuka. Endpoint kontak masih tanpa autentikasi (audit G-09) |
 
 K-01 sampai K-05 dari PRD sebelumnya ditutup: semuanya mengikuti aturan.
@@ -143,4 +146,5 @@ K-01 sampai K-05 dari PRD sebelumnya ditutup: semuanya mengikuti aturan.
 | "Belum dinilai", penilaian di latar, penilaian ulang, ubah status manual | Selesai |
 | Lowongan dari tautan portal | Selesai |
 | Uji coba dengan kunci API nyata (data sintetis) | Belum |
-| Basis data, autentikasi HR | Belum (K-07, K-08) |
+| Basis data PostgreSQL, data pribadi terenkripsi, riwayat status | Selesai |
+| Autentikasi HR/admin, menu admin lowongan dan bobot | Belum (K-08) |

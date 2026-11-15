@@ -1,0 +1,163 @@
+"""
+Uji penyimpanan PostgreSQL. Berjalan hanya bila TEST_DATABASE_URL diisi, misalnya:
+
+    TEST_DATABASE_URL=postgresql:///candidate_screening_test pytest tests/test_postgres_storage.py
+
+Database uji dikosongkan di awal setiap uji. Jangan arahkan ke database produksi.
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import datetime, timezone
+
+import pytest
+
+TEST_URL = os.environ.get("TEST_DATABASE_URL", "")
+
+pytestmark = pytest.mark.skipif(not TEST_URL, reason="TEST_DATABASE_URL tidak diisi")
+
+from psycopg_pool import ConnectionPool
+
+from src.domain.schemas import (
+    CandidateScoreDossier,
+    QuarantinedPersonalInfo,
+    RecruitmentStage,
+    VisualScoreBand,
+)
+from src.ingestion.sanitizer import sanitize_and_isolate_pii
+from src.screening.assessment_log import AssessmentRecord
+from src.storage import postgres
+from src.storage.repository import default_vacancies
+
+KEY = "kunci-uji-bukan-rahasia"
+
+
+@pytest.fixture()
+def pool():
+    assert "test" in TEST_URL, "TEST_DATABASE_URL harus menunjuk database uji"
+    with ConnectionPool(TEST_URL, min_size=1, max_size=2, open=True) as p:
+        with p.connection() as conn:
+            conn.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
+        postgres.migrate(p)
+        yield p
+
+
+def _dossier(app_id: str, score, stage=RecruitmentStage.SELEKSI):
+    return CandidateScoreDossier(
+        application_id=app_id,
+        vacancy_id="VAC-BE-01",
+        final_score=score,
+        visual_band=CandidateScoreDossier.compute_visual_band(score),
+        evaluation_stage=stage,
+    )
+
+
+def test_migrations_are_idempotent(pool):
+    postgres.migrate(pool)
+    with pool.connection() as conn:
+        assert conn.execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == len(postgres.MIGRATIONS)
+
+
+def test_vacancies_round_trip_and_program_order(pool):
+    repo = postgres.PostgresVacancyRepository(pool)
+    for order, vacancy in enumerate(default_vacancies()):
+        repo.save(vacancy, sort_order=order)
+    assert [v.vacancy_id for v in repo.list_all()] == [v.vacancy_id for v in default_vacancies()]
+    assert [v.vacancy_id for v in repo.list_program_options("PRG-MT-2026")] == ["VAC-MT-IT-04", "VAC-MT-BIZ-05"]
+
+    be = repo.get_by_id("VAC-BE-01")
+    changed = be.model_copy(update={"minimum_gpa": 3.25})
+    repo.save(changed)
+    assert repo.get_by_id("VAC-BE-01").minimum_gpa == 3.25
+    assert repo.list_all()[0].vacancy_id == "VAC-BE-01"  # urutan tetap saat diubah
+    assert repo.get_by_id("TIDAK-ADA") is None
+
+
+def test_dossiers_upsert_and_unscored_last(pool):
+    repo = postgres.PostgresDossierRepository(pool, KEY)
+    repo.save_dossier(_dossier("A", 60))
+    repo.save_dossier(_dossier("B", None))
+    repo.save_dossier(_dossier("C", 85))
+    repo.save_dossier(_dossier("A", 70, RecruitmentStage.ASESMEN))
+
+    assert [d.application_id for d in repo.list_all_dossiers()] == ["C", "A", "B"]
+    a = repo.get_dossier("A")
+    assert a.final_score == 70 and a.evaluation_stage == RecruitmentStage.ASESMEN
+    assert repo.get_dossier("B").visual_band == VisualScoreBand.BELUM
+
+
+def test_pii_is_encrypted_at_rest(pool):
+    repo = postgres.PostgresDossierRepository(pool, KEY)
+    pii = QuarantinedPersonalInfo(
+        candidate_id="APP-PII-1",
+        full_name="Nama Uji Rahasia",
+        phone_number="081200000000",
+        email_address="uji@contoh.test",
+        religion="Agama Uji",
+    )
+    repo.save_quarantined_pii(pii)
+    assert repo.get_quarantined_pii("APP-PII-1") == pii
+
+    with pool.connection() as conn:
+        raw = bytes(conn.execute("SELECT encrypted FROM candidate_pii").fetchone()[0])
+    for value in (b"Nama Uji Rahasia", b"081200000000", b"uji@contoh.test", b"Agama Uji"):
+        assert value not in raw
+
+    wrong = postgres.PostgresDossierRepository(pool, "kunci-salah")
+    with pytest.raises(Exception):
+        wrong.get_quarantined_pii("APP-PII-1")
+
+
+def test_submission_and_stage_history(pool):
+    repo = postgres.PostgresDossierRepository(pool, KEY)
+    _, submission = sanitize_and_isolate_pii(
+        {
+            "application_id": "APP-SUB-1",
+            "vacancy_id": "VAC-BE-01",
+            "full_name": "Tidak Disimpan Di Sini",
+            "educations": [
+                {"institution_name": "Politeknik Contoh", "degree_level": "D4/S1", "major": "Informatika", "gpa": 3.4, "graduation_year": 2020}
+            ],
+            "skills": ["Go"],
+            "preference": {"expected_salary": 9_000_000, "current_domicile": "Bandung"},
+        }
+    )
+    repo.save_submission(submission)
+    assert repo.get_submission("APP-SUB-1") == submission
+    with pool.connection() as conn:
+        stored = conn.execute("SELECT submission::text FROM applications").fetchone()[0]
+    assert "Tidak Disimpan" not in stored
+
+    repo.record_stage_change("APP-SUB-1", "Seleksi", "Asesmen", None)
+    repo.record_stage_change("APP-SUB-1", "Asesmen", "Ditolak", "Kualifikasi belum sesuai")
+    history = repo.stage_history("APP-SUB-1")
+    assert [(h["from_stage"], h["to_stage"], h["note"]) for h in history] == [
+        ("Seleksi", "Asesmen", None),
+        ("Asesmen", "Ditolak", "Kualifikasi belum sesuai"),
+    ]
+
+
+def test_assessment_store_returns_latest_for_fingerprint(pool):
+    store = postgres.PostgresAssessmentStore(pool)
+
+    def record(aid: str, when: int) -> AssessmentRecord:
+        return AssessmentRecord(
+            assessment_id=aid,
+            application_id="APP-JEV-1",
+            vacancy_id="VAC-BE-01",
+            mode="rule_single",
+            created_at=datetime(2026, 11, 15, 10, when, tzinfo=timezone.utc),
+            requested_model="jev-latest",
+            response_model="jev-1.14.0",
+            rubric_version="rule-v2",
+            requirement_snapshot={"vacancy_id": "VAC-BE-01"},
+            input_fingerprint="f" * 64,
+            answers={"skor_akhir": {"type": "score", "score": 7.0}},
+        )
+
+    store.save(record("ASM-1", 0))
+    store.save(record("ASM-2", 5))
+    assert store.find_by_fingerprint("f" * 64).assessment_id == "ASM-2"
+    assert store.find_by_fingerprint("0" * 64) is None
+    assert [r.assessment_id for r in store.history("APP-JEV-1")] == ["ASM-1", "ASM-2"]

@@ -3,9 +3,9 @@ Description=Candidate Screening and Ranking Platform - Production Service (Port 
 After=network.target
 
 [Service]
-# Satu worker: lamaran dan hasil penilaian masih disimpan di memori proses.
-# Dengan lebih dari satu worker, tiap worker punya data sendiri dan HR bisa
-# melihat daftar yang berbeda-beda. Naikkan setelah ada basis data.
+# Satu worker: setiap worker memuat model Docling sendiri (sekitar 0,8 GB).
+# Data tersimpan di PostgreSQL (DATABASE_URL di .env), jadi worker bisa
+# ditambah bila perlu tanpa masalah data.
 Type=simple
 User=alifihsan
 Group=alifihsan

@@ -8,3 +8,6 @@ bila RUN_DOCLING_TESTS=1.
 import os
 
 os.environ.setdefault("CV_READER", "basic")
+
+# Uji memakai penyimpanan memori. Uji PostgreSQL memakai TEST_DATABASE_URL sendiri.
+os.environ["DATABASE_URL"] = ""

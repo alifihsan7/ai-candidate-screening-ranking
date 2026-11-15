@@ -21,7 +21,6 @@ from src.domain.schemas import (
     VisualScoreBand,
 )
 from src.domain.evaluator import evaluate_candidate
-from src.screening.assessment_log import InMemoryAssessmentStore
 from src.screening.jev_client import JevAssessor, JevClient
 from src.screening.rule_engine import (
     assess_program,
@@ -42,6 +41,7 @@ from src.ingestion.sanitizer import (
     sanitize_and_isolate_pii,
 )
 from src.storage.repository import (
+    assessment_store,
     dossier_repo,
     vacancy_repo,
 )
@@ -59,7 +59,7 @@ def scoring_engine() -> str:
     return "jev" if os.environ.get(SCORING_ENGINE_ENV, "").strip().lower() == "jev" else "legacy"
 
 
-_assessment_store = InMemoryAssessmentStore()
+_assessment_store = assessment_store
 _assessor: Optional[JevAssessor] = None
 _jev_client: Optional[JevClient] = None
 
@@ -411,6 +411,8 @@ def update_candidate_stage(candidate_id: str, req: StageUpdateRequest) -> Candid
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lamaran tidak ditemukan.")
     updated = current.model_copy(update={"evaluation_stage": req.stage})
     dossier_repo.save_dossier(updated)
+    if req.stage != current.evaluation_stage:
+        dossier_repo.record_stage_change(candidate_id, current.evaluation_stage.value, req.stage.value, req.note)
     return updated
 
 

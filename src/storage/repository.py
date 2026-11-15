@@ -20,6 +20,112 @@ from src.domain.schemas import (
 )
 
 
+def default_vacancies() -> List[JobPositionRequirement]:
+    """Lowongan contoh. Dipakai untuk penyimpanan memori dan untuk mengisi database yang masih kosong."""
+    # 1. Backend Engineer (Benchmark Sharing Happiness)
+    be_vac = JobPositionRequirement(
+        vacancy_id="VAC-BE-01",
+        position_title="Backend Developer",
+        required_education_level=EducationLevel.D4_S1,
+        minimum_gpa=3.00,
+        recommended_majors=["Teknik Informatika", "Ilmu Komputer", "Sistem Informasi"],
+        required_experience_months=24,
+        key_competencies=["Golang", "Go", "Python", "PostgreSQL", "Docker", "REST API", "Git"],
+        key_qualifications=["Clean Architecture", "Microservices", "Redis", "Unit Testing"],
+        work_location="Jakarta Selatan",
+        work_model=WorkModel.HYBRID,
+        salary_bracket_min=8_000_000,
+        salary_bracket_max=15_000_000,
+        campus_tiers=CampusTierConfig(
+            tier_1_institutions=["Institut Teknologi Bandung", "Universitas Indonesia", "Universitas Gadjah Mada"],
+            tier_2_institutions=["Universitas Telkom", "Universitas Diponegoro", "Institut Teknologi Sepuluh Nopember"],
+            tier_3_institutions=["Universitas Gunadarma", "Universitas Bina Nusantara"],
+        ),
+    )
+
+    # 2. Business Analyst (Benchmark Integra Sistem Optima / ISO)
+    ba_vac = JobPositionRequirement(
+        vacancy_id="VAC-BA-02",
+        position_title="Business Analyst",
+        required_education_level=EducationLevel.D4_S1,
+        minimum_gpa=3.00,
+        recommended_majors=["Sistem Informasi", "Teknik Industri", "Manajemen Bisnis", "Ilmu Komputer"],
+        required_experience_months=36,
+        key_competencies=["BPMN", "BRD", "UAT", "Agile", "Scrum", "SQL", "Product Requirement"],
+        key_qualifications=["Software Development Lifecycle", "Jira", "User Story", "Flowchart"],
+        work_location="Bandung",
+        work_model=WorkModel.WFO,
+        salary_bracket_min=9_000_000,
+        salary_bracket_max=16_000_000,
+        campus_tiers=CampusTierConfig(
+            tier_1_institutions=["Institut Teknologi Bandung", "Universitas Indonesia", "Universitas Gadjah Mada"],
+            tier_2_institutions=["Universitas Padjadjaran", "Universitas Telkom", "Universitas Katolik Parahyangan"],
+        ),
+    )
+
+    # 3. Junior Data Analyst (Fresh Graduate Track)
+    da_vac = JobPositionRequirement(
+        vacancy_id="VAC-JDA-03",
+        position_title="Junior Data Analyst",
+        required_education_level=EducationLevel.D4_S1,
+        minimum_gpa=3.20,
+        recommended_majors=["Sains Data", "Statistika", "Matematika", "Teknik Informatika"],
+        required_experience_months=0,
+        key_competencies=["Python", "SQL", "Tableau", "Pandas", "Excel", "Data Visualization"],
+        key_qualifications=["Statistics", "Exploratory Data Analysis", "Problem Solving"],
+        work_location="Jakarta",
+        work_model=WorkModel.HYBRID,
+        salary_bracket_min=6_000_000,
+        salary_bracket_max=9_500_000,
+        campus_tiers=CampusTierConfig(),  # Netral (tanpa bias kampus)
+    )
+
+    # 4. Management Trainee - IT Track (Program Multi-Posisi)
+    mt_it = JobPositionRequirement(
+        vacancy_id="VAC-MT-IT-04",
+        position_title="Management Trainee - Information Technology",
+        is_program_vacancy=True,
+        program_id="PRG-MT-2026",
+        required_education_level=EducationLevel.D4_S1,
+        minimum_gpa=3.25,
+        recommended_majors=["Teknik Informatika", "Ilmu Komputer", "Sistem Informasi"],
+        required_experience_months=0,
+        key_competencies=["Python", "SQL", "Problem Solving", "Leadership", "Communication"],
+        key_qualifications=["TOEFL 500+", "Analytical Thinking"],
+        work_location="Jakarta",
+        work_model=WorkModel.WFO,
+        salary_bracket_min=8_000_000,
+        salary_bracket_max=12_000_000,
+        campus_tiers=CampusTierConfig(
+            tier_1_institutions=["Universitas Indonesia", "Institut Teknologi Bandung", "Universitas Gadjah Mada"],
+            tier_2_institutions=["Institut Teknologi Sepuluh Nopember", "Universitas Airlangga", "Universitas Diponegoro"],
+        ),
+    )
+
+    # 5. Management Trainee - Commercial & Business (Program Multi-Posisi Opsi 2)
+    mt_biz = JobPositionRequirement(
+        vacancy_id="VAC-MT-BIZ-05",
+        position_title="Management Trainee - Commercial Strategy",
+        is_program_vacancy=True,
+        program_id="PRG-MT-2026",
+        required_education_level=EducationLevel.D4_S1,
+        minimum_gpa=3.25,
+        recommended_majors=["Manajemen", "Ekonomi", "Teknik Industri", "Komunikasi"],
+        required_experience_months=0,
+        key_competencies=["Market Research", "Financial Modeling", "Negotiation", "Leadership"],
+        key_qualifications=["TOEFL 500+", "Strategic Thinking"],
+        work_location="Jakarta",
+        work_model=WorkModel.WFO,
+        salary_bracket_min=8_000_000,
+        salary_bracket_max=12_000_000,
+        campus_tiers=CampusTierConfig(
+            tier_1_institutions=["Universitas Indonesia", "Institut Teknologi Bandung", "Universitas Gadjah Mada"],
+        ),
+    )
+
+    return [be_vac, ba_vac, da_vac, mt_it, mt_biz]
+
+
 class VacancyRepository:
     """Repository penyimpan data lowongan pekerjaan dan matriks kriteria evaluasi."""
 
@@ -29,109 +135,7 @@ class VacancyRepository:
         self._seed_default_vacancies()
 
     def _seed_default_vacancies(self) -> None:
-        """Memuat data lowongan acuan (termasuk dataset Sharing Happiness & Integra Sistem Optima)."""
-        # 1. Backend Engineer (Benchmark Sharing Happiness)
-        be_vac = JobPositionRequirement(
-            vacancy_id="VAC-BE-01",
-            position_title="Backend Developer",
-            required_education_level=EducationLevel.D4_S1,
-            minimum_gpa=3.00,
-            recommended_majors=["Teknik Informatika", "Ilmu Komputer", "Sistem Informasi"],
-            required_experience_months=24,
-            key_competencies=["Golang", "Go", "Python", "PostgreSQL", "Docker", "REST API", "Git"],
-            key_qualifications=["Clean Architecture", "Microservices", "Redis", "Unit Testing"],
-            work_location="Jakarta Selatan",
-            work_model=WorkModel.HYBRID,
-            salary_bracket_min=8_000_000,
-            salary_bracket_max=15_000_000,
-            campus_tiers=CampusTierConfig(
-                tier_1_institutions=["Institut Teknologi Bandung", "Universitas Indonesia", "Universitas Gadjah Mada"],
-                tier_2_institutions=["Universitas Telkom", "Universitas Diponegoro", "Institut Teknologi Sepuluh Nopember"],
-                tier_3_institutions=["Universitas Gunadarma", "Universitas Bina Nusantara"],
-            ),
-        )
-
-        # 2. Business Analyst (Benchmark Integra Sistem Optima / ISO)
-        ba_vac = JobPositionRequirement(
-            vacancy_id="VAC-BA-02",
-            position_title="Business Analyst",
-            required_education_level=EducationLevel.D4_S1,
-            minimum_gpa=3.00,
-            recommended_majors=["Sistem Informasi", "Teknik Industri", "Manajemen Bisnis", "Ilmu Komputer"],
-            required_experience_months=36,
-            key_competencies=["BPMN", "BRD", "UAT", "Agile", "Scrum", "SQL", "Product Requirement"],
-            key_qualifications=["Software Development Lifecycle", "Jira", "User Story", "Flowchart"],
-            work_location="Bandung",
-            work_model=WorkModel.WFO,
-            salary_bracket_min=9_000_000,
-            salary_bracket_max=16_000_000,
-            campus_tiers=CampusTierConfig(
-                tier_1_institutions=["Institut Teknologi Bandung", "Universitas Indonesia", "Universitas Gadjah Mada"],
-                tier_2_institutions=["Universitas Padjadjaran", "Universitas Telkom", "Universitas Katolik Parahyangan"],
-            ),
-        )
-
-        # 3. Junior Data Analyst (Fresh Graduate Track)
-        da_vac = JobPositionRequirement(
-            vacancy_id="VAC-JDA-03",
-            position_title="Junior Data Analyst",
-            required_education_level=EducationLevel.D4_S1,
-            minimum_gpa=3.20,
-            recommended_majors=["Sains Data", "Statistika", "Matematika", "Teknik Informatika"],
-            required_experience_months=0,
-            key_competencies=["Python", "SQL", "Tableau", "Pandas", "Excel", "Data Visualization"],
-            key_qualifications=["Statistics", "Exploratory Data Analysis", "Problem Solving"],
-            work_location="Jakarta",
-            work_model=WorkModel.HYBRID,
-            salary_bracket_min=6_000_000,
-            salary_bracket_max=9_500_000,
-            campus_tiers=CampusTierConfig(),  # Netral (tanpa bias kampus)
-        )
-
-        # 4. Management Trainee - IT Track (Program Multi-Posisi)
-        mt_it = JobPositionRequirement(
-            vacancy_id="VAC-MT-IT-04",
-            position_title="Management Trainee - Information Technology",
-            is_program_vacancy=True,
-            program_id="PRG-MT-2026",
-            required_education_level=EducationLevel.D4_S1,
-            minimum_gpa=3.25,
-            recommended_majors=["Teknik Informatika", "Ilmu Komputer", "Sistem Informasi"],
-            required_experience_months=0,
-            key_competencies=["Python", "SQL", "Problem Solving", "Leadership", "Communication"],
-            key_qualifications=["TOEFL 500+", "Analytical Thinking"],
-            work_location="Jakarta",
-            work_model=WorkModel.WFO,
-            salary_bracket_min=8_000_000,
-            salary_bracket_max=12_000_000,
-            campus_tiers=CampusTierConfig(
-                tier_1_institutions=["Universitas Indonesia", "Institut Teknologi Bandung", "Universitas Gadjah Mada"],
-                tier_2_institutions=["Institut Teknologi Sepuluh Nopember", "Universitas Airlangga", "Universitas Diponegoro"],
-            ),
-        )
-
-        # 5. Management Trainee - Commercial & Business (Program Multi-Posisi Opsi 2)
-        mt_biz = JobPositionRequirement(
-            vacancy_id="VAC-MT-BIZ-05",
-            position_title="Management Trainee - Commercial Strategy",
-            is_program_vacancy=True,
-            program_id="PRG-MT-2026",
-            required_education_level=EducationLevel.D4_S1,
-            minimum_gpa=3.25,
-            recommended_majors=["Manajemen", "Ekonomi", "Teknik Industri", "Komunikasi"],
-            required_experience_months=0,
-            key_competencies=["Market Research", "Financial Modeling", "Negotiation", "Leadership"],
-            key_qualifications=["TOEFL 500+", "Strategic Thinking"],
-            work_location="Jakarta",
-            work_model=WorkModel.WFO,
-            salary_bracket_min=8_000_000,
-            salary_bracket_max=12_000_000,
-            campus_tiers=CampusTierConfig(
-                tier_1_institutions=["Universitas Indonesia", "Institut Teknologi Bandung", "Universitas Gadjah Mada"],
-            ),
-        )
-
-        for v in [be_vac, ba_vac, da_vac, mt_it, mt_biz]:
+        for v in default_vacancies():
             self._vacancies[v.vacancy_id] = v
 
     def list_all(self) -> List[JobPositionRequirement]:
@@ -161,6 +165,7 @@ class DossierRepository:
         self._multi_dossiers: Dict[str, MultiPositionProgramDossier] = {}
         self._quarantined_pii: Dict[str, QuarantinedPersonalInfo] = {}
         self._submissions: Dict[str, CandidateFormSubmission] = {}
+        self._stage_history: List[dict] = []
 
     def save_dossier(self, dossier: CandidateScoreDossier) -> None:
         with self._lock:
@@ -208,7 +213,40 @@ class DossierRepository:
         with self._lock:
             return self._quarantined_pii.get(candidate_id)
 
+    def record_stage_change(self, application_id: str, from_stage: Optional[str], to_stage: str, note: Optional[str]) -> None:
+        with self._lock:
+            self._stage_history.append(
+                {"application_id": application_id, "from_stage": from_stage, "to_stage": to_stage, "note": note}
+            )
 
-# Global Singleton Instances
-vacancy_repo = VacancyRepository()
-dossier_repo = DossierRepository()
+    def stage_history(self, application_id: str) -> List[dict]:
+        with self._lock:
+            return [
+                {k: v for k, v in h.items() if k != "application_id"}
+                for h in self._stage_history
+                if h["application_id"] == application_id
+            ]
+
+
+def _build_storage():
+    """PostgreSQL bila DATABASE_URL diisi, selain itu memori (data hilang saat layanan dimulai ulang)."""
+    from src.screening.assessment_log import InMemoryAssessmentStore
+    from src.storage import postgres
+
+    url = postgres.database_url()
+    if not url:
+        return VacancyRepository(), DossierRepository(), InMemoryAssessmentStore()
+
+    pool = postgres.open_pool(url)
+    vacancies = postgres.PostgresVacancyRepository(pool)
+    if vacancies.count() == 0:
+        for order, vacancy in enumerate(default_vacancies()):
+            vacancies.save(vacancy, sort_order=order)
+    return (
+        vacancies,
+        postgres.PostgresDossierRepository(pool, postgres.pii_key()),
+        postgres.PostgresAssessmentStore(pool),
+    )
+
+
+vacancy_repo, dossier_repo, assessment_store = _build_storage()
