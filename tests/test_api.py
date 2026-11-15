@@ -130,10 +130,10 @@ def test_submit_candidate_form_and_scoring_evaluation():
     assert "birth_date" not in hr_pii
 
 
-def test_submit_multi_position_program_with_85_percent_fallback():
-    program_submission = {
+def _program_form(app_id: str) -> dict:
+    return {
         "candidate_form": {
-            "application_id": "APP-MT-MULTI-002",
+            "application_id": app_id,
             "vacancy_id": "VAC-MT-IT-04",
             "full_name": "Amalia Zahra",
             "email_address": "amalia@example.com",
@@ -156,28 +156,61 @@ def test_submit_multi_position_program_with_85_percent_fallback():
             },
             "priority_choice": 1
         },
-        "position_ids": ["VAC-MT-IT-04", "VAC-MT-BIZ-05"],
-        "evaluate_all_ai": False  # Meminta opsi 2 memakai fallback 85%
     }
 
-    res = client.post("/api/v1/candidates/submit-multi", json=program_submission)
+
+def test_submit_program_scores_all_options_and_auto_assigns_priorities():
+    """Rule Bagian 7: tanpa pilihan kandidat, dua skor tertinggi jadi prioritas 1 dan 2."""
+    res = client.post("/api/v1/candidates/submit-multi", json=_program_form("APP-MT-AUTO-01"))
+    assert res.status_code == 200, res.text
+    dossier = res.json()
+
+    options = dossier["program_options"]
+    assert {o["vacancy_id"] for o in options} == {"VAC-MT-IT-04", "VAC-MT-BIZ-05"}
+    assert all(not o["is_fallback_score"] for o in options)
+    assert [o["priority_level"] for o in options] == [1, 2]
+    assert all(o["is_auto_priority"] for o in options)
+    assert options[0]["score"] >= options[1]["score"]
+    assert dossier["final_score"] == options[0]["score"]
+    assert dossier["sub_scores"] is None
+
+
+def test_submit_program_with_candidate_priority_uses_first_choice_as_primary():
+    payload = _program_form("APP-MT-PRIO-01")
+    payload["priority_ids"] = ["VAC-MT-BIZ-05", "VAC-MT-IT-04"]
+    res = client.post("/api/v1/candidates/submit-multi", json=payload)
+    assert res.status_code == 200, res.text
+    dossier = res.json()
+
+    first = dossier["program_options"][0]
+    assert first["vacancy_id"] == "VAC-MT-BIZ-05"
+    assert first["priority_level"] == 1 and first["is_auto_priority"] is False
+    assert dossier["final_score"] == first["score"]
+    assert dossier["vacancy_id"] == "VAC-MT-BIZ-05"
+
+
+def test_submit_program_rejects_priority_outside_program():
+    payload = _program_form("APP-MT-BAD-01")
+    payload["priority_ids"] = ["VAC-BE-01"]
+    res = client.post("/api/v1/candidates/submit-multi", json=payload)
+    assert res.status_code == 422
+
+
+def test_hr_stage_change_and_reassessment_keep_stage():
+    """Rule Bagian 1 poin 5 dan Bagian 6: status diubah manual oleh HR; penilaian ulang tersedia."""
+    res = client.post("/api/v1/candidates/submit-multi", json=_program_form("APP-MT-STAGE-01"))
     assert res.status_code == 200
-    multi_dossier = res.json()
 
-    assert multi_dossier["application_id"] == "APP-MT-MULTI-002"
-    assert len(multi_dossier["ranked_options"]) == 2
+    res = client.patch("/api/v1/dossiers/APP-MT-STAGE-01/stage", json={"stage": "Asesmen"})
+    assert res.status_code == 200
+    assert res.json()["evaluation_stage"] == "Asesmen"
 
-    p1 = multi_dossier["ranked_options"][0]
-    p2 = multi_dossier["ranked_options"][1]
+    res = client.post("/api/v1/dossiers/APP-MT-STAGE-01/reassess")
+    assert res.status_code == 200
+    assert res.json()["evaluation_stage"] == "Asesmen"
 
-    assert p1["priority_level"] == 1
-    assert p1["is_fallback_score"] is False
-
-    assert p2["priority_level"] == 2
-    assert p2["is_fallback_score"] is True
-    # Aturan Fallback 85%: round(0.85 * p1_score)
-    expected_p2_score = round(0.85 * p1["score"])
-    assert p2["score"] == expected_p2_score
+    assert client.patch("/api/v1/dossiers/TIDAK-ADA/stage", json={"stage": "SPK"}).status_code == 404
+    assert client.patch("/api/v1/dossiers/APP-MT-STAGE-01/stage", json={"stage": "Lulus"}).status_code == 422
 
 
 def test_list_dossiers_leaderboard():
@@ -187,5 +220,5 @@ def test_list_dossiers_leaderboard():
     assert len(dossiers) >= 1
 
     # Leaderboard wajib sorted descending by final_score
-    scores = [d["final_score"] for d in dossiers]
+    scores = [d["final_score"] for d in dossiers if d["final_score"] is not None]
     assert scores == sorted(scores, reverse=True)

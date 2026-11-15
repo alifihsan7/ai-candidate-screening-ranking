@@ -9,6 +9,7 @@ from typing import Dict, List, Optional
 import threading
 
 from src.domain.schemas import (
+    CandidateFormSubmission,
     CandidateScoreDossier,
     CampusTierConfig,
     EducationLevel,
@@ -92,6 +93,7 @@ class VacancyRepository:
             vacancy_id="VAC-MT-IT-04",
             position_title="Management Trainee - Information Technology",
             is_program_vacancy=True,
+            program_id="PRG-MT-2026",
             required_education_level=EducationLevel.D4_S1,
             minimum_gpa=3.25,
             recommended_majors=["Teknik Informatika", "Ilmu Komputer", "Sistem Informasi"],
@@ -113,6 +115,7 @@ class VacancyRepository:
             vacancy_id="VAC-MT-BIZ-05",
             position_title="Management Trainee - Commercial Strategy",
             is_program_vacancy=True,
+            program_id="PRG-MT-2026",
             required_education_level=EducationLevel.D4_S1,
             minimum_gpa=3.25,
             recommended_majors=["Manajemen", "Ekonomi", "Teknik Industri", "Komunikasi"],
@@ -139,6 +142,11 @@ class VacancyRepository:
         with self._lock:
             return self._vacancies.get(vacancy_id)
 
+    def list_program_options(self, program_id: str) -> List[JobPositionRequirement]:
+        """Opsi posisi satu program, dalam urutan konfigurasi."""
+        with self._lock:
+            return [v for v in self._vacancies.values() if v.program_id == program_id]
+
     def save(self, vacancy: JobPositionRequirement) -> None:
         with self._lock:
             self._vacancies[vacancy.vacancy_id] = vacancy
@@ -152,6 +160,7 @@ class DossierRepository:
         self._dossiers: Dict[str, CandidateScoreDossier] = {}
         self._multi_dossiers: Dict[str, MultiPositionProgramDossier] = {}
         self._quarantined_pii: Dict[str, QuarantinedPersonalInfo] = {}
+        self._submissions: Dict[str, CandidateFormSubmission] = {}
 
     def save_dossier(self, dossier: CandidateScoreDossier) -> None:
         with self._lock:
@@ -167,8 +176,21 @@ class DossierRepository:
 
     def list_all_dossiers(self) -> List[CandidateScoreDossier]:
         with self._lock:
-            # Sorted descending by final_score
-            return sorted(self._dossiers.values(), key=lambda d: d.final_score, reverse=True)
+            # Skor tertinggi di atas; "Belum dinilai" (None) di bawah
+            return sorted(
+                self._dossiers.values(),
+                key=lambda d: (d.final_score is not None, d.final_score or 0),
+                reverse=True,
+            )
+
+    def save_submission(self, submission: CandidateFormSubmission) -> None:
+        """Menyimpan formulir bersih (tanpa PII) untuk penilaian ulang."""
+        with self._lock:
+            self._submissions[submission.application_id] = submission
+
+    def get_submission(self, application_id: str) -> Optional[CandidateFormSubmission]:
+        with self._lock:
+            return self._submissions.get(application_id)
 
     def save_multi_dossier(self, dossier: MultiPositionProgramDossier) -> None:
         with self._lock:

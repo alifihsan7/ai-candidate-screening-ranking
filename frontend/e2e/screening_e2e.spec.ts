@@ -101,11 +101,18 @@ test.describe('Universal Candidate Screening & Ranking Platform - E2E Test Suite
 
     // 4. Dossier Modal Verification
     await expect(page.getByText(/Dossier Penilaian Kualifikasi:/i)).toBeVisible();
-    await expect(page.getByText(/Breakdown Evaluasi 4-Dimensi/i)).toBeVisible();
-    await expect(page.getByText('1. Keahlian & Stack')).toBeVisible();
-    await expect(page.getByText('2. Pengalaman Kerja')).toBeVisible();
-    await expect(page.getByText('3. Pendidikan & IPK')).toBeVisible();
-    await expect(page.getByText('4. Preferensi & Gaji')).toBeVisible();
+    await expect(
+      page.getByText(/Subskor 4 Kriteria|Skor Semua Opsi Posisi Program|Belum dinilai\./).first()
+    ).toBeVisible();
+
+    // HR mengubah status secara manual (Rule Bagian 6)
+    await page.getByRole('button', { name: /^Seleksi$/ }).click();
+    await page.getByRole('option', { name: 'Asesmen' }).click();
+    await expect(page.getByRole('button', { name: /^Asesmen$/ })).toBeVisible();
+
+    // HR dapat meminta penilaian ulang (Rule Bagian 1 poin 5)
+    await page.getByRole('button', { name: 'Minta penilaian ulang' }).click();
+    await expect(page.getByRole('button', { name: /^Asesmen$/ })).toBeVisible();
 
     // Verify Strengths (Kelebihan) section
     await expect(page.getByText(/Keunggulan & Kekuatan Utama/i)).toBeVisible();
@@ -126,7 +133,7 @@ test.describe('Universal Candidate Screening & Ranking Platform - E2E Test Suite
     await expect(page.getByText(/Dossier Penilaian Kualifikasi:/i)).not.toBeVisible();
   });
 
-  test('TC-04: Multi-Position Trainee Selection and Fallback Scoring Flow', async ({ page }) => {
+  test('TC-04: Program vacancy scored against all options with system-assigned priorities', async ({ page }) => {
     // 1. Select Management Trainee position (program with multi-position support)
     await page.getByRole('heading', { name: 'Management Trainee - Information Technology' }).click();
 
@@ -140,11 +147,8 @@ test.describe('Universal Candidate Screening & Ranking Platform - E2E Test Suite
     await expect(manualBtn).toBeVisible();
     await manualBtn.click();
 
-    // 3. Verify Multi-Position section is visible
-    await expect(page.getByText('7. Pengaturan Multi-Posisi Program (Khusus Jalur Trainee)')).toBeVisible();
-
-    // Priority 1 is locked to MT-IT
-    await expect(page.getByText('Prioritas #1')).toBeVisible();
+    // 3. Bagian program: urutan prioritas opsional (Rule Bagian 7)
+    await expect(page.getByText('7. Urutan Prioritas Posisi Program (Opsional)')).toBeVisible();
 
     // Fill minimum required fields
     const nameInput = page.locator('input[placeholder*="Rizky Pratama"]');
@@ -194,5 +198,13 @@ test.describe('Universal Candidate Screening & Ranking Platform - E2E Test Suite
     await expect(page.getByText('Lamaran Berhasil Didaftarkan')).toBeVisible();
     await expect(page.getByText('SELEKSI', { exact: true })).toBeVisible();
     await expect(page.getByText(/brankas karantina PII/i)).toBeVisible();
+  });
+
+  test('TC-05: Opening from a portal vacancy link starts at CV upload', async ({ page }) => {
+    await page.goto('/?vacancy=VAC-BA-02');
+    await expect(page.getByText(/Business Analyst \(VAC-BA-02\)/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Isi Formulir Manual Tanpa CV/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Portal Lowongan/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Ubah Pilihan' })).toHaveCount(0);
   });
 });

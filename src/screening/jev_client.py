@@ -1,8 +1,7 @@
 """
-Klien Jev dan penyusun catatan penilaian (PRD S-05, S-06, S-08, S-09, N-04, N-05, N-06).
+Klien Jev dan penyusun catatan penilaian.
 
-Belum dipanggil dari API. Mesin lama di `src/domain/evaluator.py` masih yang
-menghasilkan skor yang tampil ke HR sampai Tahap 1 selesai.
+Dipakai oleh `src/screening/rule_engine.py` bila SCORING_ENGINE=jev.
 """
 
 from __future__ import annotations
@@ -14,15 +13,15 @@ from typing import Any, Dict, Mapping, Optional
 
 from typesafe_sdk import AsyncTypeSafeClient, Question, RetryPolicy, SystemOneResponse, TypeSafeError
 
-from src.domain.schemas import CandidateFormSubmission, JobPositionRequirement
+from src.domain.schemas import JobPositionRequirement
 from src.screening.assessment_log import (
     AssessmentMode,
     AssessmentRecord,
     AssessmentStore,
     input_fingerprint,
 )
-from src.screening.pii_gate import JevState, assert_state_allowed, build_jev_state
-from src.screening.rubric import RUBRIC_VERSION, build_hybrid_questions
+from src.screening.pii_gate import JevState, assert_state_allowed
+from src.screening.rubric import RUBRIC_VERSION
 
 logger = logging.getLogger(__name__)
 
@@ -104,29 +103,24 @@ class JevClient:
 
 
 class JevAssessor:
-    """Menjalankan satu penilaian kandidat–posisi dan mencatatnya."""
+    """Menjalankan satu permintaan Jev untuk satu pasangan kandidat–posisi dan mencatatnya."""
 
     def __init__(self, client: JevClient, store: AssessmentStore, rubric_version: str = RUBRIC_VERSION) -> None:
         self._client = client
         self._store = store
         self._rubric_version = rubric_version
 
-    async def assess(
+    async def run(
         self,
-        submission: CandidateFormSubmission,
-        requirement: JobPositionRequirement,
         *,
-        fresh_graduate_path: bool = False,
-        mode: AssessmentMode = "hybrid",
+        application_id: str,
+        requirement: JobPositionRequirement,
+        state: JevState,
+        questions: Mapping[str, Question],
+        mode: AssessmentMode,
         force: bool = False,
     ) -> AssessmentRecord:
-        """Mengembalikan catatan tersimpan bila masukan sama (S-06), kecuali `force` (penilaian ulang HR)."""
-        state = build_jev_state(submission)
-        questions = build_hybrid_questions(
-            requirement,
-            experience_count=len(submission.experiences),
-            fresh_graduate_path=fresh_graduate_path,
-        )
+        """Mengembalikan catatan tersimpan bila masukan sama, kecuali `force` (penilaian ulang oleh HR)."""
         requirement_snapshot = requirement.model_dump(mode="json")
         fingerprint = input_fingerprint(
             state=state.data,
@@ -140,12 +134,12 @@ class JevAssessor:
         if not force:
             cached = self._store.find_by_fingerprint(fingerprint)
             if cached is not None:
-                logger.info("Penilaian %s memakai catatan tersimpan %s", submission.application_id, cached.assessment_id)
+                logger.info("Penilaian %s memakai catatan tersimpan %s", application_id, cached.assessment_id)
                 return cached
 
         response = await self._client.ask(state, questions)
         record = AssessmentRecord(
-            application_id=submission.application_id,
+            application_id=application_id,
             vacancy_id=requirement.vacancy_id,
             mode=mode,
             requested_model=self._client.settings.model,
@@ -158,7 +152,7 @@ class JevAssessor:
             output_tokens=response.usage.output_tokens,
         )
         self._store.save(record)
-        logger.info("Penilaian %s tersimpan sebagai %s", submission.application_id, record.assessment_id)
+        logger.info("Penilaian %s tersimpan sebagai %s", application_id, record.assessment_id)
         return record
 
 

@@ -39,6 +39,7 @@ export function App() {
   const [vacancies, setVacancies] = useState<JobPositionRequirement[]>([]);
   const [selectedVacancyId, setSelectedVacancyId] = useState<string>('VAC-BE-01');
   const [isLoadingVacancies, setIsLoadingVacancies] = useState(true);
+  const [openedFromPortal, setOpenedFromPortal] = useState(false);
 
   // Applicant Form State
   const [draftForm, setDraftForm] = useState<CandidateDigitalForm | null>(null);
@@ -77,7 +78,15 @@ export function App() {
           fetchDossiers(),
         ]);
         setVacancies(vacList);
-        if (vacList.length > 0) {
+        // Rule Screening Bagian 1 dimulai dari unggah CV; lowongan sudah dipilih
+        // di portal rekrutmen dan dibawa lewat tautan ?vacancy=<ID>.
+        const linkedId = new URLSearchParams(window.location.search).get('vacancy');
+        const linked = linkedId ? vacList.find((v) => v.vacancy_id === linkedId) : undefined;
+        if (linked) {
+          setSelectedVacancyId(linked.vacancy_id);
+          setOpenedFromPortal(true);
+          setApplicantStep('extract-cv');
+        } else if (vacList.length > 0) {
           setSelectedVacancyId(vacList[0].vacancy_id);
         }
         setDossiers(dosList);
@@ -168,36 +177,11 @@ export function App() {
   };
 
   // Handler: Submit Multi Position Program Form
-  const handleSubmitMulti = async (
-    formData: CandidateDigitalForm,
-    positionIds: string[],
-    evaluateAllAi: boolean
-  ) => {
+  const handleSubmitMulti = async (formData: CandidateDigitalForm, priorityIds: string[]) => {
     setIsSubmitting(true);
     try {
-      const multiResult = await submitMultiPosition(formData, positionIds, evaluateAllAi);
-      if (multiResult.primary_dossier) {
-        setSubmissionReceipt(multiResult.primary_dossier);
-      } else {
-        const synthDossier: CandidateScoreDossier = {
-          application_id: multiResult.application_id,
-          vacancy_id: positionIds[0],
-          final_score: multiResult.primary_score,
-          visual_band: multiResult.primary_visual_band,
-          sub_scores: {
-            score_skills: 85,
-            score_experience: 80,
-            score_education: 90,
-            score_preference: 80,
-          },
-          resolved_campus_tier: 'TIER_1',
-          executive_summary: multiResult.executive_summary,
-          kelebihan: ['Kandidat Program Multi-Posisi Terkualifikasi'],
-          kekurangan: ['Perlu verifikasi opsi sekunder'],
-          evaluation_stage: 'Seleksi',
-        };
-        setSubmissionReceipt(synthDossier);
-      }
+      const result = await submitMultiPosition(formData, priorityIds);
+      setSubmissionReceipt(result);
       const updatedDossiers = await fetchDossiers();
       setDossiers(updatedDossiers);
       showToast('Formulir multi-posisi berhasil disubmit!');
@@ -207,6 +191,14 @@ export function App() {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  // HR: perbarui satu dossier di daftar setelah ubah status / nilai ulang
+  const handleDossierUpdated = (updated: CandidateScoreDossier) => {
+    setDossiers((prev) =>
+      prev.map((d) => (d.application_id === updated.application_id ? updated : d))
+    );
+    setActiveDossierDetail(updated);
   };
 
   // Filtered Dossiers for Leaderboard
@@ -221,7 +213,7 @@ export function App() {
         return false;
       }
       // Min Score Threshold
-      if (minScore > 0 && d.final_score < minScore) {
+      if (minScore > 0 && (d.final_score === null || d.final_score < minScore)) {
         return false;
       }
       // Search Query
@@ -282,20 +274,24 @@ export function App() {
           <div className="space-y-6">
             {/* Applicant Flow Stepper */}
             <div className="p-2.5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] flex items-center justify-between overflow-x-auto text-xs font-mono shadow-tactile-sm">
-              <button
-                type="button"
-                onClick={() => setApplicantStep('select-vacancy')}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${
-                  applicantStep === 'select-vacancy'
-                    ? 'bg-[#1B4938] text-white font-bold shadow-tactile'
-                    : 'text-[#2D4439] hover:text-[#13221C] hover:bg-[#EBF1EE]'
-                }`}
-              >
-                <Briefcase className="w-4 h-4" />
-                <span>1. Pilih Formasi</span>
-              </button>
+              {!openedFromPortal && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setApplicantStep('select-vacancy')}
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${
+                      applicantStep === 'select-vacancy'
+                        ? 'bg-[#1B4938] text-white font-bold shadow-tactile'
+                        : 'text-[#2D4439] hover:text-[#13221C] hover:bg-[#EBF1EE]'
+                    }`}
+                  >
+                    <Briefcase className="w-4 h-4" />
+                    <span>Portal Lowongan (simulasi)</span>
+                  </button>
 
-              <ArrowRight className="w-4 h-4 text-[#768F83] flex-shrink-0 mx-2" />
+                  <ArrowRight className="w-4 h-4 text-[#768F83] flex-shrink-0 mx-2" />
+                </>
+              )}
 
               <button
                 type="button"
@@ -307,7 +303,7 @@ export function App() {
                 }`}
               >
                 <UploadCloud className="w-4 h-4" />
-                <span>2. Ekstraksi CV Dokumen</span>
+                <span>1. Unggah CV (opsional)</span>
               </button>
 
               <ArrowRight className="w-4 h-4 text-[#768F83] flex-shrink-0 mx-2" />
@@ -323,7 +319,7 @@ export function App() {
                 }`}
               >
                 <FileCheck2 className="w-4 h-4" />
-                <span>3. Review &amp; Submit Draf Formulir</span>
+                <span>2. Tinjau &amp; Kirim Formulir</span>
               </button>
             </div>
 
@@ -359,13 +355,15 @@ export function App() {
                       {activeVacancy.position_title} ({activeVacancy.vacancy_id})
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setApplicantStep('select-vacancy')}
-                    className="text-[#1B4938] hover:text-[#265B46] font-semibold underline"
-                  >
-                    Ubah Pilihan
-                  </button>
+                  {!openedFromPortal && (
+                    <button
+                      type="button"
+                      onClick={() => setApplicantStep('select-vacancy')}
+                      className="text-[#1B4938] hover:text-[#265B46] font-semibold underline"
+                    >
+                      Ubah Pilihan
+                    </button>
+                  )}
                 </div>
 
                 <CvExtractorDropzone
@@ -401,7 +399,7 @@ export function App() {
                   <span>Leaderboard Hasil Evaluasi &amp; Screening HR</span>
                 </h1>
                 <p className="text-xs text-[#385145] mt-0.5">
-                  Pemeringkatan kandidat berbasis rubrik deterministik 4-dimensi dan isolasi identitas pribadi anti-bias.
+                  Kandidat diurutkan berdasarkan skor penilaian. Tidak ada penolakan otomatis; status diubah HR secara manual.
                 </p>
               </div>
 
@@ -456,6 +454,7 @@ export function App() {
         <DossierModal
           dossier={activeDossierDetail}
           onClose={() => setActiveDossierDetail(null)}
+          onUpdated={handleDossierUpdated}
         />
       )}
 

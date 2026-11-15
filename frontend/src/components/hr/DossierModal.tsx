@@ -11,20 +11,56 @@ import {
   Check,
   MessageCircle,
 } from 'lucide-react';
-import type { CandidateScoreDossier, HRContactInfo } from '../../types';
+import type { CandidateScoreDossier, HRContactInfo, RecruitmentStage } from '../../types';
 import {
   getVisualBandColor,
   getCampusTierMeta,
   getRecruitmentStageBadge,
 } from '../../utils/formatters';
-import { fetchQuarantinedContact } from '../../services/api';
+import { CustomSelect } from '../ui/CustomSelect';
+import {
+  fetchQuarantinedContact,
+  reassessCandidate,
+  updateCandidateStage,
+} from '../../services/api';
 
 interface DossierModalProps {
   dossier: CandidateScoreDossier;
   onClose: () => void;
+  onUpdated: (dossier: CandidateScoreDossier) => void;
 }
 
-export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose }) => {
+const STAGE_OPTIONS: { value: RecruitmentStage; label: string }[] = [
+  { value: 'Seleksi', label: 'Seleksi' },
+  { value: 'Asesmen', label: 'Asesmen' },
+  { value: 'Interview', label: 'Interview' },
+  { value: 'SPK', label: 'SPK' },
+  { value: 'Ditolak', label: 'Ditolak' },
+];
+
+const DIMENSIONS = [
+  { key: 'score_skills', label: '1. Keahlian & Kompetensi' },
+  { key: 'score_experience', label: '2. Pengalaman Kerja' },
+  { key: 'score_education', label: '3. Pendidikan & IPK' },
+  { key: 'score_preference', label: '4. Preferensi & Kondisi Kerja' },
+] as const;
+
+export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, onUpdated }) => {
+  const [hrBusy, setHrBusy] = useState(false);
+  const [hrError, setHrError] = useState<string | null>(null);
+
+  const runHrAction = async (action: () => Promise<CandidateScoreDossier>) => {
+    setHrBusy(true);
+    setHrError(null);
+    try {
+      onUpdated(await action());
+    } catch (err: unknown) {
+      setHrError(err instanceof Error ? err.message : 'Aksi HR gagal.');
+    } finally {
+      setHrBusy(false);
+    }
+  };
+
   const [isContactUnlocked, setIsContactUnlocked] = useState(false);
   const [isLoadingContact, setIsLoadingContact] = useState(false);
   const [contactData, setContactData] = useState<HRContactInfo | null>(null);
@@ -45,11 +81,11 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose }) 
   const tierMeta = getCampusTierMeta(dossier.resolved_campus_tier);
   const stageMeta = getRecruitmentStageBadge(dossier.evaluation_stage);
 
-  // 4-Dimension Contributions
-  const skillsContrib = ((dossier.sub_scores.score_skills * 0.4)).toFixed(1);
-  const expContrib = ((dossier.sub_scores.score_experience * 0.35)).toFixed(1);
-  const eduContrib = ((dossier.sub_scores.score_education * 0.15)).toFixed(1);
-  const prefContrib = ((dossier.sub_scores.score_preference * 0.1)).toFixed(1);
+  const isScored = dossier.final_score !== null;
+  const engineLabel =
+    dossier.scoring_engine === 'jev'
+      ? 'Dinilai model AI Jev (TypeSafe)'
+      : 'Dinilai mesin legacy (pencocokan teks, belum sesuai Rule Screening)';
 
   const handleUnlockContact = async () => {
     if (contactData) {
@@ -104,9 +140,7 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose }) 
             <h2 className="text-xl font-bold text-[#13221C] pt-1">
               Dossier Penilaian Kualifikasi: {dossier.vacancy_id}
             </h2>
-            <p className="text-xs text-[#385145] font-mono">
-              Engine Evaluasi Deterministik RFC SPEC-CSR-2026-RECRUIT-01
-            </p>
+            <p className="text-xs text-[#385145] font-mono">{engineLabel}</p>
           </div>
 
           <button
@@ -127,7 +161,7 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose }) 
                 Skor Agregat
               </span>
               <span className="text-3xl font-extrabold font-mono text-[#13221C] tabular-nums">
-                {dossier.final_score}
+                {dossier.final_score ?? '—'}
               </span>
               <span className="text-[11px] font-mono text-[#385145] block">/ 100</span>
             </div>
@@ -138,7 +172,7 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose }) 
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`text-xs font-mono font-semibold px-2 py-0.5 rounded border ${bandMeta.border} ${bandMeta.text}`}>
-                  Band {dossier.visual_band} ({dossier.final_score >= 80 ? 'Direkomendasikan Lanjut' : dossier.final_score >= 50 ? 'Dipertimbangkan' : 'Tidak Memenuhi Ambang'})
+                  Kategori {dossier.visual_band}
                 </span>
                 <span className={`text-xs font-mono px-2 py-0.5 rounded border ${tierMeta.badgeClass}`}>
                   {tierMeta.label}
@@ -151,118 +185,98 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose }) 
           </div>
         </div>
 
-        {/* 4-Dimension Breakdown Cards (Standard 4-Dimension Weights) */}
-        <div className="space-y-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[#13221C] font-mono">
-            Breakdown Evaluasi 4-Dimensi Rubrik Resmi:
-          </h3>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {/* Dimensi 1: Keahlian (Bobot 40%) */}
-            <div className="p-3.5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-2 shadow-tactile-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#1B4938] truncate">
-                  1. Keahlian &amp; Stack
-                </span>
-                <span className="text-[10px] font-mono font-semibold px-1.5 py-0.2 rounded bg-[#EBF6EF] text-[#124B2E] border border-[#BBE5CD]">
-                  40%
-                </span>
-              </div>
-              <div className="flex items-baseline justify-between font-mono">
-                <span className="text-xl font-bold text-[#13221C] tabular-nums">
-                  {Math.round(dossier.sub_scores.score_skills)}
-                </span>
-                <span className="text-xs text-[#385145]">
-                  +{skillsContrib} poin
-                </span>
-              </div>
-              <div className="w-full h-1.5 bg-[#EBF1EE] rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-[#1B4938] rounded-full"
-                  style={{ width: `${dossier.sub_scores.score_skills}%` }}
-                />
-              </div>
-            </div>
-
-            {/* Dimensi 2: Pengalaman (Bobot 35%) */}
-            <div className="p-3.5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-2 shadow-tactile-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#7A3E02] truncate">
-                  2. Pengalaman Kerja
-                </span>
-                <span className="text-[10px] font-mono font-semibold px-1.5 py-0.2 rounded bg-[#FEF6E8] text-[#7A3E02] border border-[#F8D8A7]">
-                  35%
-                </span>
-              </div>
-              <div className="flex items-baseline justify-between font-mono">
-                <span className="text-xl font-bold text-[#13221C] tabular-nums">
-                  {Math.round(dossier.sub_scores.score_experience)}
-                </span>
-                <span className="text-xs text-[#385145]">
-                  +{expContrib} poin
-                </span>
-              </div>
-              <div className="w-full h-1.5 bg-[#EBF1EE] rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-[#8A4C05] rounded-full"
-                  style={{ width: `${dossier.sub_scores.score_experience}%` }}
-                />
-              </div>
-            </div>
-
-            {/* Dimensi 3: Pendidikan (Bobot 15%) */}
-            <div className="p-3.5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-2 shadow-tactile-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#0E432B] truncate">
-                  3. Pendidikan &amp; IPK
-                </span>
-                <span className="text-[10px] font-mono font-semibold px-1.5 py-0.2 rounded bg-[#E6F4EA] text-[#0E432B] border border-[#A5D6B6]">
-                  15%
-                </span>
-              </div>
-              <div className="flex items-baseline justify-between font-mono">
-                <span className="text-xl font-bold text-[#13221C] tabular-nums">
-                  {Math.round(dossier.sub_scores.score_education)}
-                </span>
-                <span className="text-xs text-[#385145]">
-                  +{eduContrib} poin
-                </span>
-              </div>
-              <div className="w-full h-1.5 bg-[#EBF1EE] rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-[#134E35] rounded-full"
-                  style={{ width: `${dossier.sub_scores.score_education}%` }}
-                />
-              </div>
-            </div>
-
-            {/* Dimensi 4: Preferensi (Bobot 10%) */}
-            <div className="p-3.5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-2 shadow-tactile-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#2D4439] truncate">
-                  4. Preferensi &amp; Gaji
-                </span>
-                <span className="text-[10px] font-mono font-semibold px-1.5 py-0.2 rounded bg-[#EBF1EE] text-[#2D4439] border border-[#D5DFD9]">
-                  10%
-                </span>
-              </div>
-              <div className="flex items-baseline justify-between font-mono">
-                <span className="text-xl font-bold text-[#13221C] tabular-nums">
-                  {Math.round(dossier.sub_scores.score_preference)}
-                </span>
-                <span className="text-xs text-[#385145]">
-                  +{prefContrib} poin
-                </span>
-              </div>
-              <div className="w-full h-1.5 bg-[#EBF1EE] rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-[#265B46] rounded-full"
-                  style={{ width: `${dossier.sub_scores.score_preference}%` }}
-                />
-              </div>
-            </div>
+        {/* Aksi HR: status manual dan penilaian ulang (Rule Bagian 1 poin 5, Bagian 6) */}
+        <div className="p-4 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] flex flex-col sm:flex-row sm:items-end gap-3">
+          <div className="sm:w-56">
+            <CustomSelect
+              label="Status kandidat"
+              options={STAGE_OPTIONS}
+              value={dossier.evaluation_stage}
+              disabled={hrBusy}
+              onChange={(val) =>
+                runHrAction(() => updateCandidateStage(dossier.application_id, val as RecruitmentStage))
+              }
+            />
           </div>
+          <button
+            type="button"
+            disabled={hrBusy}
+            onClick={() => runHrAction(() => reassessCandidate(dossier.application_id))}
+            className="px-4 py-2.5 rounded-lg border border-[#D5DFD9] bg-[#EBF1EE] hover:bg-[#D5DFD9] text-[#13221C] text-xs font-semibold disabled:opacity-50"
+          >
+            Minta penilaian ulang
+          </button>
+          {hrError && <p className="text-xs text-[#8C1819]">{hrError}</p>}
         </div>
+
+        {/* Subskor 4 kriteria (lowongan reguler) */}
+        {dossier.sub_scores && (
+          <div className="space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#13221C] font-mono">
+              Subskor 4 Kriteria
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {DIMENSIONS.map(({ key, label }) => {
+                const value = dossier.sub_scores ? dossier.sub_scores[key] : 0;
+                return (
+                  <div
+                    key={key}
+                    className="p-3.5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-2 shadow-tactile-sm"
+                  >
+                    <span className="text-xs font-bold text-[#1B4938] block">{label}</span>
+                    <span className="text-xl font-bold font-mono text-[#13221C] tabular-nums block">
+                      {Math.round(value)}
+                    </span>
+                    <div className="w-full h-1.5 bg-[#EBF1EE] rounded-full overflow-hidden">
+                      <div className="h-full bg-[#1B4938] rounded-full" style={{ width: `${value}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-[#385145]">
+              Skor akhir ditentukan model AI dengan bobot kriteria sebagai pedoman, bukan dijumlahkan dari subskor.
+            </p>
+          </div>
+        )}
+
+        {/* Skor semua opsi posisi (lowongan program, Rule Bagian 7) */}
+        {(dossier.program_options?.length ?? 0) > 0 && (
+          <div className="space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#13221C] font-mono">
+              Skor Semua Opsi Posisi Program
+            </h3>
+            <ul className="divide-y divide-[#E2E9E5] rounded-xl border border-[#D5DFD9]">
+              {dossier.program_options!.map((opt) => (
+                <li key={opt.vacancy_id ?? opt.position_title} className="p-3 flex items-start justify-between gap-3 text-xs">
+                  <div className="space-y-0.5">
+                    <p className="font-semibold text-[#13221C]">
+                      {opt.priority_level ? `Prioritas ${opt.priority_level}: ` : ''}
+                      {opt.position_title}
+                      {opt.is_auto_priority && (
+                        <span className="ml-2 text-[10px] font-mono text-[#385145]">(ditetapkan sistem)</span>
+                      )}
+                    </p>
+                    <p className="text-[#385145]">{opt.brief_rationale}</p>
+                  </div>
+                  <span className="font-mono font-bold text-[#13221C] tabular-nums">
+                    {opt.score}
+                    {opt.is_fallback_score && (
+                      <span className="ml-1 text-[10px] font-normal text-[#7A3E02]">85%</span>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {!isScored && (
+          <p className="p-4 rounded-xl border border-[#D5DFD9] bg-[#F5F8F6] text-xs text-[#385145]">
+            Belum dinilai. Skor akan muncul setelah penilaian AI selesai; HR dapat meminta penilaian ulang bila
+            penilaian gagal.
+          </p>
+        )}
 
         {/* Dual Qualitative Comparison Grid: Strengths vs Gaps */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

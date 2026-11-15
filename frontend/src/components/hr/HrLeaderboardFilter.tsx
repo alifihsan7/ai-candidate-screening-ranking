@@ -38,9 +38,12 @@ export const HrLeaderboardFilter: React.FC<HrLeaderboardFilterProps> = ({
   const countHigh = dossiers.filter((d) => d.visual_band === 'Tinggi').length;
   const countMed = dossiers.filter((d) => d.visual_band === 'Sedang').length;
   const countLow = dossiers.filter((d) => d.visual_band === 'Rendah').length;
+  const scoredValues = dossiers
+    .map((d) => d.final_score)
+    .filter((v): v is number => v !== null);
   const avgScore =
-    total > 0
-      ? Math.round(dossiers.reduce((acc, d) => acc + d.final_score, 0) / total)
+    scoredValues.length > 0
+      ? Math.round(scoredValues.reduce((acc, v) => acc + v, 0) / scoredValues.length)
       : 0;
 
   const vacancyOptions = [

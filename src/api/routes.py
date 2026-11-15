@@ -5,22 +5,29 @@ Doktrin: Form-First, Anti-Bias PII Isolation, Deterministic 4-Dimension Scoring,
 """
 
 from __future__ import annotations
+import logging
+import os
 import uuid
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, File, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field
 
 from src.domain.schemas import (
+    CandidateFormSubmission,
     CandidateScoreDossier,
     JobPositionRequirement,
-    MultiPositionProgramDossier,
-    QuarantinedPersonalInfo,
     HRContactInfo,
+    RecruitmentStage,
     VisualScoreBand,
 )
-from src.domain.evaluator import (
-    evaluate_candidate,
-    evaluate_multi_position,
+from src.domain.evaluator import evaluate_candidate
+from src.screening.assessment_log import InMemoryAssessmentStore
+from src.screening.jev_client import JevAssessor, JevClient
+from src.screening.rule_engine import (
+    assess_program,
+    assess_single,
+    pending_dossier,
+    resolve_program,
 )
 from src.ingestion.extractor import (
     extract_text_from_file,
@@ -35,6 +42,27 @@ from src.storage.repository import (
 )
 
 router = APIRouter(prefix="/api/v1", tags=["Recruitment Screening Engine"])
+logger = logging.getLogger(__name__)
+
+# Rule Screening: penilaian dilakukan model AI (Jev). Mesin "legacy" adalah
+# pencocokan teks deterministik lama dan hanya dipakai selama Jev belum
+# diaktifkan (keputusan K-06 soal pengiriman data ke TypeSafe).
+SCORING_ENGINE_ENV = "SCORING_ENGINE"
+
+
+def scoring_engine() -> str:
+    return "jev" if os.environ.get(SCORING_ENGINE_ENV, "").strip().lower() == "jev" else "legacy"
+
+
+_assessment_store = InMemoryAssessmentStore()
+_assessor: Optional[JevAssessor] = None
+
+
+def get_assessor() -> JevAssessor:
+    global _assessor
+    if _assessor is None:
+        _assessor = JevAssessor(JevClient.from_env(), _assessment_store)
+    return _assessor
 
 
 # ============================================================================
@@ -49,8 +77,81 @@ class ExtractTextPayload(BaseModel):
 
 class MultiPositionSubmissionRequest(BaseModel):
     candidate_form: Dict[str, Any] = Field(..., description="Data form digital kandidat")
-    position_ids: List[str] = Field(..., min_length=2, description="Daftar ID lowongan pilihan kandidat (prioritas 1 & 2)")
-    evaluate_all_ai: bool = Field(default=False, description="True jika opsi kedua juga dievaluasi AI penuh, False untuk fallback 85%")
+    priority_ids: List[str] = Field(
+        default_factory=list,
+        max_length=2,
+        description="Urutan prioritas pilihan kandidat (opsional). Kosong = sistem menetapkan 2 skor tertinggi.",
+    )
+
+
+class StageUpdateRequest(BaseModel):
+    stage: RecruitmentStage
+    note: Optional[str] = Field(default=None, max_length=500)
+
+
+def _program_options(vacancy: JobPositionRequirement) -> List[JobPositionRequirement]:
+    if vacancy.program_id:
+        options = vacancy_repo.list_program_options(vacancy.program_id)
+        if options:
+            return options
+    return [vacancy]
+
+
+def _keep_stage(new: CandidateScoreDossier, application_id: str) -> CandidateScoreDossier:
+    """Status rekrutmen hanya diubah HR; penilaian (ulang) tidak boleh mengubahnya."""
+    previous = dossier_repo.get_dossier(application_id)
+    if previous is None:
+        return new
+    return new.model_copy(update={"evaluation_stage": previous.evaluation_stage})
+
+
+def _legacy_program_dossier(
+    submission: CandidateFormSubmission,
+    options: List[JobPositionRequirement],
+    priority_ids: List[str],
+) -> CandidateScoreDossier:
+    per_option = {opt.vacancy_id: evaluate_candidate(submission, opt) for opt in options}
+    scored = {
+        vid: (d.final_score, f"Dinilai mesin legacy: {d.visual_band.value}.")
+        for vid, d in per_option.items()
+        if d.final_score is not None
+    }
+    primary_id, ranked = resolve_program(options, scored, priority_ids)
+    base = per_option[primary_id]
+    return base.model_copy(
+        update={"sub_scores": None, "program_options": ranked, "resolved_campus_tier": base.resolved_campus_tier}
+    )
+
+
+async def _run_jev_single(submission: CandidateFormSubmission, vacancy: JobPositionRequirement, force: bool) -> None:
+    try:
+        dossier = await assess_single(get_assessor(), submission, vacancy, force=force)
+    except Exception:  # noqa: BLE001 - lamaran tetap "Belum dinilai"
+        logger.exception("Penilaian Jev gagal untuk %s", submission.application_id)
+        return
+    dossier_repo.save_dossier(_keep_stage(dossier, submission.application_id))
+
+
+async def _run_jev_program(
+    submission: CandidateFormSubmission,
+    options: List[JobPositionRequirement],
+    priority_ids: List[str],
+    applied_vacancy_id: str,
+    force: bool,
+) -> None:
+    try:
+        dossier = await assess_program(
+            get_assessor(),
+            submission,
+            options,
+            priority_ids=priority_ids,
+            applied_vacancy_id=applied_vacancy_id,
+            force=force,
+        )
+    except Exception:  # noqa: BLE001 - lamaran tetap "Belum dinilai"
+        logger.exception("Penilaian Jev program gagal untuk %s", submission.application_id)
+        return
+    dossier_repo.save_dossier(_keep_stage(dossier, submission.application_id))
 
 
 # ============================================================================
@@ -131,13 +232,16 @@ def extract_raw_text_to_draft_form(payload: ExtractTextPayload) -> Dict[str, Any
 @router.post(
     "/candidates/submit",
     response_model=CandidateScoreDossier,
-    summary="Konfirmasi Formulir & Evaluasi Kualifikasi Kandidat (Single Position)",
-    description="Mengkarantina PII ke brankas rahasia dan mengevaluasi data form murni terhadap 4 dimensi rubrik."
+    summary="Kirim formulir lamaran lowongan reguler",
+    description=(
+        "Memisahkan data pribadi lalu menilai formulir. Dengan SCORING_ENGINE=jev, penilaian berjalan"
+        " di latar dan dossier berstatus 'Belum Dinilai' sampai Jev selesai."
+    ),
 )
 def submit_and_evaluate_candidate(
-    form_payload: Dict[str, Any]
+    form_payload: Dict[str, Any],
+    background_tasks: BackgroundTasks,
 ) -> CandidateScoreDossier:
-    # 1. Karantina Data Pribadi Sensitif (Anti-Bias Quarantine Gate)
     try:
         quarantined_pii, clean_submission = sanitize_and_isolate_pii(form_payload)
     except Exception as exc:
@@ -146,10 +250,6 @@ def submit_and_evaluate_candidate(
             detail=f"Format formulir kandidat tidak valid: {str(exc)}"
         )
 
-    # Simpan PII ke brankas repositori tertutup
-    dossier_repo.save_quarantined_pii(quarantined_pii)
-
-    # 2. Ambil Persyaratan Posisi
     vac = vacancy_repo.get_by_id(clean_submission.vacancy_id)
     if not vac:
         raise HTTPException(
@@ -157,25 +257,33 @@ def submit_and_evaluate_candidate(
             detail=f"Lowongan kerja '{clean_submission.vacancy_id}' tidak ditemukan."
         )
 
-    # 3. Eksekusi Penilaian Deterministik 4-Dimensi
-    dossier = evaluate_candidate(clean_submission, vac)
+    dossier_repo.save_quarantined_pii(quarantined_pii)
+    dossier_repo.save_submission(clean_submission)
 
-    # Simpan hasil penilaian dossier
+    if scoring_engine() == "jev":
+        dossier = pending_dossier(clean_submission.application_id, vac.vacancy_id)
+        background_tasks.add_task(_run_jev_single, clean_submission, vac, False)
+    else:
+        dossier = evaluate_candidate(clean_submission, vac)
+
     dossier_repo.save_dossier(dossier)
-
     return dossier
 
 
 @router.post(
     "/candidates/submit-multi",
-    response_model=MultiPositionProgramDossier,
-    summary="Konfirmasi Formulir & Evaluasi Multi-Posisi Program",
-    description="Mengevaluasi pelamar lowongan program dengan opsi prioritas 1 & 2 serta fallback 85% jika opsi 2 tidak dinilai AI."
+    response_model=CandidateScoreDossier,
+    summary="Kirim formulir lamaran lowongan program (multi-posisi)",
+    description=(
+        "Rule Bagian 7: kandidat dinilai terhadap semua opsi posisi program. Bila kandidat memilih urutan"
+        " prioritas, skor utama = skor prioritas pertama; bila tidak, sistem menetapkan dua skor tertinggi."
+        " Opsi yang tidak dinilai model AI mendapat 85% dari skor utama."
+    ),
 )
 def submit_and_evaluate_multi_position(
-    req: MultiPositionSubmissionRequest
-) -> MultiPositionProgramDossier:
-    # 1. Karantina PII
+    req: MultiPositionSubmissionRequest,
+    background_tasks: BackgroundTasks,
+) -> CandidateScoreDossier:
     try:
         quarantined_pii, clean_submission = sanitize_and_isolate_pii(req.candidate_form)
     except Exception as exc:
@@ -184,35 +292,87 @@ def submit_and_evaluate_multi_position(
             detail=f"Format formulir kandidat tidak valid: {str(exc)}"
         )
 
+    vac = vacancy_repo.get_by_id(clean_submission.vacancy_id)
+    if not vac or not vac.is_program_vacancy:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Lowongan program '{clean_submission.vacancy_id}' tidak ditemukan."
+        )
+    options = _program_options(vac)
+    option_ids = {o.vacancy_id for o in options}
+    unknown = [pid for pid in req.priority_ids if pid not in option_ids]
+    if unknown or len(set(req.priority_ids)) != len(req.priority_ids):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Pilihan prioritas tidak valid untuk program ini: {unknown or req.priority_ids}",
+        )
+
     dossier_repo.save_quarantined_pii(quarantined_pii)
+    dossier_repo.save_submission(clean_submission)
 
-    # 2. Ambil Persyaratan Semua Posisi Terpilih
-    positions: List[JobPositionRequirement] = []
-    for pid in req.position_ids:
-        pos = vacancy_repo.get_by_id(pid)
-        if not pos:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Lowongan program '{pid}' tidak ditemukan."
+    if scoring_engine() == "jev":
+        dossier = pending_dossier(clean_submission.application_id, vac.vacancy_id)
+        background_tasks.add_task(
+            _run_jev_program, clean_submission, options, list(req.priority_ids), vac.vacancy_id, False
+        )
+    else:
+        dossier = _legacy_program_dossier(clean_submission, options, list(req.priority_ids))
+
+    dossier_repo.save_dossier(dossier)
+    return dossier
+
+
+@router.post(
+    "/dossiers/{candidate_id}/reassess",
+    response_model=CandidateScoreDossier,
+    summary="HR meminta penilaian ulang",
+    description="Rule Bagian 1 poin 5. Catatan penilaian lama tetap tersimpan sebagai riwayat.",
+)
+def reassess_candidate(candidate_id: str, background_tasks: BackgroundTasks) -> CandidateScoreDossier:
+    current = dossier_repo.get_dossier(candidate_id)
+    submission = dossier_repo.get_submission(candidate_id)
+    if not current or not submission:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lamaran tidak ditemukan.")
+    vac = vacancy_repo.get_by_id(submission.vacancy_id)
+    if not vac:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lowongan tidak ditemukan.")
+
+    if scoring_engine() == "jev":
+        dossier = pending_dossier(candidate_id, current.vacancy_id).model_copy(
+            update={"evaluation_stage": current.evaluation_stage}
+        )
+        if vac.is_program_vacancy:
+            priority_ids = [
+                o.vacancy_id for o in current.program_options if o.priority_level and not o.is_auto_priority
+            ]
+            background_tasks.add_task(
+                _run_jev_program, submission, _program_options(vac), priority_ids, vac.vacancy_id, True
             )
-        positions.append(pos)
+        else:
+            background_tasks.add_task(_run_jev_single, submission, vac, True)
+    elif vac.is_program_vacancy:
+        priority_ids = [o.vacancy_id for o in current.program_options if o.priority_level and not o.is_auto_priority]
+        dossier = _keep_stage(_legacy_program_dossier(submission, _program_options(vac), priority_ids), candidate_id)
+    else:
+        dossier = _keep_stage(evaluate_candidate(submission, vac), candidate_id)
 
-    # Tentukan apakah opsi kedua menggunakan fallback 85%
-    unprocessed_set = set()
-    if not req.evaluate_all_ai and len(positions) > 1:
-        # Posisi kedua dan seterusnya ditandai unprocessed untuk memicu fallback 85%
-        for p in positions[1:]:
-            unprocessed_set.add(p.vacancy_id)
+    dossier_repo.save_dossier(dossier)
+    return dossier
 
-    # 3. Evaluasi Multi-Posisi
-    multi_dossier = evaluate_multi_position(
-        submission=clean_submission,
-        positions=positions,
-        unprocessed_position_ids=unprocessed_set
-    )
 
-    dossier_repo.save_multi_dossier(multi_dossier)
-    return multi_dossier
+@router.patch(
+    "/dossiers/{candidate_id}/stage",
+    response_model=CandidateScoreDossier,
+    summary="HR mengubah status kandidat secara manual",
+    description="Rule Bagian 6: Seleksi → Asesmen → Interview → SPK, atau Ditolak. Tidak ada perubahan otomatis.",
+)
+def update_candidate_stage(candidate_id: str, req: StageUpdateRequest) -> CandidateScoreDossier:
+    current = dossier_repo.get_dossier(candidate_id)
+    if not current:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lamaran tidak ditemukan.")
+    updated = current.model_copy(update={"evaluation_stage": req.stage})
+    dossier_repo.save_dossier(updated)
+    return updated
 
 
 # ============================================================================
@@ -258,7 +418,7 @@ def list_dossiers(
     if visual_band:
         dossiers = [d for d in dossiers if d.visual_band == visual_band]
     if min_score is not None:
-        dossiers = [d for d in dossiers if d.final_score >= min_score]
+        dossiers = [d for d in dossiers if d.final_score is not None and d.final_score >= min_score]
 
     return dossiers
 

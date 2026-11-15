@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Literal, Optional, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
-AssessmentMode = Literal["hybrid", "full_jev_shadow"]
+AssessmentMode = Literal["rule_single", "rule_program_option"]
 
 
 def input_fingerprint(

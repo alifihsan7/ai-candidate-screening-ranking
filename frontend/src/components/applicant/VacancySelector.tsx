@@ -31,7 +31,8 @@ export const VacancySelector: React.FC<VacancySelectorProps> = ({
             <span>Pilihan Lowongan Kerja Aktif</span>
           </h2>
           <p className="text-xs text-[#385145] mt-0.5">
-            Pilih formasi target. Setiap posisi memiliki rubrik 4-dimensi dan bobot spesifik terstandarisasi.
+            Simulasi portal rekrutmen. Pemilihan lowongan bukan bagian dari Rule Screening; di produksi
+            kandidat datang lewat tautan lowongan (<code>?vacancy=ID</code>) dan langsung ke unggah CV.
           </p>
         </div>
         <span className="text-xs font-mono px-2.5 py-1 rounded bg-[#EBF1EE] border border-[#D5DFD9] text-[#2D4439] font-medium self-start sm:self-auto">

@@ -7,7 +7,6 @@ import type { CandidateScoreDossier } from '../../types';
 import {
   getVisualBandColor,
   getCampusTierMeta,
-  formatDurationMonths,
 } from '../../utils/formatters';
 
 interface LeaderboardTableProps {
@@ -46,7 +45,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
               <th className="py-3 px-4">Visual Band</th>
               <th className="py-3 px-4">Skor Akhir (0-100)</th>
               <th className="py-3 px-4">Tier Kampus</th>
-              <th className="py-3 px-4">Pengalaman</th>
+              <th className="py-3 px-4">Status</th>
               <th className="py-3 px-4 hidden lg:table-cell">Keunggulan Utama</th>
               <th className="py-3 px-4 text-right">Aksi</th>
             </tr>
@@ -57,8 +56,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
               const bandMeta = getVisualBandColor(dossier.visual_band);
               const tierMeta = getCampusTierMeta(dossier.resolved_campus_tier);
 
-              // Top experience duration from sub_scores or mock
-              const expMonthsApprox = Math.round((dossier.sub_scores.score_experience / 100) * 36);
+              const score = dossier.final_score;
 
               return (
                 <tr
@@ -110,21 +108,19 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                     <div className="flex flex-col gap-1 w-28">
                       <div className="flex items-baseline justify-between font-mono">
                         <span className="text-base font-bold text-[#13221C] tabular-nums">
-                          {dossier.final_score}
+                          {score ?? '—'}
                         </span>
                         <span className="text-[10px] text-[#768F83]">/ 100</span>
                       </div>
                       <div className="w-full h-1.5 bg-[#EBF1EE] rounded-full overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${
-                            dossier.final_score >= 80
-                              ? 'bg-[#1B6C47]'
-                              : dossier.final_score >= 50
-                              ? 'bg-[#8A4C05]'
-                              : 'bg-[#9E2A2B]'
-                          }`}
-                          style={{ width: `${dossier.final_score}%` }}
-                        />
+                        {score !== null && (
+                          <div
+                            className={`h-full rounded-full ${
+                              score >= 80 ? 'bg-[#1B6C47]' : score >= 50 ? 'bg-[#8A4C05]' : 'bg-[#9E2A2B]'
+                            }`}
+                            style={{ width: `${score}%` }}
+                          />
+                        )}
                       </div>
                     </div>
                   </td>
@@ -139,9 +135,9 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                     </span>
                   </td>
 
-                  {/* Total Experience */}
+                  {/* Status rekrutmen (diubah manual oleh HR) */}
                   <td className="py-3.5 px-4 font-mono text-xs text-[#2D4439] font-medium">
-                    {formatDurationMonths(expMonthsApprox)}
+                    {dossier.evaluation_stage}
                   </td>
 
                   {/* Main Strengths Badges */}

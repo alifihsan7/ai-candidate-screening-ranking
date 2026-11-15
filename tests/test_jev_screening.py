@@ -1,6 +1,6 @@
 """
-Uji gerbang data pribadi (PRD P-01 s.d. P-04, P-06) dan kerangka klien Jev
-(S-05, S-06, S-08, S-09) dengan respons Jev tiruan.
+Uji gerbang data pribadi dan mesin penilaian Jev sesuai Rule Screening CV - TIG,
+dengan respons Jev tiruan.
 
 Permintaan ke Jev dicegat di lapisan HTTP SDK, sehingga yang diperiksa adalah
 isi permintaan yang benar-benar akan dikirim.
@@ -17,10 +17,10 @@ import httpx2
 import pytest
 from typesafe_sdk import AsyncTypeSafeClient, RetryPolicy
 
-from src.domain.schemas import JobPositionRequirement
+from src.domain.schemas import CampusTierConfig, JobPositionRequirement
 from src.ingestion.sanitizer import sanitize_and_isolate_pii
 from src.screening.assessment_log import InMemoryAssessmentStore
-from src.screening.jev_client import JevAssessor, JevClient, JevSettings, JevUnavailableError
+from src.screening.jev_client import JevAssessor, JevClient, JevSettings
 from src.screening.pii_gate import (
     ALLOWED_STATE_SCHEMA,
     JevState,
@@ -29,7 +29,8 @@ from src.screening.pii_gate import (
     build_jev_state,
     scrub_free_text,
 )
-from src.screening.rubric import RUBRIC_VERSION, build_hybrid_questions, normalized_score
+from src.screening.rubric import RUBRIC_VERSION, build_single_questions, normalized
+from src.screening.rule_engine import assess_program, assess_single, resolve_program
 
 CANDIDATE_NAME = "Yohanes Bramantyo Wicaksono"
 CANDIDATE_EMAIL = "yohanes.bw@example.org"
@@ -95,7 +96,8 @@ RAW_FORM: Dict[str, Any] = {
     },
 }
 
-# Nilai yang tidak boleh muncul di mana pun dalam permintaan ke Jev (P-02, P-03, P-04)
+# Nilai yang tidak boleh muncul di permintaan ke Jev (Rule Bagian 5, plus data
+# yang tidak dipakai menilai). Nama kampus hanya boleh bila tier kampus dinilai.
 FORBIDDEN_VALUES = [
     CANDIDATE_NAME,
     CANDIDATE_EMAIL,
@@ -107,13 +109,10 @@ FORBIDDEN_VALUES = [
     "foto.jpg",
     "Diponegoro",
     "linkedin.com",
-    CAMPUS,
-    "Satya Wacana",
     NIK,
     PROJECT_URL,
     "github.com",
 ]
-# Nama kolom yang tidak boleh muncul sebagai kunci di permintaan
 FORBIDDEN_KEYS = {
     "full_name", "email_address", "phone_number", "birth_date", "gender", "religion",
     "marital_status", "photo_url", "home_address", "social_media_links",
@@ -121,6 +120,7 @@ FORBIDDEN_KEYS = {
     "end_month", "project_url", "certificate_year", "application_id", "vacancy_id",
 }
 
+# Tanpa daftar tier: nama kampus tidak berpengaruh, jadi tidak dikirim
 REQUIREMENT = JobPositionRequirement(
     vacancy_id="VAC-BE-01",
     position_title="Backend Developer",
@@ -133,6 +133,15 @@ REQUIREMENT = JobPositionRequirement(
     salary_bracket_max=18_000_000,
 )
 
+TIERED = REQUIREMENT.model_copy(
+    update={
+        "campus_tiers": CampusTierConfig(
+            tier_1_institutions=["Universitas Indonesia"],
+            tier_2_institutions=[CAMPUS, "Universitas Diponegoro"],
+        )
+    }
+)
+
 
 def _clean_submission():
     _, submission = sanitize_and_isolate_pii(copy.deepcopy(RAW_FORM))
@@ -142,32 +151,49 @@ def _clean_submission():
 class FakeJev:
     """Transport tiruan: mencatat setiap permintaan dan menjawab semua pertanyaan."""
 
-    def __init__(self, status_code: int = 200, model: str = "jev-2026-09-30") -> None:
+    def __init__(
+        self,
+        status_code: int = 200,
+        model: str = "jev-2026-09-30",
+        fail_when_contains: str = "",
+        level_fraction: float = 0.75,
+        tier_choice: str = "",
+    ) -> None:
         self.requests: List[httpx2.Request] = []
         self.status_code = status_code
         self.model = model
+        self.fail_when_contains = fail_when_contains
+        self.level_fraction = level_fraction
+        self.tier_choice = tier_choice
 
     def handler(self, request: httpx2.Request) -> httpx2.Response:
         self.requests.append(request)
+        raw = request.content.decode("utf-8")
         if self.status_code != 200:
             return httpx2.Response(self.status_code, json={"detail": "unavailable"})
-        body = json.loads(request.content)
+        if self.fail_when_contains and self.fail_when_contains in raw:
+            return httpx2.Response(503, json={"detail": "unavailable"})
+        body = json.loads(raw)
         answers: Dict[str, Any] = {}
         for name, question in body["questions"].items():
             if question["type"] == "score":
                 levels = len(question["criteria"])
                 answers[name] = {
                     "type": "score",
-                    "score": (levels - 1) * 0.75,
+                    "score": (levels - 1) * self.level_fraction,
                     "confidence": 0.8,
                     "legend": {str(i): c for i, c in enumerate(question["criteria"])},
                     "probabilities": {str(i): 1 / levels for i in range(levels)},
                 }
+            elif question["type"] == "noul":
+                # _1 = belum terbukti, lainnya terbukti
+                answers[name] = {"type": "noul", "noul": 0.2 if name.endswith("_1") else 0.9}
             elif question["type"] == "choice":
                 labels = list(question["criteria"])
+                pick = self.tier_choice if name == "tier_kampus" and self.tier_choice else labels[0]
                 answers[name] = {
                     "type": "choice",
-                    "choice": labels[0],
+                    "choice": pick,
                     "confidence": 0.9,
                     "probabilities": {label: 1 / len(labels) for label in labels},
                 }
@@ -184,6 +210,17 @@ class FakeJev:
             retry=RetryPolicy(max_retries=0),
         )
         return JevClient(sdk, JevSettings(model="jev-test-pinned", max_retries=0))
+
+
+def _run(fake: FakeJev, coro_factory, store: InMemoryAssessmentStore | None = None):
+    async def run():
+        client = fake.client()
+        try:
+            return await coro_factory(JevAssessor(client, store or InMemoryAssessmentStore()))
+        finally:
+            await client.aclose()
+
+    return asyncio.run(run())
 
 
 def _all_keys(value: Any) -> set:
@@ -212,17 +249,9 @@ def test_jev_state_contains_only_allowlisted_sections():
 
 
 def test_outgoing_jev_request_never_contains_forbidden_fields():
-    """P-06: gagal bila kolom atau nilai terlarang ikut dalam permintaan HTTP ke Jev."""
+    """Gagal bila kolom atau nilai terlarang ikut dalam permintaan HTTP ke Jev."""
     fake = FakeJev()
-
-    async def run():
-        client = fake.client()
-        try:
-            await JevAssessor(client, InMemoryAssessmentStore()).assess(_clean_submission(), REQUIREMENT)
-        finally:
-            await client.aclose()
-
-    asyncio.run(run())
+    _run(fake, lambda a: assess_single(a, _clean_submission(), REQUIREMENT))
 
     assert len(fake.requests) == 1
     raw_body = fake.requests[0].content.decode("utf-8")
@@ -230,7 +259,7 @@ def test_outgoing_jev_request_never_contains_forbidden_fields():
 
     leaked_keys = _all_keys(body["state"]) & FORBIDDEN_KEYS
     assert not leaked_keys, f"Kolom terlarang terkirim ke Jev: {leaked_keys}"
-    for value in FORBIDDEN_VALUES:
+    for value in [*FORBIDDEN_VALUES, CAMPUS, "Satya Wacana"]:
         assert value not in raw_body, f"Nilai terlarang terkirim ke Jev: {value!r}"
     assert str(GRADUATION_YEAR) not in json.dumps(body["state"])
 
@@ -240,17 +269,8 @@ def test_outgoing_jev_request_never_contains_forbidden_fields():
 
 
 def test_candidate_text_only_travels_in_state_not_questions():
-    """S-09: instruksi dan rubrik berasal dari kode dan konfigurasi lowongan."""
     fake = FakeJev()
-
-    async def run():
-        client = fake.client()
-        try:
-            await JevAssessor(client, InMemoryAssessmentStore()).assess(_clean_submission(), REQUIREMENT)
-        finally:
-            await client.aclose()
-
-    asyncio.run(run())
+    _run(fake, lambda a: assess_single(a, _clean_submission(), TIERED))
     questions_text = json.dumps(json.loads(fake.requests[0].content)["questions"], ensure_ascii=False)
     for candidate_text in ["layanan pembayaran", "Ledger Service", "PT Kas Digital", "Salatiga"]:
         assert candidate_text not in questions_text
@@ -265,8 +285,8 @@ def test_gate_rejects_unknown_keys_and_contact_patterns():
         assert_state_allowed(with_extra)
 
     nested_extra = copy.deepcopy(state.data)
-    nested_extra["pendidikan"][0]["kampus"] = CAMPUS
-    with pytest.raises(PiiLeakError, match="kampus"):
+    nested_extra["pendidikan"][0]["tahun_lulus"] = "2017"
+    with pytest.raises(PiiLeakError, match="tahun_lulus"):
         assert_state_allowed(nested_extra)
 
     with_contact = copy.deepcopy(state.data)
@@ -280,16 +300,8 @@ def test_client_rejects_state_that_did_not_pass_the_gate():
         JevState(data={"keahlian": ["Golang"]}, _token=object())
 
     fake = FakeJev()
-
-    async def run():
-        client = fake.client()
-        try:
-            await client.ask({"keahlian": ["Golang"]}, {})  # type: ignore[arg-type]
-        finally:
-            await client.aclose()
-
     with pytest.raises(TypeError):
-        asyncio.run(run())
+        _run(fake, lambda a: a._client.ask({"keahlian": ["Golang"]}, {}))
     assert fake.requests == []
 
 
@@ -297,16 +309,8 @@ def test_client_rechecks_state_mutated_after_gate():
     state = build_jev_state(_clean_submission())
     state.data["nama"] = CANDIDATE_NAME
     fake = FakeJev()
-
-    async def run():
-        client = fake.client()
-        try:
-            await client.ask(state, build_hybrid_questions(REQUIREMENT, experience_count=1))
-        finally:
-            await client.aclose()
-
     with pytest.raises(PiiLeakError):
-        asyncio.run(run())
+        _run(fake, lambda a: a._client.ask(state, build_single_questions(REQUIREMENT)))
     assert fake.requests == []
 
 
@@ -335,100 +339,201 @@ def test_scrub_free_text_keeps_ordinary_work_text():
 
 
 # ----------------------------------------------------------------------------
-# Klien Jev dan catatan penilaian
+# Lowongan reguler (Rule Bagian 2-4)
 # ----------------------------------------------------------------------------
 
-def test_assessment_record_and_cache_for_identical_input():
-    """S-05 dan S-06: satu catatan per penilaian; masukan sama tidak memanggil Jev lagi."""
-    fake = FakeJev(model="jev-2026-09-30")
+def test_campus_name_sent_only_when_tier_list_applies():
+    """Rule Bagian 4: kampus dinilai hanya pada lowongan reguler dengan daftar tier."""
+    fake = FakeJev(tier_choice="tier_2")
+    dossier = _run(fake, lambda a: assess_single(a, _clean_submission(), TIERED))
+    body = json.loads(fake.requests[0].content)
+    assert body["state"]["pendidikan"][0]["kampus"] == CAMPUS
+    assert "tier_kampus" in body["questions"]
+    assert dossier.resolved_campus_tier.value == "TIER_2"
+
+    fake_no_tier = FakeJev()
+    no_tier = _run(fake_no_tier, lambda a: assess_single(a, _clean_submission(), REQUIREMENT))
+    assert CAMPUS not in fake_no_tier.requests[0].content.decode()
+    assert no_tier.resolved_campus_tier.value == "NEUTRALIZED"
+
+    program = TIERED.model_copy(update={"is_program_vacancy": True, "program_id": "PRG-X"})
+    fake_program = FakeJev()
+    _run(
+        fake_program,
+        lambda a: assess_program(a, _clean_submission(), [program], applied_vacancy_id=program.vacancy_id),
+    )
+    assert CAMPUS not in fake_program.requests[0].content.decode()
+
+
+def test_final_score_comes_from_model_not_formula():
+    """Rule Bagian 2: skor akhir ditentukan model AI; bobot hanya pedoman di instruksi."""
+    fake = FakeJev(level_fraction=0.62)
+    dossier = _run(fake, lambda a: assess_single(a, _clean_submission(), REQUIREMENT))
+
+    # skor_akhir punya 11 level (0..10): 10 * 0.62 = 6.2 -> 62
+    assert dossier.final_score == 62
+    assert dossier.visual_band.value == "Sedang"
+    assert dossier.sub_scores.score_skills == pytest.approx(62.0)
+    assert dossier.scoring_engine == "jev"
+    assert dossier.assessment_id
+
+    questions = json.loads(fake.requests[0].content)["questions"]
+    assert questions["skor_akhir"]["instructions"]["bobot_kriteria_persen"] == {
+        "Keahlian & Kompetensi": 40,
+        "Pengalaman Kerja": 35,
+        "Pendidikan & IPK": 15,
+        "Preferensi & Kondisi Kerja": 10,
+    }
+    assert {"skor_keahlian", "skor_pengalaman", "skor_pendidikan", "skor_preferensi"} <= set(questions)
+
+
+def test_strengths_and_gaps_are_grounded_in_jev_answers():
+    dossier = _run(FakeJev(), lambda a: assess_single(a, _clean_submission(), REQUIREMENT))
+    assert "Memenuhi kompetensi kunci: Golang" in dossier.kelebihan
+    assert "Belum terlihat bukti kompetensi kunci: PostgreSQL" in dossier.kekurangan
+    assert dossier.executive_summary.startswith("Skor kecocokan")
+
+
+def test_jev_failure_leaves_application_unscored():
+    """Rule Bagian 6: "Belum dinilai" bila skor belum tersedia; tidak ada skor pengganti."""
     store = InMemoryAssessmentStore()
-
-    async def run():
-        client = fake.client()
-        try:
-            assessor = JevAssessor(client, store)
-            first = await assessor.assess(_clean_submission(), REQUIREMENT)
-            second = await assessor.assess(_clean_submission(), REQUIREMENT)
-            return first, second
-        finally:
-            await client.aclose()
-
-    first, second = asyncio.run(run())
-
-    assert len(fake.requests) == 1
-    assert second.assessment_id == first.assessment_id
-    assert first.requested_model == "jev-test-pinned"
-    assert first.response_model == "jev-2026-09-30"
-    assert first.rubric_version == RUBRIC_VERSION
-    assert first.requirement_snapshot["vacancy_id"] == "VAC-BE-01"
-    assert len(first.input_fingerprint) == 64
-    assert first.input_tokens == 321
-    assert {"kompetensi_0", "kompetensi_1", "kompetensi_2", "kualifikasi_0", "jurusan",
-            "relevansi_pengalaman_0", "relevansi_bidang", "lingkup"} <= set(first.answers)
-    assert first.answers["jurusan"]["choice"] == "sama"
-    # Catatan tidak menyimpan data kandidat, hanya sidiknya
-    assert CANDIDATE_NAME not in first.model_dump_json()
-    assert "layanan pembayaran" not in first.model_dump_json()
-
-
-def test_forced_reassessment_and_changed_requirement_call_jev_again():
-    fake = FakeJev()
-    store = InMemoryAssessmentStore()
-    changed = REQUIREMENT.model_copy(update={"key_competencies": ["Golang", "Kubernetes"]})
-
-    async def run():
-        client = fake.client()
-        try:
-            assessor = JevAssessor(client, store)
-            a = await assessor.assess(_clean_submission(), REQUIREMENT)
-            b = await assessor.assess(_clean_submission(), REQUIREMENT, force=True)
-            c = await assessor.assess(_clean_submission(), changed)
-            return a, b, c
-        finally:
-            await client.aclose()
-
-    a, b, c = asyncio.run(run())
-    assert len(fake.requests) == 3
-    assert a.input_fingerprint == b.input_fingerprint != c.input_fingerprint
-    assert [r.assessment_id for r in store.history("APP-GATE-01")] == [a.assessment_id, b.assessment_id, c.assessment_id]
-
-
-def test_jev_failure_raises_and_stores_nothing():
-    """S-08: tidak ada skor pengganti; lamaran tetap "Belum dinilai"."""
-    fake = FakeJev(status_code=503)
-    store = InMemoryAssessmentStore()
-
-    async def run():
-        client = fake.client()
-        try:
-            await JevAssessor(client, store).assess(_clean_submission(), REQUIREMENT)
-        finally:
-            await client.aclose()
-
-    with pytest.raises(JevUnavailableError):
-        asyncio.run(run())
+    dossier = _run(FakeJev(status_code=503), lambda a: assess_single(a, _clean_submission(), REQUIREMENT), store)
+    assert dossier.final_score is None
+    assert dossier.visual_band.value == "Belum Dinilai"
     assert store.history("APP-GATE-01") == []
 
 
-def test_fresh_graduate_path_uses_potential_questions():
-    questions = build_hybrid_questions(REQUIREMENT, experience_count=0, fresh_graduate_path=True)
-    assert {"proyek_relevan", "potensi", "organisasi"} <= set(questions)
-    assert not any(name.startswith("relevansi_pengalaman") for name in questions)
+def test_assessment_record_and_cache_for_identical_input():
+    """Input sama memakai catatan tersimpan; penilaian ulang HR (force) menambah riwayat."""
+    fake = FakeJev(model="jev-2026-09-30")
+    store = InMemoryAssessmentStore()
+
+    async def three(assessor):
+        first = await assess_single(assessor, _clean_submission(), REQUIREMENT)
+        second = await assess_single(assessor, _clean_submission(), REQUIREMENT)
+        third = await assess_single(assessor, _clean_submission(), REQUIREMENT, force=True)
+        return first, second, third
+
+    first, second, third = _run(fake, three, store)
+    assert len(fake.requests) == 2
+    assert second.assessment_id == first.assessment_id != third.assessment_id
+
+    records = store.history("APP-GATE-01")
+    assert len(records) == 2
+    record = records[0]
+    assert record.requested_model == "jev-test-pinned"
+    assert record.response_model == "jev-2026-09-30"
+    assert record.rubric_version == RUBRIC_VERSION
+    assert record.mode == "rule_single"
+    assert len(record.input_fingerprint) == 64
+    assert CANDIDATE_NAME not in record.model_dump_json()
+    assert "layanan pembayaran" not in record.model_dump_json()
+
+
+# ----------------------------------------------------------------------------
+# Lowongan program (Rule Bagian 7)
+# ----------------------------------------------------------------------------
+
+def _option(vid: str, title: str) -> JobPositionRequirement:
+    return REQUIREMENT.model_copy(
+        update={"vacancy_id": vid, "position_title": title, "is_program_vacancy": True, "program_id": "PRG-T"}
+    )
+
+
+OPT_A = _option("OPT-A", "Trainee Teknologi")
+OPT_B = _option("OPT-B", "Trainee Komersial")
+OPT_C = _option("OPT-C", "Trainee Operasional")
+
+
+def test_program_option_not_scored_by_ai_gets_85_percent_of_primary():
+    fake = FakeJev(level_fraction=0.8, fail_when_contains="Trainee Komersial")
+    dossier = _run(
+        fake,
+        lambda a: assess_program(a, _clean_submission(), [OPT_A, OPT_B, OPT_C], applied_vacancy_id="OPT-A"),
+    )
+    assert len(fake.requests) == 3
+    by_id = {o.vacancy_id: o for o in dossier.program_options}
+    assert by_id["OPT-A"].score == 80 and not by_id["OPT-A"].is_fallback_score
+    assert by_id["OPT-B"].is_fallback_score and by_id["OPT-B"].score == 68  # round(0.85 * 80)
+    assert dossier.final_score == 80
+    assert dossier.sub_scores is None
+    assert "Paling sesuai" in by_id["OPT-A"].brief_rationale
+    questions = json.loads(fake.requests[0].content)["questions"]
+    assert "bobot_kriteria_persen" not in json.dumps(questions)
+
+
+def test_program_unscored_when_primary_choice_fails():
+    fake = FakeJev(fail_when_contains="Trainee Komersial")
+    dossier = _run(
+        fake,
+        lambda a: assess_program(
+            a, _clean_submission(), [OPT_A, OPT_B], priority_ids=["OPT-B"], applied_vacancy_id="OPT-A"
+        ),
+    )
+    assert dossier.final_score is None
+    assert dossier.visual_band.value == "Belum Dinilai"
+
+
+def test_resolve_program_priorities():
+    options = [OPT_A, OPT_B, OPT_C]
+    scored = {"OPT-A": (70, "a"), "OPT-B": (85, "b"), "OPT-C": (85, "c")}
+
+    primary, ranked = resolve_program(options, scored, [])
+    assert primary == "OPT-B"  # seri 85 diputus urutan konfigurasi
+    assert [(r.vacancy_id, r.priority_level, r.is_auto_priority) for r in ranked[:2]] == [
+        ("OPT-B", 1, True),
+        ("OPT-C", 2, True),
+    ]
+    assert ranked[2].priority_level is None
+
+    primary, ranked = resolve_program(options, scored, ["OPT-A"])
+    assert primary == "OPT-A"
+    assert [(r.vacancy_id, r.priority_level, r.is_auto_priority) for r in ranked[:2]] == [
+        ("OPT-A", 1, False),
+        ("OPT-B", 2, True),
+    ]
 
 
 def test_normalized_score_scales_to_hundred():
-    fake = FakeJev()
+    answer = {"type": "score", "score": 3.0, "legend": {"0": "a", "1": "b", "2": "c", "3": "d", "4": "e"}}
+    assert normalized(answer) == pytest.approx(75.0)
 
-    async def run():
-        client = fake.client()
-        try:
-            return await client.ask(
-                build_jev_state(_clean_submission()),
-                build_hybrid_questions(REQUIREMENT, experience_count=1),
-            )
-        finally:
-            await client.aclose()
 
-    response = asyncio.run(run())
-    assert normalized_score(response.scores["kompetensi_0"]) == pytest.approx(75.0)
-    assert normalized_score(response.scores["lingkup"]) == pytest.approx(75.0)
+# ----------------------------------------------------------------------------
+# API dengan SCORING_ENGINE=jev
+# ----------------------------------------------------------------------------
+
+def test_api_jev_engine_returns_pending_then_scores_in_background(monkeypatch):
+    from starlette.testclient import TestClient
+
+    from src.api import routes
+    from src.api.main import app
+
+    fake = FakeJev(level_fraction=0.9)
+    monkeypatch.setenv("SCORING_ENGINE", "jev")
+    monkeypatch.setattr(routes, "_assessor", JevAssessor(fake.client(), InMemoryAssessmentStore()))
+
+    form = copy.deepcopy(RAW_FORM)
+    form["application_id"] = "APP-API-JEV-01"
+    with TestClient(app) as api:
+        res = api.post("/api/v1/candidates/submit", json=form)
+        assert res.status_code == 200, res.text
+        assert res.json()["final_score"] is None
+        assert res.json()["visual_band"] == "Belum Dinilai"
+
+        # BackgroundTasks selesai sebelum TestClient mengembalikan respons
+        scored = api.get("/api/v1/dossiers/APP-API-JEV-01").json()
+        assert scored["final_score"] == 90
+        assert scored["scoring_engine"] == "jev"
+
+    raw = fake.requests[0].content.decode()
+    state = json.loads(raw)["state"]
+    assert not (_all_keys(state) & FORBIDDEN_KEYS)
+    # VAC-BE-01 punya daftar tier, jadi nama kampus dikirim (Rule Bagian 4). Nama
+    # kampus ini memuat kata "Kristen"; kolom agama sendiri tetap tidak terkirim.
+    assert state["pendidikan"][0]["kampus"] == CAMPUS
+    state_text = json.dumps(state, ensure_ascii=False)
+    for value in FORBIDDEN_VALUES:
+        if value in CAMPUS:
+            continue
+        assert value not in state_text

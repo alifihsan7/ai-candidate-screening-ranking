@@ -32,11 +32,7 @@ interface ApplicantDigitalFormProps {
   vacancy: JobPositionRequirement;
   allVacancies: JobPositionRequirement[];
   onSubmitSingle: (form: CandidateDigitalForm) => Promise<void>;
-  onSubmitMulti: (
-    form: CandidateDigitalForm,
-    positionIds: string[],
-    evaluateAllAi: boolean
-  ) => Promise<void>;
+  onSubmitMulti: (form: CandidateDigitalForm, priorityIds: string[]) => Promise<void>;
   onBackToExtract: () => void;
   isSubmitting: boolean;
 }
@@ -71,13 +67,15 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
 
   // Multi-position program state
   const isProgram = Boolean(vacancy.is_program_vacancy);
-  const otherProgramVacancies = allVacancies.filter(
-    (v) => v.vacancy_id !== vacancy.vacancy_id && v.is_program_vacancy
-  );
-  const [secondChoiceVacancyId, setSecondChoiceVacancyId] = useState<string>(
-    otherProgramVacancies[0]?.vacancy_id || 'VAC-MT-BIZ-05'
-  );
-  const [evaluateAllAi, setEvaluateAllAi] = useState<boolean>(false);
+  // Rule Bagian 7: kandidat dinilai terhadap semua opsi posisi program dan
+  // boleh (tidak wajib) memilih urutan prioritas.
+  const programOptions = isProgram
+    ? allVacancies.filter((v) =>
+        vacancy.program_id ? v.program_id === vacancy.program_id : v.vacancy_id === vacancy.vacancy_id
+      )
+    : [];
+  const [priority1, setPriority1] = useState<string>('');
+  const [priority2, setPriority2] = useState<string>('');
 
   // Field change helpers
   const updateField = <K extends keyof CandidateDigitalForm>(
@@ -242,7 +240,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
     }
 
     if (isProgram) {
-      await onSubmitMulti(form, [vacancy.vacancy_id, secondChoiceVacancyId], evaluateAllAi);
+      await onSubmitMulti(form, [priority1, priority2].filter(Boolean));
     } else {
       await onSubmitSingle(form);
     }
@@ -885,55 +883,42 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
           <div className="border-b border-[#F8D8A7] pb-2.5">
             <h3 className="text-sm font-bold text-[#7A3E02] flex items-center gap-2">
               <Layers className="w-4 h-4 text-[#8A4C05]" />
-              <span>7. Pengaturan Multi-Posisi Program (Khusus Jalur Trainee)</span>
+              <span>7. Urutan Prioritas Posisi Program (Opsional)</span>
             </h3>
             <p className="text-[11px] text-[#7A3E02]">
-              Sesuai aturan evaluasi program: Pelamar program dapat memilih 2 opsi posisi. Opsi 1 dinilai oleh AI, opsi 2 secara default mendapatkan skor fallback 85%.
+              Anda dinilai terhadap semua {programOptions.length} opsi posisi dalam program ini. Bila Anda
+              memilih urutan prioritas, skor utama diambil dari pilihan pertama. Bila tidak, sistem menetapkan
+              dua posisi dengan skor tertinggi sebagai prioritas 1 dan 2.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#2D4439] mb-1">
-                Pilihan Prioritas 1 (Utama)
-              </label>
-              <div className="px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#F8D8A7] text-xs font-medium text-[#7A3E02] flex items-center justify-between">
-                <span>{vacancy.position_title} ({vacancy.vacancy_id})</span>
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#FEF6E8] text-[#7A3E02]">
-                  Prioritas #1
-                </span>
-              </div>
-            </div>
-
-            <div>
-              <CustomSelect
-                label="Pilihan Prioritas 2 (Sekunder)"
-                options={otherProgramVacancies.map((v) => ({
-                  value: v.vacancy_id,
-                  label: v.position_title,
-                  badge: v.vacancy_id,
-                  description: `${v.work_location} • ${v.work_model}`,
-                }))}
-                value={secondChoiceVacancyId}
-                onChange={(val) => setSecondChoiceVacancyId(val)}
-              />
-            </div>
-          </div>
-
-          <div className="pt-2 flex items-center gap-3">
-            <input
-              type="checkbox"
-              id="eval_all_ai"
-              checked={evaluateAllAi}
-              onChange={(e) => setEvaluateAllAi(e.target.checked)}
-              className="w-4 h-4 rounded border-[#D5DFD9] bg-[#EBF1EE] text-[#8A4C05] focus:ring-[#8A4C05]"
+            <CustomSelect
+              label="Prioritas 1"
+              placeholder="Tidak memilih (ditetapkan sistem)"
+              options={[
+                { value: '', label: 'Tidak memilih (ditetapkan sistem)' },
+                ...programOptions.map((v) => ({ value: v.vacancy_id, label: v.position_title })),
+              ]}
+              value={priority1}
+              onChange={(val) => {
+                setPriority1(val);
+                if (!val || val === priority2) setPriority2('');
+              }}
             />
-            <label htmlFor="eval_all_ai" className="text-xs text-[#2D4439] cursor-pointer">
-              <span className="font-semibold text-white">Evaluasi AI Penuh untuk Opsi 2</span>{' '}
-              <span className="text-[#385145]">
-                (Biarkan tidak dicentang untuk menggunakan perhitungan fallback deterministik 85% dari skor opsi 1)
-              </span>
-            </label>
+            <CustomSelect
+              label="Prioritas 2"
+              placeholder="Tidak memilih (ditetapkan sistem)"
+              disabled={!priority1}
+              options={[
+                { value: '', label: 'Tidak memilih (ditetapkan sistem)' },
+                ...programOptions
+                  .filter((v) => v.vacancy_id !== priority1)
+                  .map((v) => ({ value: v.vacancy_id, label: v.position_title })),
+              ]}
+              value={priority2}
+              onChange={(val) => setPriority2(val)}
+            />
           </div>
         </div>
       )}
@@ -944,7 +929,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
           <CheckCircle2 className="w-4 h-4 text-[#1B6C47] flex-shrink-0" />
           <span>
             Data siap dikirim. Setelah konfirmasi, sistem akan menerbitkan nomor tanda terima dan status awal{' '}
-            <strong className="text-white font-mono">SELEKSI</strong>.
+            <strong className="text-[#13221C] font-mono">SELEKSI</strong>.
           </span>
         </div>
 

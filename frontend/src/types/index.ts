@@ -111,6 +111,7 @@ export interface JobPositionRequirement {
   vacancy_id: string;
   position_title: string;
   is_program_vacancy?: boolean;
+  program_id?: string | null;
   required_education_level: EducationLevel | string;
   minimum_gpa: number;
   recommended_majors: string[];
@@ -135,34 +136,29 @@ export interface SubScoreDetail {
 export interface CandidateScoreDossier {
   application_id: string;
   vacancy_id: string;
-  final_score: number;
+  // null = "Belum Dinilai" (Rule Bagian 6)
+  final_score: number | null;
   visual_band: VisualScoreBand;
-  sub_scores: SubScoreDetail;
+  // null bila belum dinilai, atau lowongan program yang dinilai tanpa bobot kriteria
+  sub_scores: SubScoreDetail | null;
   resolved_campus_tier: CampusTierLevel;
   executive_summary: string;
   kelebihan: string[];
   kekurangan: string[];
   evaluation_stage: RecruitmentStage;
+  scoring_engine?: 'legacy' | 'jev' | string;
+  assessment_id?: string | null;
+  program_options?: PositionOptionScore[];
 }
 
 export interface PositionOptionScore {
   position_title: string;
+  vacancy_id?: string | null;
   score: number;
-  priority_level: number;
+  priority_level: number | null;
   is_fallback_score: boolean;
+  is_auto_priority?: boolean;
   brief_rationale: string;
-}
-
-export interface MultiPositionProgramDossier {
-  application_id: string;
-  program_id: string;
-  primary_position_title: string;
-  primary_score: number;
-  primary_visual_band: VisualScoreBand;
-  ranked_options: PositionOptionScore[];
-  option_scores?: PositionOptionScore[];
-  primary_dossier?: CandidateScoreDossier | null;
-  executive_summary: string;
 }
 
 export interface QuarantinedPersonalInfo {

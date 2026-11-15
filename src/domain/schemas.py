@@ -230,6 +230,7 @@ class JobPositionRequirement(BaseModel):
     vacancy_id: str
     position_title: str
     is_program_vacancy: bool = Field(default=False, description="True jika program gabungan / multi-posisi")
+    program_id: Optional[str] = Field(default=None, description="ID program; semua opsi posisi satu program berbagi ID ini")
     required_education_level: EducationLevel = Field(default=EducationLevel.D4_S1)
     minimum_gpa: float = Field(default=3.00, ge=0.0, le=4.0)
     recommended_majors: List[str] = Field(default_factory=list)
@@ -264,14 +265,23 @@ class SubScoreDetail(BaseModel):
 class CandidateScoreDossier(BaseModel):
     application_id: str
     vacancy_id: str
-    final_score: int = Field(..., ge=0, le=100, description="Skor Agregat Akhir (0-100, dibulatkan)")
+    final_score: Optional[int] = Field(
+        default=None, ge=0, le=100, description="Skor akhir 0-100; None selama belum dinilai"
+    )
     visual_band: VisualScoreBand = Field(..., description="Klasifikasi visual untuk filter dan antarmuka HR")
-    sub_scores: SubScoreDetail
+    sub_scores: Optional[SubScoreDetail] = Field(
+        default=None, description="None bila belum dinilai atau lowongan program (dinilai tanpa bobot kriteria)"
+    )
     resolved_campus_tier: CampusTierLevel = Field(default=CampusTierLevel.NEUTRALIZED)
-    executive_summary: str = Field(..., min_length=10, description="Ringkasan eksekutif kecocokan kandidat")
-    kelebihan: List[str] = Field(..., min_length=1, description="Daftar keunggulan & kekuatan utama kandidat")
-    kekurangan: List[str] = Field(..., min_length=1, description="Daftar catatan kesenjangan & kekurangan kandidat")
+    executive_summary: str = Field(default="", description="Ringkasan kecocokan kandidat")
+    kelebihan: List[str] = Field(default_factory=list, description="Daftar keunggulan & kekuatan utama kandidat")
+    kekurangan: List[str] = Field(default_factory=list, description="Daftar catatan kesenjangan & kekurangan kandidat")
     evaluation_stage: RecruitmentStage = Field(default=RecruitmentStage.SELEKSI)
+    scoring_engine: str = Field(default="legacy", description="Mesin yang menghasilkan skor: legacy atau jev")
+    assessment_id: Optional[str] = Field(default=None, description="ID catatan penilaian Jev")
+    program_options: List["PositionOptionScore"] = Field(
+        default_factory=list, description="Skor semua opsi posisi untuk lowongan program"
+    )
 
     @property
     def candidate_id(self) -> str:
@@ -291,9 +301,11 @@ class CandidateScoreDossier(BaseModel):
 
 class PositionOptionScore(BaseModel):
     position_title: str
+    vacancy_id: Optional[str] = None
     score: int = Field(..., ge=0, le=100)
-    priority_level: int = Field(..., ge=1, le=2)
+    priority_level: Optional[int] = Field(default=None, ge=1, le=2, description="1/2 untuk dua prioritas; None untuk opsi lain")
     is_fallback_score: bool = Field(default=False)
+    is_auto_priority: bool = Field(default=False, description="True bila prioritas ditetapkan sistem, bukan dipilih kandidat")
     brief_rationale: str
 
 
@@ -301,7 +313,7 @@ class MultiPositionProgramDossier(BaseModel):
     application_id: str
     program_id: str
     primary_position_title: str
-    primary_score: int = Field(..., ge=0, le=100)
+    primary_score: Optional[int] = Field(default=None, ge=0, le=100)
     primary_visual_band: VisualScoreBand
     ranked_options: List[PositionOptionScore] = Field(default_factory=list)
     option_scores: List[PositionOptionScore] = Field(default_factory=list)
@@ -319,6 +331,9 @@ class MultiPositionProgramDossier(BaseModel):
         elif not self.ranked_options and self.option_scores:
             self.ranked_options = list(self.option_scores)
         return self
+
+
+CandidateScoreDossier.model_rebuild()
 
 
 # ============================================================================

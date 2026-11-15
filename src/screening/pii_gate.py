@@ -1,9 +1,12 @@
 """
-Gerbang data pribadi untuk permintaan ke Jev (PRD P-01 s.d. P-04, P-06).
+Gerbang data pribadi untuk permintaan ke Jev.
+
+Rule Screening Bagian 5: usia/tanggal lahir, jenis kelamin, agama, kontak, dan
+media sosial tidak digunakan dalam penilaian, jadi tidak pernah dikirim ke Jev.
 
 Data yang dikirim ke Jev disusun dari daftar izin: hanya kolom yang disebut di
 `ALLOWED_STATE_SCHEMA` yang diambil dari formulir. Kolom lain (nama, kontak,
-tanggal lahir, nama kampus, tahun lulus, tanggal kerja, URL proyek, dan apa pun
+tanggal lahir, tahun lulus, tanggal kerja, URL proyek, dan apa pun
 yang ditambahkan ke skema formulir di kemudian hari) tidak ikut, tanpa perlu
 didaftarkan sebagai kolom terlarang.
 
@@ -63,7 +66,8 @@ def find_contact_patterns(text: str) -> List[str]:
 # Struktur data yang boleh dikirim ke Jev. dict = objek dengan kunci tetap,
 # [x] = daftar berisi x, str/int/float/bool = nilai skalar.
 ALLOWED_STATE_SCHEMA: Dict[str, Any] = {
-    "pendidikan": [{"jenjang": str, "jurusan": str, "ipk": float}],
+    # "kampus" hanya diisi bila tier kampus ikut dinilai (Rule Bagian 4)
+    "pendidikan": [{"jenjang": str, "jurusan": str, "ipk": float, "kampus": str}],
     "pengalaman": [{"perusahaan": str, "jabatan": str, "durasi_bulan": int, "uraian": str}],
     "proyek": [{"nama": str, "peran": str, "teknologi": [str]}],
     "keahlian": [str],
@@ -91,17 +95,26 @@ def _text(value: Optional[str]) -> str:
     return scrub_free_text(value or "").strip()
 
 
-def build_jev_state(submission: CandidateFormSubmission) -> JevState:
-    """Menyusun data untuk Jev dari daftar izin (P-01) dan memvalidasinya."""
+def build_jev_state(submission: CandidateFormSubmission, *, include_campus: bool = False) -> JevState:
+    """Menyusun data untuk Jev dari daftar izin dan memvalidasinya.
+
+    `include_campus` hanya True untuk lowongan reguler yang punya daftar tier
+    kampus; di luar itu nama kampus tidak berpengaruh pada skor (Rule Bagian 4)
+    sehingga tidak dikirim.
+    """
+    educations = []
+    for edu in submission.educations:
+        item: Dict[str, Any] = {
+            "jenjang": edu.degree_level.value,
+            "jurusan": _text(edu.major),
+            "ipk": float(edu.gpa),
+        }
+        if include_campus:
+            item["kampus"] = _text(edu.institution_name)
+        educations.append(item)
+
     data: Dict[str, Any] = {
-        "pendidikan": [
-            {
-                "jenjang": edu.degree_level.value,
-                "jurusan": _text(edu.major),
-                "ipk": float(edu.gpa),
-            }
-            for edu in submission.educations
-        ],
+        "pendidikan": educations,
         "pengalaman": [
             {
                 "perusahaan": _text(exp.company_name),
