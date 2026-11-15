@@ -1,4 +1,5 @@
 import type {
+  AuthUser,
   CandidateDigitalForm,
   CandidateScoreDossier,
   JobPositionRequirement,
@@ -7,6 +8,40 @@ import type {
 } from '../types';
 
 const API_BASE = '/api/v1';
+
+// Galat dengan kode status HTTP, agar layar bisa membedakan "belum masuk" (401)
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function failure(res: Response, fallback: string): Promise<never> {
+  const data = await res.json().catch(() => ({}));
+  throw new ApiError(typeof data.detail === 'string' ? data.detail : `${fallback} (${res.status})`, res.status);
+}
+
+export async function login(username: string, password: string): Promise<AuthUser> {
+  const res = await fetch(`${API_BASE}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  });
+  if (!res.ok) await failure(res, 'Gagal masuk');
+  return (await res.json()).user;
+}
+
+export async function logout(): Promise<void> {
+  await fetch(`${API_BASE}/auth/logout`, { method: 'POST' });
+}
+
+export async function fetchMe(): Promise<AuthUser | null> {
+  const res = await fetch(`${API_BASE}/auth/me`);
+  if (!res.ok) return null;
+  return (await res.json()).user;
+}
 
 // Default mock vacancies matching repository.py
 export const FALLBACK_VACANCIES: JobPositionRequirement[] = [
@@ -206,7 +241,7 @@ export async function fetchDossiers(params?: {
 
   const qs = query.toString();
   const res = await fetch(`${API_BASE}/dossiers${qs ? `?${qs}` : ''}`);
-  if (!res.ok) throw new Error(`Gagal memuat daftar kandidat (${res.status})`);
+  if (!res.ok) await failure(res, 'Gagal memuat daftar kandidat');
   return await res.json();
 }
 
@@ -220,7 +255,7 @@ export async function reassessCandidate(candidateId: string): Promise<CandidateS
   const res = await fetch(`${API_BASE}/dossiers/${encodeURIComponent(candidateId)}/reassess`, {
     method: 'POST',
   });
-  if (!res.ok) throw new Error(`Gagal meminta penilaian ulang (${res.status})`);
+  if (!res.ok) await failure(res, 'Gagal meminta penilaian ulang');
   return await res.json();
 }
 
@@ -233,12 +268,12 @@ export async function updateCandidateStage(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ stage }),
   });
-  if (!res.ok) throw new Error(`Gagal mengubah status kandidat (${res.status})`);
+  if (!res.ok) await failure(res, 'Gagal mengubah status kandidat');
   return await res.json();
 }
 
 export async function fetchQuarantinedContact(candidateId: string): Promise<HRContactInfo> {
   const res = await fetch(`${API_BASE}/hr/contact/${encodeURIComponent(candidateId)}`);
-  if (!res.ok) throw new Error(`Data kontak kandidat ${candidateId} tidak ditemukan.`);
+  if (!res.ok) await failure(res, `Data kontak kandidat ${candidateId} tidak dapat dibuka`);
   return await res.json();
 }

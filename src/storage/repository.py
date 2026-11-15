@@ -235,7 +235,7 @@ def _build_storage():
 
     url = postgres.database_url()
     if not url:
-        return VacancyRepository(), DossierRepository(), InMemoryAssessmentStore()
+        return None, VacancyRepository(), DossierRepository(), InMemoryAssessmentStore()
 
     pool = postgres.open_pool(url)
     vacancies = postgres.PostgresVacancyRepository(pool)
@@ -243,10 +243,12 @@ def _build_storage():
         for order, vacancy in enumerate(default_vacancies()):
             vacancies.save(vacancy, sort_order=order)
     return (
+        pool,
         vacancies,
         postgres.PostgresDossierRepository(pool, postgres.pii_key()),
         postgres.PostgresAssessmentStore(pool),
     )
 
 
-vacancy_repo, dossier_repo, assessment_store = _build_storage()
+# db_pool None berarti penyimpanan memori
+db_pool, vacancy_repo, dossier_repo, assessment_store = _build_storage()

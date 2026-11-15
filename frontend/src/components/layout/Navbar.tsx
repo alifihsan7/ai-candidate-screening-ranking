@@ -1,16 +1,21 @@
 import React from 'react';
-import { ShieldCheck, UserCheck, BarChart3 } from 'lucide-react';
+import { ShieldCheck, UserCheck, BarChart3, LogOut } from 'lucide-react';
+import type { AuthUser } from '../../types';
 
 interface NavbarProps {
   activePortal: 'applicant' | 'hr';
   onSelectPortal: (portal: 'applicant' | 'hr') => void;
   dossierCount?: number;
+  hrUser?: AuthUser | null;
+  onLogout?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   activePortal,
   onSelectPortal,
   dossierCount = 0,
+  hrUser = null,
+  onLogout,
 }) => {
   return (
     <header className="sticky top-0 z-40 w-full border-b border-[#D5DFD9] bg-[#FCFDFC]/95 backdrop-blur-md transition-colors shadow-tactile-sm">
@@ -73,11 +78,26 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           </nav>
 
-          {/* System Security / Anti-Bias Pill */}
-          <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#EBF6EF] border border-[#BBE5CD] text-[#124B2E] text-xs font-mono font-medium shadow-tactile-sm">
-            <span className="w-2 h-2 rounded-full bg-[#1B6C47] animate-pulse" />
-            <span>Anti-Bias PII Isolation: ACTIVE</span>
-          </div>
+          {hrUser ? (
+            <div className="flex items-center gap-2 text-xs text-[#2D4439]">
+              <span className="hidden md:inline">
+                {hrUser.display_name} <span className="font-mono text-[#385145]">({hrUser.role})</span>
+              </span>
+              <button
+                type="button"
+                onClick={onLogout}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D5DFD9] bg-[#FCFDFC] hover:bg-[#EBF1EE] font-semibold"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Keluar</span>
+              </button>
+            </div>
+          ) : (
+            <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#EBF6EF] border border-[#BBE5CD] text-[#124B2E] text-xs font-mono font-medium shadow-tactile-sm">
+              <span className="w-2 h-2 rounded-full bg-[#1B6C47] animate-pulse" />
+              <span>Anti-Bias PII Isolation: ACTIVE</span>
+            </div>
+          )}
         </div>
       </div>
     </header>

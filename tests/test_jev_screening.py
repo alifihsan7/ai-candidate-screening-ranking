@@ -531,6 +531,9 @@ def test_api_jev_engine_returns_pending_then_scores_in_background(monkeypatch):
     form = copy.deepcopy(RAW_FORM)
     form["application_id"] = "APP-API-JEV-01"
     with TestClient(app) as api:
+        from auth_helpers import login_as_hr
+
+        login_as_hr(api)
         res = api.post("/api/v1/candidates/submit", json=form)
         assert res.status_code == 200, res.text
         assert res.json()["final_score"] is None

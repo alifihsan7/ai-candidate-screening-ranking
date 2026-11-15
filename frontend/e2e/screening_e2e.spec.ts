@@ -1,4 +1,17 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+
+// Akun uji dibuat sebelum e2e: python -m src.cli create-user --username <...> --role hr --password-stdin
+const HR_USER = process.env.E2E_HR_USER ?? 'hr.e2e';
+const HR_PASSWORD = process.env.E2E_HR_PASSWORD ?? 'sandi-e2e-panjang';
+
+async function loginHr(page: Page) {
+  await page.getByRole('button', { name: /Dashboard HR/i }).click();
+  await expect(page.getByText('Masuk Dashboard HR')).toBeVisible();
+  await page.getByLabel('Username').fill(HR_USER);
+  await page.getByLabel('Kata sandi').fill(HR_PASSWORD);
+  await page.getByRole('button', { name: 'Masuk' }).click();
+  await expect(page.getByText('Leaderboard Hasil Evaluasi & Screening HR')).toBeVisible();
+}
 
 test.describe('Universal Candidate Screening & Ranking Platform - E2E Test Suite', () => {
   test.beforeEach(async ({ page }) => {
@@ -69,14 +82,14 @@ test.describe('Universal Candidate Screening & Ranking Platform - E2E Test Suite
     await expect(goToHrBtn).toBeVisible();
     await goToHrBtn.click();
 
-    // Verify HR Dashboard is displayed
-    await expect(page.getByText('Leaderboard Hasil Evaluasi & Screening HR')).toBeVisible();
+    // Dashboard HR butuh login
+    await expect(page.getByText('Masuk Dashboard HR')).toBeVisible();
+    await expect(page.getByText('Leaderboard Hasil Evaluasi & Screening HR')).toHaveCount(0);
   });
 
   test('TC-03: HR Leaderboard, Anti-Bias Privacy Audit, and Protected PII Contact Access', async ({ page }) => {
-    // 1. Switch to HR Dashboard tab
-    const hrTab = page.getByRole('button', { name: /Dashboard HR/i });
-    await hrTab.click();
+    // 1. Masuk sebagai HR
+    await loginHr(page);
 
     // 2. Check Leaderboard Table
     await expect(page.getByText('Leaderboard Hasil Evaluasi & Screening HR')).toBeVisible();
@@ -206,5 +219,21 @@ test.describe('Universal Candidate Screening & Ranking Platform - E2E Test Suite
     await expect(page.getByRole('button', { name: /Isi Formulir Manual Tanpa CV/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /Portal Lowongan/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Ubah Pilihan' })).toHaveCount(0);
+  });
+
+  test('TC-06: HR login rejects wrong password, then logs in and out', async ({ page }) => {
+    await page.getByRole('button', { name: /Dashboard HR/i }).click();
+    await page.getByLabel('Username').fill(HR_USER);
+    await page.getByLabel('Kata sandi').fill('bukan-sandinya');
+    await page.getByRole('button', { name: 'Masuk' }).click();
+    await expect(page.getByRole('alert')).toContainText('Username atau kata sandi salah');
+
+    await loginHr(page);
+    await page.reload();
+    await page.getByRole('button', { name: /Dashboard HR/i }).click();
+    await expect(page.getByText('Leaderboard Hasil Evaluasi & Screening HR')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Keluar' }).click();
+    await expect(page.getByText('Masuk Dashboard HR')).toBeVisible();
   });
 });

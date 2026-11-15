@@ -114,6 +114,7 @@ Rule Bagian 5: usia/tanggal lahir, jenis kelamin, agama, kontak (email/HP), dan 
 | `DATABASE_URL` | Database PostgreSQL `candidate_screening` di server yang sama (socket lokal). Bila kosong, data disimpan di memori dan hilang saat layanan dimulai ulang |
 | `PII_ENCRYPTION_KEY` | Kunci enkripsi data pribadi (`pgp_sym_encrypt`). Wajib bila `DATABASE_URL` diisi. Kehilangan kunci = data pribadi tidak bisa dibuka |
 | `CV_READER` | `basic` mematikan Docling (dipakai uji); selain itu Docling aktif |
+| Akun HR/admin | Dibuat dari terminal server: `python -m src.cli create-user --username <nama> --role admin`. Kata sandi diminta interaktif (minimal 10 karakter), di-hash dengan scrypt. Sesi berlaku 12 jam; 5 kali salah sandi dalam 15 menit mengunci sementara |
 | Worker | Satu worker uvicorn (model Docling dimuat per worker, sekitar 0,8 GB) |
 
 ## 9. Keputusan yang masih terbuka
@@ -122,7 +123,7 @@ Rule Bagian 5: usia/tanggal lahir, jenis kelamin, agama, kontak (email/HP), dan 
 | :-- | :--- | :--- |
 | K-06 | Apakah data kandidat boleh dikirim ke TypeSafe, dan dengan perjanjian apa (UU PDP, transfer ke luar negeri) | **Terbuka.** Syarat untuk `SCORING_ENGINE=jev` di produksi |
 | K-07 | Penyimpanan permanen untuk lamaran, catatan penilaian, dan riwayat status | **Selesai**: PostgreSQL `candidate_screening`; data pribadi terenkripsi di tabel terpisah. Masa simpan data (R-21) belum ditetapkan |
-| K-08 | Autentikasi HR untuk dashboard dan kontak kandidat | Terbuka. Endpoint kontak masih tanpa autentikasi (audit G-09) |
+| K-08 | Autentikasi HR untuk dashboard dan kontak kandidat | **Selesai**: login HR/admin dengan sesi; dashboard, kontak, ubah status, dan penilaian ulang wajib login; setiap pembukaan kontak dicatat. Menu admin lowongan belum ada |
 
 K-01 sampai K-05 dari PRD sebelumnya ditutup: semuanya mengikuti aturan.
 
@@ -147,4 +148,5 @@ K-01 sampai K-05 dari PRD sebelumnya ditutup: semuanya mengikuti aturan.
 | Lowongan dari tautan portal | Selesai |
 | Uji coba dengan kunci API nyata (data sintetis) | Belum |
 | Basis data PostgreSQL, data pribadi terenkripsi, riwayat status | Selesai |
-| Autentikasi HR/admin, menu admin lowongan dan bobot | Belum (K-08) |
+| Login HR/admin, endpoint HR terlindungi, log akses kontak | Selesai |
+| Menu admin lowongan, bobot (wajib 100%), dan tier kampus | Belum |

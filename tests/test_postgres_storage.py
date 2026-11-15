@@ -161,3 +161,37 @@ def test_assessment_store_returns_latest_for_fingerprint(pool):
     assert store.find_by_fingerprint("f" * 64).assessment_id == "ASM-2"
     assert store.find_by_fingerprint("0" * 64) is None
     assert [r.assessment_id for r in store.history("APP-JEV-1")] == ["ASM-1", "ASM-2"]
+
+
+def test_postgres_auth_store_users_sessions_and_contact_log(pool):
+    from src.auth.passwords import hash_password, verify_password
+    from src.auth.store import PostgresAuthStore
+
+    store = PostgresAuthStore(pool)
+    user = store.create_user("admin.uji", hash_password("sandi-uji-panjang"), "admin", "Admin Uji")
+    with pytest.raises(ValueError):
+        store.create_user("admin.uji", hash_password("lain-lain-lain"), "hr")
+
+    fetched = store.get_by_username("admin.uji")
+    assert fetched.role == "admin" and verify_password("sandi-uji-panjang", fetched.password_hash)
+
+    token = store.create_session(user.id)
+    assert store.user_for_token(token).username == "admin.uji"
+    with pool.connection() as conn:
+        stored = conn.execute("SELECT token_hash FROM sessions").fetchone()[0]
+    assert stored != token  # token asli tidak disimpan
+
+    store.log_contact_access("APP-X", user.id)
+    with pool.connection() as conn:
+        assert conn.execute("SELECT count(*) FROM contact_access_log").fetchone()[0] == 1
+
+    assert store.set_password("admin.uji", hash_password("sandi-baru-panjang"))
+    assert store.user_for_token(token) is None
+
+    token2 = store.create_session(user.id)
+    store.delete_session(token2)
+    assert store.user_for_token(token2) is None
+
+    with pool.connection() as conn:
+        conn.execute("UPDATE users SET is_active = false WHERE username = 'admin.uji'")
+    assert store.user_for_token(store.create_session(user.id)) is None

@@ -1,0 +1,18 @@
+"""Login sebagai HR di uji API (penyimpanan memori)."""
+
+from src.auth.passwords import hash_password
+from src.auth.store import auth_store
+
+TEST_HR_USERNAME = "hr.uji"
+TEST_HR_PASSWORD = "sandi-uji-panjang"
+
+
+def ensure_user(username: str = TEST_HR_USERNAME, password: str = TEST_HR_PASSWORD, role: str = "hr") -> None:
+    if auth_store.get_by_username(username) is None:
+        auth_store.create_user(username, hash_password(password), role)
+
+
+def login_as_hr(client) -> None:
+    ensure_user()
+    res = client.post("/api/v1/auth/login", json={"username": TEST_HR_USERNAME, "password": TEST_HR_PASSWORD})
+    assert res.status_code == 200, res.text

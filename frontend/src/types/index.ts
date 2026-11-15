@@ -163,6 +163,12 @@ export interface PositionOptionScore {
   brief_rationale: string;
 }
 
+export interface AuthUser {
+  username: string;
+  display_name: string;
+  role: 'hr' | 'admin' | string;
+}
+
 export interface QuarantinedPersonalInfo {
   candidate_id: string;
   full_name: string;

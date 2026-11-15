@@ -94,6 +94,37 @@ MIGRATIONS: List[str] = [
     CREATE INDEX assessment_fingerprint_idx ON assessment_records (input_fingerprint, created_at DESC);
     CREATE INDEX assessment_app_idx ON assessment_records (application_id, created_at);
     """,
+    # 2: akun HR/admin, sesi login, dan log akses kontak kandidat
+    """
+    CREATE TABLE users (
+        id            bigserial PRIMARY KEY,
+        username      text NOT NULL UNIQUE,
+        display_name  text NOT NULL DEFAULT '',
+        role          text NOT NULL CHECK (role IN ('hr', 'admin')),
+        password_hash text NOT NULL,
+        is_active     boolean NOT NULL DEFAULT true,
+        created_at    timestamptz NOT NULL DEFAULT now(),
+        last_login_at timestamptz
+    );
+
+    -- Token sesi disimpan sebagai hash SHA-256, bukan token aslinya
+    CREATE TABLE sessions (
+        token_hash  text PRIMARY KEY,
+        user_id     bigint NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at  timestamptz NOT NULL DEFAULT now(),
+        expires_at  timestamptz NOT NULL
+    );
+    CREATE INDEX sessions_user_idx ON sessions (user_id);
+
+    -- Setiap pembukaan kontak kandidat oleh HR dicatat
+    CREATE TABLE contact_access_log (
+        id             bigserial PRIMARY KEY,
+        application_id text NOT NULL,
+        user_id        bigint NOT NULL REFERENCES users(id),
+        accessed_at    timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX contact_access_app_idx ON contact_access_log (application_id, accessed_at);
+    """,
 ]
 
 

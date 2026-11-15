@@ -9,7 +9,7 @@ import logging
 import os
 import uuid
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, BackgroundTasks, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field
 
 from src.domain.schemas import (
@@ -40,6 +40,8 @@ from src.ingestion.jev_checks import check_draft_with_jev
 from src.ingestion.sanitizer import (
     sanitize_and_isolate_pii,
 )
+from src.auth.routes import require_hr
+from src.auth.store import User, auth_store
 from src.storage.repository import (
     assessment_store,
     dossier_repo,
@@ -367,7 +369,11 @@ def submit_and_evaluate_multi_position(
     summary="HR meminta penilaian ulang",
     description="Rule Bagian 1 poin 5. Catatan penilaian lama tetap tersimpan sebagai riwayat.",
 )
-def reassess_candidate(candidate_id: str, background_tasks: BackgroundTasks) -> CandidateScoreDossier:
+def reassess_candidate(
+    candidate_id: str,
+    background_tasks: BackgroundTasks,
+    user: User = Depends(require_hr),
+) -> CandidateScoreDossier:
     current = dossier_repo.get_dossier(candidate_id)
     submission = dossier_repo.get_submission(candidate_id)
     if not current or not submission:
@@ -405,7 +411,11 @@ def reassess_candidate(candidate_id: str, background_tasks: BackgroundTasks) -> 
     summary="HR mengubah status kandidat secara manual",
     description="Rule Bagian 6: Seleksi → Asesmen → Interview → SPK, atau Ditolak. Tidak ada perubahan otomatis.",
 )
-def update_candidate_stage(candidate_id: str, req: StageUpdateRequest) -> CandidateScoreDossier:
+def update_candidate_stage(
+    candidate_id: str,
+    req: StageUpdateRequest,
+    user: User = Depends(require_hr),
+) -> CandidateScoreDossier:
     current = dossier_repo.get_dossier(candidate_id)
     if not current:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lamaran tidak ditemukan.")
@@ -450,7 +460,8 @@ def get_vacancy(vacancy_id: str) -> JobPositionRequirement:
 def list_dossiers(
     vacancy_id: Optional[str] = Query(None, description="Filter berdasarkan ID lowongan"),
     visual_band: Optional[VisualScoreBand] = Query(None, description="Filter berdasarkan band (Tinggi, Sedang, Rendah)"),
-    min_score: Optional[int] = Query(None, ge=0, le=100, description="Ambang skor minimum")
+    min_score: Optional[int] = Query(None, ge=0, le=100, description="Ambang skor minimum"),
+    user: User = Depends(require_hr),
 ) -> List[CandidateScoreDossier]:
     dossiers = dossier_repo.list_all_dossiers()
 
@@ -469,7 +480,7 @@ def list_dossiers(
     response_model=CandidateScoreDossier,
     summary="Detail Dossier Skor Penilaian Kandidat"
 )
-def get_dossier_detail(candidate_id: str) -> CandidateScoreDossier:
+def get_dossier_detail(candidate_id: str, user: User = Depends(require_hr)) -> CandidateScoreDossier:
     dossier = dossier_repo.get_dossier(candidate_id)
     if not dossier:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dossier kandidat tidak ditemukan.")
@@ -482,10 +493,11 @@ def get_dossier_detail(candidate_id: str) -> CandidateScoreDossier:
     summary="Akses Khusus HR: Ambil Informasi Kontak Resmi Pelamar",
     description="Endpoint terproteksi untuk mengambil nomor telepon dan email pelamar setelah proses ranking AI selesai. Atribut demografis sensitif (gender, agama, tanggal lahir) tidak disertakan (UU PDP & Anti-Bias)."
 )
-def get_candidate_contact_info(candidate_id: str) -> HRContactInfo:
+def get_candidate_contact_info(candidate_id: str, user: User = Depends(require_hr)) -> HRContactInfo:
     pii = dossier_repo.get_quarantined_pii(candidate_id)
     if not pii:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Data kontak kandidat tidak ditemukan.")
+    auth_store.log_contact_access(candidate_id, user.id)
     return HRContactInfo(
         candidate_id=pii.candidate_id,
         full_name=pii.full_name,

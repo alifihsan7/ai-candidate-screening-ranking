@@ -1,11 +1,16 @@
 import { useState, useEffect, useMemo } from 'react';
 import {
+  ApiError,
+  fetchMe,
   fetchVacancies,
   fetchDossiers,
+  logout,
   submitCandidate,
   submitMultiPosition,
 } from './services/api';
+import { HrLoginForm } from './components/hr/HrLoginForm';
 import type {
+  AuthUser,
   CandidateDigitalForm,
   CandidateScoreDossier,
   JobPositionRequirement,
@@ -48,7 +53,8 @@ export function App() {
     null
   );
 
-  // HR Leaderboard State
+  // HR Leaderboard State (hanya dimuat setelah HR masuk)
+  const [hrUser, setHrUser] = useState<AuthUser | null>(null);
   const [dossiers, setDossiers] = useState<CandidateScoreDossier[]>([]);
   const [hrVacancyFilter, setHrVacancyFilter] = useState<string>('ALL');
   const [selectedBand, setSelectedBand] = useState<string>('Semua');
@@ -73,10 +79,7 @@ export function App() {
     const loadInitialData = async () => {
       setIsLoadingVacancies(true);
       try {
-        const [vacList, dosList] = await Promise.all([
-          fetchVacancies(),
-          fetchDossiers(),
-        ]);
+        const [vacList, me] = await Promise.all([fetchVacancies(), fetchMe()]);
         setVacancies(vacList);
         // Rule Screening Bagian 1 dimulai dari unggah CV; lowongan sudah dipilih
         // di portal rekrutmen dan dibawa lewat tautan ?vacancy=<ID>.
@@ -89,7 +92,10 @@ export function App() {
         } else if (vacList.length > 0) {
           setSelectedVacancyId(vacList[0].vacancy_id);
         }
-        setDossiers(dosList);
+        if (me) {
+          setHrUser(me);
+          setDossiers(await fetchDossiers());
+        }
       } catch (err) {
         console.warn('Initial load error:', err);
       } finally {
@@ -164,10 +170,8 @@ export function App() {
     try {
       const resultDossier = await submitCandidate(formData);
       setSubmissionReceipt(resultDossier);
-      // Refresh dossiers in leaderboard
-      const updatedDossiers = await fetchDossiers();
-      setDossiers(updatedDossiers);
-      showToast('Formulir berhasil disubmit dan dievaluasi!');
+      if (hrUser) await refreshDossiers();
+      showToast('Formulir berhasil dikirim.');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Gagal mengirim formulir';
       showToast(msg, 'error');
@@ -182,15 +186,38 @@ export function App() {
     try {
       const result = await submitMultiPosition(formData, priorityIds);
       setSubmissionReceipt(result);
-      const updatedDossiers = await fetchDossiers();
-      setDossiers(updatedDossiers);
-      showToast('Formulir multi-posisi berhasil disubmit!');
+      if (hrUser) await refreshDossiers();
+      showToast('Formulir berhasil dikirim.');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Gagal mengirim formulir multi-posisi';
       showToast(msg, 'error');
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  // HR: muat ulang daftar; bila sesi habis, kembali ke layar masuk
+  const refreshDossiers = async () => {
+    try {
+      setDossiers(await fetchDossiers());
+    } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 401) {
+        setHrUser(null);
+        setDossiers([]);
+      }
+    }
+  };
+
+  const handleLoggedIn = async (user: AuthUser) => {
+    setHrUser(user);
+    await refreshDossiers();
+  };
+
+  const handleLogout = async () => {
+    await logout();
+    setHrUser(null);
+    setDossiers([]);
+    setActiveDossierDetail(null);
   };
 
   // HR: perbarui satu dossier di daftar setelah ubah status / nilai ulang
@@ -236,8 +263,13 @@ export function App() {
       {/* Global Anti-Slop Navbar */}
       <Navbar
         activePortal={activePortal}
-        onSelectPortal={setActivePortal}
+        onSelectPortal={(portal) => {
+          setActivePortal(portal);
+          if (portal === 'hr' && hrUser) refreshDossiers();
+        }}
         dossierCount={dossiers.length}
+        hrUser={hrUser}
+        onLogout={handleLogout}
       />
 
       {/* Toast Notification Pill */}
@@ -387,6 +419,8 @@ export function App() {
               />
             )}
           </div>
+        ) : !hrUser ? (
+          <HrLoginForm onLoggedIn={handleLoggedIn} />
         ) : (
           /* ========================================================
              DASHBOARD HR EVALUASI & LEADERBOARD RANKING
