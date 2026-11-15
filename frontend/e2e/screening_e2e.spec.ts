@@ -123,7 +123,9 @@ test.describe('Universal Candidate Screening & Ranking Platform - E2E Test Suite
     // HR mengubah status secara manual (Rule Bagian 6)
     await page.getByRole('button', { name: /^Seleksi$/ }).click();
     await page.getByRole('option', { name: 'Asesmen' }).click();
-    await expect(page.getByRole('button', { name: /^Asesmen$/ })).toBeVisible();
+    await page.getByLabel('Catatan (opsional)').fill('Lolos seleksi berkas');
+    await page.getByRole('button', { name: 'Simpan status' }).click();
+    await expect(page.getByText(/Seleksi → Asesmen oleh hr\.e2e — Lolos seleksi berkas/)).toBeVisible();
 
     // HR dapat meminta penilaian ulang (Rule Bagian 1 poin 5)
     await page.getByRole('button', { name: 'Minta penilaian ulang' }).click();

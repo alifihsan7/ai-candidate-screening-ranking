@@ -283,6 +283,17 @@ class CandidateScoreDossier(BaseModel):
     is_stale: bool = Field(
         default=False, description="True bila persyaratan lowongan berubah setelah kandidat dinilai"
     )
+    applied_vacancy_id: Optional[str] = Field(
+        default=None, description="Lowongan yang dilamar (untuk program bisa berbeda dari vacancy_id utama)"
+    )
+    requested_priority_ids: List[str] = Field(
+        default_factory=list, description="Urutan prioritas yang dipilih kandidat pada lowongan program"
+    )
+    assessment_status: str = Field(
+        default="selesai", description="selesai | menunggu | gagal"
+    )
+    assessment_attempts: int = Field(default=0, ge=0)
+    assessment_error: Optional[str] = Field(default=None, description="Penyebab gagal, tanpa data kandidat")
     program_options: List["PositionOptionScore"] = Field(
         default_factory=list, description="Skor semua opsi posisi untuk lowongan program"
     )
@@ -301,6 +312,15 @@ class CandidateScoreDossier(BaseModel):
             return VisualScoreBand.SEDANG
         else:
             return VisualScoreBand.RENDAH
+
+
+class SubmissionReceipt(BaseModel):
+    """Yang dikembalikan ke pelamar: tanda terima, tanpa skor atau penilaian."""
+
+    application_id: str
+    vacancy_id: str
+    evaluation_stage: RecruitmentStage = RecruitmentStage.SELEKSI
+    message: str = "Lamaran diterima dan akan ditinjau HR."
 
 
 class PositionOptionScore(BaseModel):

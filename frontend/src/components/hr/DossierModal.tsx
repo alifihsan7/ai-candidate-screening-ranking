@@ -11,7 +11,7 @@ import {
   Check,
   MessageCircle,
 } from 'lucide-react';
-import type { CandidateScoreDossier, HRContactInfo, RecruitmentStage } from '../../types';
+import type { CandidateScoreDossier, HRContactInfo, RecruitmentStage, StageHistoryEntry } from '../../types';
 import {
   getVisualBandColor,
   getCampusTierMeta,
@@ -20,6 +20,7 @@ import {
 import { CustomSelect } from '../ui/CustomSelect';
 import {
   fetchQuarantinedContact,
+  fetchStageHistory,
   reassessCandidate,
   updateCandidateStage,
 } from '../../services/api';
@@ -48,6 +49,21 @@ const DIMENSIONS = [
 export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, onUpdated }) => {
   const [hrBusy, setHrBusy] = useState(false);
   const [hrError, setHrError] = useState<string | null>(null);
+  const [nextStage, setNextStage] = useState<RecruitmentStage>(dossier.evaluation_stage);
+  const [stageNote, setStageNote] = useState('');
+  const [history, setHistory] = useState<StageHistoryEntry[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchStageHistory(dossier.application_id)
+      .then((h) => {
+        if (!cancelled) setHistory(h);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [dossier.application_id, dossier.evaluation_stage]);
 
   const runHrAction = async (action: () => Promise<CandidateScoreDossier>) => {
     setHrBusy(true);
@@ -59,6 +75,11 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
     } finally {
       setHrBusy(false);
     }
+  };
+
+  const saveStage = async () => {
+    await runHrAction(() => updateCandidateStage(dossier.application_id, nextStage, stageNote));
+    setStageNote('');
   };
 
   const [isContactUnlocked, setIsContactUnlocked] = useState(false);
@@ -186,27 +207,63 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
         </div>
 
         {/* Aksi HR: status manual dan penilaian ulang (Rule Bagian 1 poin 5, Bagian 6) */}
-        <div className="p-4 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] flex flex-col sm:flex-row sm:items-end gap-3">
-          <div className="sm:w-56">
-            <CustomSelect
-              label="Status kandidat"
-              options={STAGE_OPTIONS}
-              value={dossier.evaluation_stage}
+        <div className="p-4 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+            <div className="sm:w-56">
+              <CustomSelect
+                label="Status kandidat"
+                options={STAGE_OPTIONS}
+                value={nextStage}
+                disabled={hrBusy}
+                onChange={(val) => setNextStage(val as RecruitmentStage)}
+              />
+            </div>
+            <div className="flex-1">
+              <label htmlFor="stage-note" className="block text-xs font-semibold text-[#2D4439] mb-1">
+                Catatan (opsional)
+              </label>
+              <input
+                id="stage-note"
+                value={stageNote}
+                maxLength={500}
+                onChange={(e) => setStageNote(e.target.value)}
+                placeholder={nextStage === 'Ditolak' ? 'Alasan penolakan' : 'Misalnya hasil asesmen'}
+                className="w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] focus:border-[#1B4938] outline-none"
+              />
+            </div>
+            <button
+              type="button"
+              disabled={hrBusy || nextStage === dossier.evaluation_stage}
+              onClick={saveStage}
+              className="px-4 py-2.5 rounded-lg bg-[#1B4938] hover:bg-[#265B46] text-white text-xs font-bold disabled:opacity-50"
+            >
+              Simpan status
+            </button>
+            <button
+              type="button"
               disabled={hrBusy}
-              onChange={(val) =>
-                runHrAction(() => updateCandidateStage(dossier.application_id, val as RecruitmentStage))
-              }
-            />
+              onClick={() => runHrAction(() => reassessCandidate(dossier.application_id))}
+              className="px-4 py-2.5 rounded-lg border border-[#D5DFD9] bg-[#EBF1EE] hover:bg-[#D5DFD9] text-[#13221C] text-xs font-semibold disabled:opacity-50"
+            >
+              Minta penilaian ulang
+            </button>
           </div>
-          <button
-            type="button"
-            disabled={hrBusy}
-            onClick={() => runHrAction(() => reassessCandidate(dossier.application_id))}
-            className="px-4 py-2.5 rounded-lg border border-[#D5DFD9] bg-[#EBF1EE] hover:bg-[#D5DFD9] text-[#13221C] text-xs font-semibold disabled:opacity-50"
-          >
-            Minta penilaian ulang
-          </button>
-          {hrError && <p className="text-xs text-[#8C1819]">{hrError}</p>}
+          {hrError && <p role="alert" className="text-xs text-[#8C1819]">{hrError}</p>}
+          {history.length > 0 && (
+            <div className="pt-1">
+              <p className="text-xs font-semibold text-[#2D4439] mb-1">Riwayat status</p>
+              <ol className="space-y-1 text-xs text-[#385145]">
+                {history.map((h, i) => (
+                  <li key={i}>
+                    <span className="font-mono">{h.changed_at ? new Date(h.changed_at).toLocaleString('id-ID') : ''}</span>{' '}
+                    {h.from_stage ?? '—'} → <strong className="text-[#13221C]">{h.to_stage}</strong>
+                    {h.changed_by ? ` oleh ${h.changed_by}` : ''}
+                    {h.note ? ` — ${h.note}` : ''}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
         </div>
 
         {/* Subskor 4 kriteria (lowongan reguler) */}
@@ -278,12 +335,17 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
           </p>
         )}
 
-        {!isScored && (
-          <p className="p-4 rounded-xl border border-[#D5DFD9] bg-[#F5F8F6] text-xs text-[#385145]">
-            Belum dinilai. Skor akan muncul setelah penilaian AI selesai; HR dapat meminta penilaian ulang bila
-            penilaian gagal.
+        {!isScored && dossier.assessment_status === 'gagal' ? (
+          <p role="alert" className="p-4 rounded-xl border border-[#F2C4C4] bg-[#FDEEEE] text-xs text-[#8C1819]">
+            Penilaian AI gagal ({dossier.assessment_attempts ?? 0} kali percobaan)
+            {dossier.assessment_error ? `: ${dossier.assessment_error}` : '.'} Sistem mencoba lagi otomatis sampai 3
+            kali; setelah itu gunakan &ldquo;Minta penilaian ulang&rdquo;.
           </p>
-        )}
+        ) : !isScored ? (
+          <p className="p-4 rounded-xl border border-[#D5DFD9] bg-[#F5F8F6] text-xs text-[#385145]">
+            Penilaian AI sedang berjalan. Skor muncul otomatis setelah selesai.
+          </p>
+        ) : null}
 
         {/* Dual Qualitative Comparison Grid: Strengths vs Gaps */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

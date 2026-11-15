@@ -55,16 +55,37 @@ def round_half_up(value: float) -> int:
     return int(math.floor(value + 0.5))
 
 
-def pending_dossier(application_id: str, vacancy_id: str) -> CandidateScoreDossier:
+def pending_dossier(
+    application_id: str, vacancy_id: str, *, failed: bool = False, error: Optional[str] = None
+) -> CandidateScoreDossier:
     """Lamaran yang skornya belum tersedia (Rule Bagian 6: "Belum dinilai")."""
     return CandidateScoreDossier(
         application_id=application_id,
         vacancy_id=vacancy_id,
         final_score=None,
         visual_band=CandidateScoreDossier.compute_visual_band(None),
-        executive_summary="Belum dinilai: penilaian AI belum selesai atau gagal.",
+        executive_summary=(
+            "Belum dinilai: penilaian AI gagal dan akan dicoba lagi."
+            if failed
+            else "Belum dinilai: penilaian AI sedang berjalan."
+        ),
         scoring_engine="jev",
+        assessment_status="gagal" if failed else "menunggu",
+        assessment_error=error,
     )
+
+
+def describe_failure(exc: BaseException) -> str:
+    """Penyebab gagal untuk HR, tanpa isi permintaan atau data kandidat."""
+    cause = exc.__cause__ or exc
+    name = type(cause).__name__
+    if "Timeout" in name or "Connection" in name:
+        return "Layanan Jev tidak dapat dihubungi atau terlalu lama menjawab."
+    if "RateLimit" in name:
+        return "Batas permintaan ke Jev tercapai."
+    if isinstance(exc, IncompleteAnswerError):
+        return "Jawaban Jev tidak lengkap."
+    return f"Jev menolak atau gagal memproses permintaan ({name})."
 
 
 # ----------------------------------------------------------------------------
@@ -169,7 +190,9 @@ async def assess_single(
             exc,
             exc.__cause__,
         )
-        return pending_dossier(submission.application_id, requirement.vacancy_id)
+        return pending_dossier(
+            submission.application_id, requirement.vacancy_id, failed=True, error=describe_failure(exc)
+        )
 
 
 # ----------------------------------------------------------------------------
@@ -256,6 +279,8 @@ async def assess_program(
     """Menilai kandidat terhadap semua opsi posisi program sekaligus."""
     state = build_jev_state(submission, include_campus=False)
 
+    failures: List[str] = []
+
     async def one(opt: JobPositionRequirement) -> Tuple[str, Optional[Tuple[int, str]]]:
         try:
             record = await assessor.run(
@@ -275,6 +300,7 @@ async def assess_program(
                 exc,
                 exc.__cause__,
             )
+            failures.append(describe_failure(exc))
             return opt.vacancy_id, None
 
     pairs = await asyncio.gather(*(one(opt) for opt in options))
@@ -282,7 +308,12 @@ async def assess_program(
 
     primary_id, ranked = resolve_program(options, scored, priority_ids)
     if primary_id is None:
-        return pending_dossier(submission.application_id, applied_vacancy_id)
+        return pending_dossier(
+            submission.application_id,
+            applied_vacancy_id,
+            failed=True,
+            error=failures[0] if failures else "Skor utama tidak tersedia.",
+        )
 
     primary = next(r for r in ranked if r.vacancy_id == primary_id)
     band = CandidateScoreDossier.compute_visual_band(primary.score)
@@ -310,4 +341,6 @@ async def assess_program(
         ],
         scoring_engine="jev",
         program_options=ranked,
+        applied_vacancy_id=applied_vacancy_id,
+        requested_priority_ids=list(priority_ids),
     )

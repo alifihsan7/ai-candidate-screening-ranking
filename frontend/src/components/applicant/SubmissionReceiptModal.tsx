@@ -6,10 +6,10 @@ import {
   Check,
   ArrowRight,
 } from 'lucide-react';
-import type { CandidateScoreDossier } from '../../types';
+import type { SubmissionReceipt } from '../../types';
 
 interface SubmissionReceiptModalProps {
-  dossier: CandidateScoreDossier;
+  dossier: SubmissionReceipt;
   onClose: () => void;
   onGoToHrDashboard: () => void;
 }

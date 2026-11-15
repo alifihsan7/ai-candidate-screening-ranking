@@ -138,6 +138,10 @@ MIGRATIONS: List[str] = [
     );
     CREATE UNIQUE INDEX campuses_name_idx ON campuses (lower(name));
     """,
+    # 4: siapa yang mengubah status kandidat
+    """
+    ALTER TABLE stage_history ADD COLUMN changed_by text;
+    """,
 ]
 
 
@@ -303,21 +307,32 @@ class PostgresDossierRepository:
         return QuarantinedPersonalInfo.model_validate_json(row[0]) if row else None
 
     # --- riwayat status ---
-    def record_stage_change(self, application_id: str, from_stage: Optional[str], to_stage: str, note: Optional[str]) -> None:
+    def record_stage_change(
+        self,
+        application_id: str,
+        from_stage: Optional[str],
+        to_stage: str,
+        note: Optional[str],
+        changed_by: Optional[str] = None,
+    ) -> None:
         with self._pool.connection() as conn:
             conn.execute(
-                "INSERT INTO stage_history (application_id, from_stage, to_stage, note) VALUES (%s, %s, %s, %s)",
-                (application_id, from_stage, to_stage, note),
+                "INSERT INTO stage_history (application_id, from_stage, to_stage, note, changed_by) "
+                "VALUES (%s, %s, %s, %s, %s)",
+                (application_id, from_stage, to_stage, note, changed_by),
             )
 
     def stage_history(self, application_id: str) -> List[dict]:
         with self._pool.connection() as conn:
             rows = conn.execute(
-                "SELECT from_stage, to_stage, note, changed_at FROM stage_history "
+                "SELECT from_stage, to_stage, note, changed_at, changed_by FROM stage_history "
                 "WHERE application_id = %s ORDER BY changed_at, id",
                 (application_id,),
             ).fetchall()
-        return [{"from_stage": r[0], "to_stage": r[1], "note": r[2], "changed_at": r[3].isoformat()} for r in rows]
+        return [
+            {"from_stage": r[0], "to_stage": r[1], "note": r[2], "changed_at": r[3].isoformat(), "changed_by": r[4]}
+            for r in rows
+        ]
 
 
 class PostgresAssessmentStore:

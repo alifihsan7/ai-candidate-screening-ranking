@@ -12,6 +12,7 @@ import { HrLoginForm } from './components/hr/HrLoginForm';
 import { AdminVacancies } from './components/admin/AdminVacancies';
 import { AdminCampuses } from './components/admin/AdminCampuses';
 import type {
+  SubmissionReceipt,
   AuthUser,
   CandidateDigitalForm,
   CandidateScoreDossier,
@@ -52,7 +53,7 @@ export function App() {
   // Applicant Form State
   const [draftForm, setDraftForm] = useState<CandidateDigitalForm | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submissionReceipt, setSubmissionReceipt] = useState<CandidateScoreDossier | null>(
+  const [submissionReceipt, setSubmissionReceipt] = useState<SubmissionReceipt | null>(
     null
   );
 
@@ -138,7 +139,7 @@ export function App() {
   // Handler: Skip to blank form
   const handleSkipToBlankForm = () => {
     const blankDraft: CandidateDigitalForm = {
-      application_id: `APP-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
+      application_id: '',
       vacancy_id: selectedVacancyId,
       full_name: '',
       email_address: '',
@@ -224,6 +225,24 @@ export function App() {
     setActiveDossierDetail(null);
   };
 
+  // HR: selama ada penilaian yang masih berjalan, muat ulang daftar tiap 5 detik
+  const hasRunningAssessment = dossiers.some((d) => d.assessment_status === 'menunggu');
+  useEffect(() => {
+    if (!hrUser || activePortal !== 'hr' || !hasRunningAssessment) return;
+    const timer = window.setInterval(async () => {
+      try {
+        const fresh = await fetchDossiers();
+        setDossiers(fresh);
+        setActiveDossierDetail((open) =>
+          open ? fresh.find((d) => d.application_id === open.application_id) ?? open : open
+        );
+      } catch {
+        // galat sementara diabaikan; percobaan berikutnya 5 detik lagi
+      }
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [hrUser, activePortal, hasRunningAssessment]);
+
   // HR: perbarui satu dossier di daftar setelah ubah status / nilai ulang
   const handleDossierUpdated = (updated: CandidateScoreDossier) => {
     setDossiers((prev) =>
@@ -235,8 +254,13 @@ export function App() {
   // Filtered Dossiers for Leaderboard
   const filteredDossiers = useMemo(() => {
     return dossiers.filter((d) => {
-      // Vacancy Filter
-      if (hrVacancyFilter !== 'ALL' && d.vacancy_id !== hrVacancyFilter) {
+      // Lowongan: lamaran program tetap muncul di lowongan yang dilamar dan di setiap opsinya
+      if (
+        hrVacancyFilter !== 'ALL' &&
+        d.vacancy_id !== hrVacancyFilter &&
+        d.applied_vacancy_id !== hrVacancyFilter &&
+        !(d.program_options ?? []).some((o) => o.vacancy_id === hrVacancyFilter)
+      ) {
         return false;
       }
       // Visual Band Filter

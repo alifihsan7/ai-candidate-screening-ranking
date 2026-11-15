@@ -529,20 +529,21 @@ def test_api_jev_engine_returns_pending_then_scores_in_background(monkeypatch):
     monkeypatch.setattr(routes, "_assessor", JevAssessor(fake.client(), InMemoryAssessmentStore()))
 
     form = copy.deepcopy(RAW_FORM)
-    form["application_id"] = "APP-API-JEV-01"
     with TestClient(app) as api:
         from auth_helpers import login_as_hr
 
         login_as_hr(api)
         res = api.post("/api/v1/candidates/submit", json=form)
         assert res.status_code == 200, res.text
-        assert res.json()["final_score"] is None
-        assert res.json()["visual_band"] == "Belum Dinilai"
+        assert "final_score" not in res.json()  # pelamar tidak menerima skor
+        app_id = res.json()["application_id"]
 
         # BackgroundTasks selesai sebelum TestClient mengembalikan respons
-        scored = api.get("/api/v1/dossiers/APP-API-JEV-01").json()
+        scored = api.get(f"/api/v1/dossiers/{app_id}").json()
         assert scored["final_score"] == 90
         assert scored["scoring_engine"] == "jev"
+        assert scored["assessment_status"] == "selesai"
+        assert scored["applied_vacancy_id"] == "VAC-BE-01"
 
     raw = fake.requests[0].content.decode()
     state = json.loads(raw)["state"]
@@ -555,3 +556,75 @@ def test_api_jev_engine_returns_pending_then_scores_in_background(monkeypatch):
         if value in CAMPUS:
             continue
         assert value not in state_text
+
+
+def test_failed_assessment_is_marked_and_retried(monkeypatch):
+    """Gagal dibedakan dari sedang berjalan, lalu dicoba lagi sampai batas percobaan."""
+    from starlette.testclient import TestClient
+
+    from auth_helpers import login_as_hr
+    from src.api import routes
+    from src.api.main import app
+
+    monkeypatch.setenv("SCORING_ENGINE", "jev")
+    failing = FakeJev(status_code=503)
+    monkeypatch.setattr(routes, "_assessor", JevAssessor(failing.client(), InMemoryAssessmentStore()))
+
+    with TestClient(app) as api:
+        login_as_hr(api)
+        app_id = api.post("/api/v1/candidates/submit", json=copy.deepcopy(RAW_FORM)).json()["application_id"]
+        dossier = api.get(f"/api/v1/dossiers/{app_id}").json()
+        assert dossier["final_score"] is None
+        assert dossier["assessment_status"] == "gagal"
+        assert dossier["assessment_attempts"] == 1
+        assert "Jev" in dossier["assessment_error"]
+
+        # Percobaan ulang berkala berhasil setelah Jev pulih
+        healthy = FakeJev(level_fraction=0.7)
+        monkeypatch.setattr(routes, "_assessor", JevAssessor(healthy.client(), InMemoryAssessmentStore()))
+        assert asyncio.run(routes.resume_assessments(include_failed=True)) >= 1
+        dossier = api.get(f"/api/v1/dossiers/{app_id}").json()
+        assert dossier["assessment_status"] == "selesai" and dossier["final_score"] == 70
+
+
+def test_retries_stop_after_max_attempts(monkeypatch):
+    from starlette.testclient import TestClient
+
+    from auth_helpers import login_as_hr
+    from src.api import routes
+    from src.api.main import app
+
+    monkeypatch.setenv("SCORING_ENGINE", "jev")
+    monkeypatch.setattr(routes, "_assessor", JevAssessor(FakeJev(status_code=503).client(), InMemoryAssessmentStore()))
+    with TestClient(app) as api:
+        login_as_hr(api)
+        app_id = api.post("/api/v1/candidates/submit", json=copy.deepcopy(RAW_FORM)).json()["application_id"]
+        for _ in range(5):
+            asyncio.run(routes.resume_assessments(include_failed=True))
+        dossier = api.get(f"/api/v1/dossiers/{app_id}").json()
+        assert dossier["assessment_attempts"] == routes.MAX_ASSESSMENT_ATTEMPTS
+
+        # Permintaan nilai ulang oleh HR memulai hitungan dari awal
+        res = api.post(f"/api/v1/dossiers/{app_id}/reassess")
+        assert res.json()["assessment_attempts"] in (0, 1)
+
+
+def test_interrupted_assessment_resumes(monkeypatch):
+    """Lamaran yang masih "menunggu" saat layanan berhenti dinilai saat layanan mulai lagi."""
+    from starlette.testclient import TestClient
+
+    from auth_helpers import login_as_hr
+    from src.api import routes
+    from src.api.main import app
+    from src.screening.rule_engine import pending_dossier
+    from src.storage.repository import dossier_repo
+
+    monkeypatch.setenv("SCORING_ENGINE", "jev")
+    monkeypatch.setattr(routes, "_assessor", JevAssessor(FakeJev(level_fraction=0.8).client(), InMemoryAssessmentStore()))
+    with TestClient(app) as api:
+        login_as_hr(api)
+        app_id = api.post("/api/v1/candidates/submit", json=copy.deepcopy(RAW_FORM)).json()["application_id"]
+        # Simulasikan layanan berhenti sebelum penilaian selesai
+        dossier_repo.save_dossier(pending_dossier(app_id, "VAC-BE-01").model_copy(update={"applied_vacancy_id": "VAC-BE-01"}))
+        assert asyncio.run(routes.resume_assessments(include_failed=False)) >= 1
+        assert api.get(f"/api/v1/dossiers/{app_id}").json()["final_score"] == 80

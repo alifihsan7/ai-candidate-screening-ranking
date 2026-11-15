@@ -8,6 +8,8 @@ import type {
   JobPositionRequirement,
   HRContactInfo,
   RecruitmentStage,
+  StageHistoryEntry,
+  SubmissionReceipt,
 } from '../types';
 
 const API_BASE = '/api/v1';
@@ -193,7 +195,7 @@ export async function extractDraftFromText(
 
 export async function submitCandidate(
   form: CandidateDigitalForm
-): Promise<CandidateScoreDossier> {
+): Promise<SubmissionReceipt> {
   const res = await fetch(`${API_BASE}/candidates/submit`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -212,7 +214,7 @@ export async function submitCandidate(
 export async function submitMultiPosition(
   form: CandidateDigitalForm,
   priorityIds: string[]
-): Promise<CandidateScoreDossier> {
+): Promise<SubmissionReceipt> {
   const res = await fetch(`${API_BASE}/candidates/submit-multi`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -264,12 +266,13 @@ export async function reassessCandidate(candidateId: string): Promise<CandidateS
 
 export async function updateCandidateStage(
   candidateId: string,
-  stage: RecruitmentStage
+  stage: RecruitmentStage,
+  note?: string
 ): Promise<CandidateScoreDossier> {
   const res = await fetch(`${API_BASE}/dossiers/${encodeURIComponent(candidateId)}/stage`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ stage }),
+    body: JSON.stringify({ stage, note: note?.trim() || null }),
   });
   if (!res.ok) await failure(res, 'Gagal mengubah status kandidat');
   return await res.json();
@@ -359,6 +362,12 @@ export async function reassessAllForVacancy(vacancyId: string): Promise<{ reasse
     method: 'POST',
   });
   if (!res.ok) await failure(res, 'Gagal menilai ulang');
+  return await res.json();
+}
+
+export async function fetchStageHistory(candidateId: string): Promise<StageHistoryEntry[]> {
+  const res = await fetch(`${API_BASE}/dossiers/${encodeURIComponent(candidateId)}/history`);
+  if (!res.ok) await failure(res, 'Gagal memuat riwayat status');
   return await res.json();
 }
 

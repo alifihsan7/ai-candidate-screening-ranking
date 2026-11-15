@@ -11,3 +11,4 @@ os.environ.setdefault("CV_READER", "basic")
 
 # Uji memakai penyimpanan memori. Uji PostgreSQL memakai TEST_DATABASE_URL sendiri.
 os.environ["DATABASE_URL"] = ""
+os.environ["DISABLE_ASSESSMENT_RETRY"] = "1"

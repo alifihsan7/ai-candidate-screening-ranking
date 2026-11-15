@@ -54,6 +54,38 @@ def _preload_cv_reader() -> None:
     preload_docling()
 
 
+RETRY_INTERVAL_SECONDS = 300
+
+
+@app.on_event("startup")
+async def _resume_and_retry_assessments() -> None:
+    """Lanjutkan penilaian yang terputus saat layanan berhenti, lalu coba lagi yang gagal secara berkala."""
+    import asyncio
+    import logging
+
+    from src.api.routes import resume_assessments
+
+    log = logging.getLogger("src.api.main")
+
+    async def loop() -> None:
+        try:
+            resumed = await resume_assessments(include_failed=False)
+            if resumed:
+                log.warning("%s penilaian yang terputus dilanjutkan", resumed)
+            while True:
+                await asyncio.sleep(RETRY_INTERVAL_SECONDS)
+                retried = await resume_assessments(include_failed=True)
+                if retried:
+                    log.warning("%s penilaian yang gagal dicoba lagi", retried)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - jangan menghentikan layanan
+            log.exception("Pengulangan penilaian berhenti")
+
+    if os.environ.get("DISABLE_ASSESSMENT_RETRY", "") != "1":
+        app.state.retry_task = asyncio.create_task(loop())
+
+
 @app.get("/health", tags=["Health & Status"])
 def health_check():
     return {

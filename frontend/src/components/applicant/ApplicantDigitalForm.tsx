@@ -269,7 +269,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
           <h2 className="text-xl font-bold text-[#13221C] flex items-center gap-2">
             <span>Draf Formulir Digital Kandidat</span>
             <span className="text-xs font-mono px-2 py-0.5 rounded bg-[#EBF6EF] text-[#1B4938] border border-[#BBE5CD]">
-              {form.application_id}
+              {form.application_id || 'Draf'}
             </span>
           </h2>
           <p className="text-xs text-[#385145] mt-0.5">

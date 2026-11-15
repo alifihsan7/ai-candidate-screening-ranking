@@ -128,7 +128,9 @@ def test_changing_requirements_marks_scores_stale_until_reassessed():
         "skills": ["Selenium", "SQL"],
         "preference": {"expected_salary": 10_000_000, "current_domicile": "Bandung"},
     }
-    assert TestClient(app).post("/api/v1/candidates/submit", json=form).status_code == 200
+    res = TestClient(app).post("/api/v1/candidates/submit", json=form)
+    assert res.status_code == 200
+    app_id = res.json()["application_id"]
 
     # Status tidak dianggap perubahan persyaratan
     res = client.put(f"/api/v1/admin/vacancies/{vid}", json=vacancy(is_open=False))
@@ -136,10 +138,10 @@ def test_changing_requirements_marks_scores_stale_until_reassessed():
 
     res = client.put(f"/api/v1/admin/vacancies/{vid}", json=vacancy(minimum_gpa=3.5))
     assert res.json()["marked_stale"] == 1
-    assert client.get("/api/v1/dossiers/APP-USANG-01").json()["is_stale"] is True
+    assert client.get(f"/api/v1/dossiers/{app_id}").json()["is_stale"] is True
     row = [v for v in client.get("/api/v1/admin/vacancies").json() if v["vacancy"]["vacancy_id"] == vid][0]
     assert row["application_count"] == 1 and row["stale_count"] == 1
 
     res = client.post(f"/api/v1/admin/vacancies/{vid}/reassess-all")
     assert res.status_code == 200 and res.json()["reassessed"] == 1
-    assert client.get("/api/v1/dossiers/APP-USANG-01").json()["is_stale"] is False
+    assert client.get(f"/api/v1/dossiers/{app_id}").json()["is_stale"] is False

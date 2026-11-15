@@ -81,25 +81,25 @@ def test_wrong_password_and_unknown_user_fail_then_lockout():
 def test_cross_origin_change_is_rejected():
     client = TestClient(app)
     login_as_hr(client)
-    client.post("/api/v1/candidates/submit", json={**FORM, "application_id": "APP-AUTH-02"})
+    app_id = client.post("/api/v1/candidates/submit", json=FORM).json()["application_id"]
     res = client.patch(
-        "/api/v1/dossiers/APP-AUTH-02/stage",
+        f"/api/v1/dossiers/{app_id}/stage",
         json={"stage": "Asesmen"},
         headers={"Origin": "https://situs-lain.example"},
     )
     assert res.status_code == 403
-    ok = client.patch("/api/v1/dossiers/APP-AUTH-02/stage", json={"stage": "Asesmen"}, headers={"Origin": "http://testserver"})
+    ok = client.patch(f"/api/v1/dossiers/{app_id}/stage", json={"stage": "Asesmen"}, headers={"Origin": "http://testserver"})
     assert ok.status_code == 200
 
 
 def test_contact_access_is_logged():
     client = TestClient(app)
     login_as_hr(client)
-    client.post("/api/v1/candidates/submit", json={**FORM, "application_id": "APP-AUTH-03"})
+    app_id = client.post("/api/v1/candidates/submit", json=FORM).json()["application_id"]
     before = len(auth_store.contact_log)
-    res = client.get("/api/v1/hr/contact/APP-AUTH-03")
+    res = client.get(f"/api/v1/hr/contact/{app_id}")
     assert res.status_code == 200 and res.json()["full_name"] == "Kandidat Uji Login"
-    assert auth_store.contact_log[before:] == [("APP-AUTH-03", auth_store.get_by_username(TEST_HR_USERNAME).id)]
+    assert auth_store.contact_log[before:] == [(app_id, auth_store.get_by_username(TEST_HR_USERNAME).id)]
 
 
 def test_password_reset_ends_existing_sessions():

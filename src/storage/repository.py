@@ -225,10 +225,26 @@ class DossierRepository:
         with self._lock:
             return self._quarantined_pii.get(candidate_id)
 
-    def record_stage_change(self, application_id: str, from_stage: Optional[str], to_stage: str, note: Optional[str]) -> None:
+    def record_stage_change(
+        self,
+        application_id: str,
+        from_stage: Optional[str],
+        to_stage: str,
+        note: Optional[str],
+        changed_by: Optional[str] = None,
+    ) -> None:
+        from datetime import datetime, timezone
+
         with self._lock:
             self._stage_history.append(
-                {"application_id": application_id, "from_stage": from_stage, "to_stage": to_stage, "note": note}
+                {
+                    "application_id": application_id,
+                    "from_stage": from_stage,
+                    "to_stage": to_stage,
+                    "note": note,
+                    "changed_at": datetime.now(timezone.utc).isoformat(),
+                    "changed_by": changed_by,
+                }
             )
 
     def stage_history(self, application_id: str) -> List[dict]:

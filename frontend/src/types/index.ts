@@ -153,6 +153,27 @@ export interface CandidateScoreDossier {
   assessment_id?: string | null;
   program_options?: PositionOptionScore[];
   is_stale?: boolean;
+  applied_vacancy_id?: string | null;
+  requested_priority_ids?: string[];
+  assessment_status?: 'selesai' | 'menunggu' | 'gagal' | string;
+  assessment_attempts?: number;
+  assessment_error?: string | null;
+}
+
+// Yang diterima pelamar setelah mengirim: tanda terima, tanpa skor
+export interface SubmissionReceipt {
+  application_id: string;
+  vacancy_id: string;
+  evaluation_stage: RecruitmentStage;
+  message: string;
+}
+
+export interface StageHistoryEntry {
+  from_stage: string | null;
+  to_stage: string;
+  note: string | null;
+  changed_at?: string;
+  changed_by?: string | null;
 }
 
 export interface PositionOptionScore {

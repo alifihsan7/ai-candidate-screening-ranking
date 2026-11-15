@@ -18,6 +18,7 @@ from src.domain.schemas import (
     JobPositionRequirement,
     HRContactInfo,
     RecruitmentStage,
+    SubmissionReceipt,
     VisualScoreBand,
 )
 from src.domain.evaluator import evaluate_candidate
@@ -131,18 +132,36 @@ def _program_options(vacancy: JobPositionRequirement) -> List[JobPositionRequire
     return [vacancy]
 
 
-def _keep_stage(new: CandidateScoreDossier, application_id: str) -> CandidateScoreDossier:
-    """Status rekrutmen hanya diubah HR; penilaian (ulang) tidak boleh mengubahnya."""
+MAX_ASSESSMENT_ATTEMPTS = 3
+
+
+def _new_application_id() -> str:
+    """ID lamaran selalu dibuat server, tidak pernah diambil dari isian pelamar."""
+    while True:
+        app_id = f"APP-{uuid.uuid4().hex[:10].upper()}"
+        if dossier_repo.get_dossier(app_id) is None:
+            return app_id
+
+
+def _carry_over(new: CandidateScoreDossier, application_id: str, *, attempted: bool = False) -> CandidateScoreDossier:
+    """Status HR, lowongan yang dilamar, dan pilihan prioritas tidak berubah karena penilaian (ulang)."""
     previous = dossier_repo.get_dossier(application_id)
     if previous is None:
         return new
-    return new.model_copy(update={"evaluation_stage": previous.evaluation_stage})
+    update: Dict[str, Any] = {
+        "evaluation_stage": previous.evaluation_stage,
+        "applied_vacancy_id": new.applied_vacancy_id or previous.applied_vacancy_id,
+        "requested_priority_ids": new.requested_priority_ids or previous.requested_priority_ids,
+        "assessment_attempts": previous.assessment_attempts + (1 if attempted else 0),
+    }
+    return new.model_copy(update=update)
 
 
 def _legacy_program_dossier(
     submission: CandidateFormSubmission,
     options: List[JobPositionRequirement],
     priority_ids: List[str],
+    applied_vacancy_id: str,
 ) -> CandidateScoreDossier:
     per_option = {opt.vacancy_id: evaluate_candidate(submission, opt) for opt in options}
     scored = {
@@ -153,17 +172,23 @@ def _legacy_program_dossier(
     primary_id, ranked = resolve_program(options, scored, priority_ids)
     base = per_option[primary_id]
     return base.model_copy(
-        update={"sub_scores": None, "program_options": ranked, "resolved_campus_tier": base.resolved_campus_tier}
+        update={
+            "sub_scores": None,
+            "program_options": ranked,
+            "applied_vacancy_id": applied_vacancy_id,
+            "requested_priority_ids": list(priority_ids),
+        }
     )
 
 
 async def _run_jev_single(submission: CandidateFormSubmission, vacancy: JobPositionRequirement, force: bool) -> None:
     try:
         dossier = await assess_single(get_assessor(), submission, vacancy, force=force)
-    except Exception:  # noqa: BLE001 - lamaran tetap "Belum dinilai"
+    except Exception as exc:  # noqa: BLE001 - lamaran tetap "Belum dinilai", ditandai gagal
         logger.exception("Penilaian Jev gagal untuk %s", submission.application_id)
-        return
-    dossier_repo.save_dossier(_keep_stage(dossier, submission.application_id))
+        dossier = pending_dossier(submission.application_id, vacancy.vacancy_id, failed=True, error=type(exc).__name__)
+    dossier = dossier.model_copy(update={"applied_vacancy_id": vacancy.vacancy_id})
+    dossier_repo.save_dossier(_carry_over(dossier, submission.application_id, attempted=True))
 
 
 async def _run_jev_program(
@@ -182,10 +207,50 @@ async def _run_jev_program(
             applied_vacancy_id=applied_vacancy_id,
             force=force,
         )
-    except Exception:  # noqa: BLE001 - lamaran tetap "Belum dinilai"
+    except Exception as exc:  # noqa: BLE001 - lamaran tetap "Belum dinilai", ditandai gagal
         logger.exception("Penilaian Jev program gagal untuk %s", submission.application_id)
-        return
-    dossier_repo.save_dossier(_keep_stage(dossier, submission.application_id))
+        dossier = pending_dossier(submission.application_id, applied_vacancy_id, failed=True, error=type(exc).__name__)
+    dossier = dossier.model_copy(
+        update={"applied_vacancy_id": applied_vacancy_id, "requested_priority_ids": list(priority_ids)}
+    )
+    dossier_repo.save_dossier(_carry_over(dossier, submission.application_id, attempted=True))
+
+
+async def _run_assessment(application_id: str, *, force: bool) -> bool:
+    """Menjalankan penilaian Jev untuk lamaran yang tersimpan. False bila data lamaran tidak lengkap."""
+    current = dossier_repo.get_dossier(application_id)
+    submission = dossier_repo.get_submission(application_id)
+    if not current or not submission:
+        return False
+    vac = vacancy_repo.get_by_id(current.applied_vacancy_id or submission.vacancy_id)
+    if not vac:
+        return False
+    if vac.is_program_vacancy:
+        await _run_jev_program(
+            submission, _program_options(vac), list(current.requested_priority_ids), vac.vacancy_id, force
+        )
+    else:
+        await _run_jev_single(submission, vac, force)
+    return True
+
+
+async def resume_assessments(*, include_failed: bool) -> int:
+    """Melanjutkan penilaian yang terputus (layanan dimulai ulang) dan mencoba lagi yang gagal.
+
+    Rule Bagian 6: lamaran tetap "Belum dinilai" sampai skor tersedia; tidak ada skor pengganti.
+    """
+    if scoring_engine() != "jev":
+        return 0
+    count = 0
+    for dossier in dossier_repo.list_all_dossiers():
+        due = dossier.assessment_status == "menunggu" or (
+            include_failed
+            and dossier.assessment_status == "gagal"
+            and dossier.assessment_attempts < MAX_ASSESSMENT_ATTEMPTS
+        )
+        if due and await _run_assessment(dossier.application_id, force=False):
+            count += 1
+    return count
 
 
 # ============================================================================
@@ -231,7 +296,8 @@ async def extract_cv_to_draft_form(
     if not has_readable_text(result.text):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=UNREADABLE_CV_MESSAGE)
 
-    app_id = f"APP-{uuid.uuid4().hex[:8].upper()}"
+    # ID lamaran dibuat server saat formulir dikirim, bukan saat draf dibuat
+    app_id = ""
     draft_form = parse_cv_text_to_draft_form(
         cv_text=result.text,
         application_id=app_id,
@@ -251,7 +317,7 @@ async def extract_cv_to_draft_form(
     summary="Ekstraksi Teks Mentah CV menjadi Draf Formulir Digital"
 )
 async def extract_raw_text_to_draft_form(payload: ExtractTextPayload) -> Dict[str, Any]:
-    app_id = payload.application_id or f"APP-{uuid.uuid4().hex[:8].upper()}"
+    app_id = ""
     vac_id = payload.vacancy_id or "VAC-BE-01"
 
     draft_form = parse_cv_text_to_draft_form(
@@ -274,7 +340,7 @@ async def extract_raw_text_to_draft_form(payload: ExtractTextPayload) -> Dict[st
 
 @router.post(
     "/candidates/submit",
-    response_model=CandidateScoreDossier,
+    response_model=SubmissionReceipt,
     summary="Kirim formulir lamaran lowongan reguler",
     description=(
         "Memisahkan data pribadi lalu menilai formulir. Dengan SCORING_ENGINE=jev, penilaian berjalan"
@@ -284,7 +350,9 @@ async def extract_raw_text_to_draft_form(payload: ExtractTextPayload) -> Dict[st
 def submit_and_evaluate_candidate(
     form_payload: Dict[str, Any],
     background_tasks: BackgroundTasks,
-) -> CandidateScoreDossier:
+) -> SubmissionReceipt:
+    form_payload = {**form_payload, "application_id": _new_application_id()}
+    form_payload.pop("candidate_id", None)
     try:
         quarantined_pii, clean_submission = sanitize_and_isolate_pii(form_payload)
     except Exception as exc:
@@ -309,13 +377,13 @@ def submit_and_evaluate_candidate(
     else:
         dossier = evaluate_candidate(clean_submission, vac)
 
-    dossier_repo.save_dossier(dossier)
-    return dossier
+    dossier_repo.save_dossier(dossier.model_copy(update={"applied_vacancy_id": vac.vacancy_id}))
+    return SubmissionReceipt(application_id=clean_submission.application_id, vacancy_id=vac.vacancy_id)
 
 
 @router.post(
     "/candidates/submit-multi",
-    response_model=CandidateScoreDossier,
+    response_model=SubmissionReceipt,
     summary="Kirim formulir lamaran lowongan program (multi-posisi)",
     description=(
         "Rule Bagian 7: kandidat dinilai terhadap semua opsi posisi program. Bila kandidat memilih urutan"
@@ -326,9 +394,11 @@ def submit_and_evaluate_candidate(
 def submit_and_evaluate_multi_position(
     req: MultiPositionSubmissionRequest,
     background_tasks: BackgroundTasks,
-) -> CandidateScoreDossier:
+) -> SubmissionReceipt:
+    form = {**req.candidate_form, "application_id": _new_application_id()}
+    form.pop("candidate_id", None)
     try:
-        quarantined_pii, clean_submission = sanitize_and_isolate_pii(req.candidate_form)
+        quarantined_pii, clean_submission = sanitize_and_isolate_pii(form)
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -354,15 +424,17 @@ def submit_and_evaluate_multi_position(
     dossier_repo.save_submission(clean_submission)
 
     if scoring_engine() == "jev":
-        dossier = pending_dossier(clean_submission.application_id, vac.vacancy_id)
+        dossier = pending_dossier(clean_submission.application_id, vac.vacancy_id).model_copy(
+            update={"applied_vacancy_id": vac.vacancy_id, "requested_priority_ids": list(req.priority_ids)}
+        )
         background_tasks.add_task(
             _run_jev_program, clean_submission, options, list(req.priority_ids), vac.vacancy_id, False
         )
     else:
-        dossier = _legacy_program_dossier(clean_submission, options, list(req.priority_ids))
+        dossier = _legacy_program_dossier(clean_submission, options, list(req.priority_ids), vac.vacancy_id)
 
     dossier_repo.save_dossier(dossier)
-    return dossier
+    return SubmissionReceipt(application_id=clean_submission.application_id, vacancy_id=vac.vacancy_id)
 
 
 @router.post(
@@ -385,29 +457,33 @@ def reassess(candidate_id: str, background_tasks: BackgroundTasks) -> CandidateS
     submission = dossier_repo.get_submission(candidate_id)
     if not current or not submission:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lamaran tidak ditemukan.")
-    vac = vacancy_repo.get_by_id(submission.vacancy_id)
+    vac = vacancy_repo.get_by_id(current.applied_vacancy_id or submission.vacancy_id)
     if not vac:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lowongan tidak ditemukan.")
+    priority_ids = list(current.requested_priority_ids)
+    keep = {
+        "evaluation_stage": current.evaluation_stage,
+        "applied_vacancy_id": vac.vacancy_id,
+        "requested_priority_ids": priority_ids,
+        "assessment_attempts": 0,  # permintaan HR memulai hitungan percobaan dari awal
+    }
 
     if scoring_engine() == "jev":
-        dossier = pending_dossier(candidate_id, current.vacancy_id).model_copy(
-            update={"evaluation_stage": current.evaluation_stage}
-        )
+        dossier = pending_dossier(candidate_id, current.vacancy_id).model_copy(update=keep)
+        dossier_repo.save_dossier(dossier)
         if vac.is_program_vacancy:
-            priority_ids = [
-                o.vacancy_id for o in current.program_options if o.priority_level and not o.is_auto_priority
-            ]
             background_tasks.add_task(
                 _run_jev_program, submission, _program_options(vac), priority_ids, vac.vacancy_id, True
             )
         else:
             background_tasks.add_task(_run_jev_single, submission, vac, True)
-    elif vac.is_program_vacancy:
-        priority_ids = [o.vacancy_id for o in current.program_options if o.priority_level and not o.is_auto_priority]
-        dossier = _keep_stage(_legacy_program_dossier(submission, _program_options(vac), priority_ids), candidate_id)
-    else:
-        dossier = _keep_stage(evaluate_candidate(submission, vac), candidate_id)
+        return dossier
 
+    if vac.is_program_vacancy:
+        dossier = _legacy_program_dossier(submission, _program_options(vac), priority_ids, vac.vacancy_id)
+    else:
+        dossier = evaluate_candidate(submission, vac)
+    dossier = dossier.model_copy(update=keep)
     dossier_repo.save_dossier(dossier)
     return dossier
 
@@ -429,8 +505,21 @@ def update_candidate_stage(
     updated = current.model_copy(update={"evaluation_stage": req.stage})
     dossier_repo.save_dossier(updated)
     if req.stage != current.evaluation_stage:
-        dossier_repo.record_stage_change(candidate_id, current.evaluation_stage.value, req.stage.value, req.note)
+        note = (req.note or "").strip() or None
+        dossier_repo.record_stage_change(
+            candidate_id, current.evaluation_stage.value, req.stage.value, note, user.username
+        )
     return updated
+
+
+@router.get(
+    "/dossiers/{candidate_id}/history",
+    summary="Riwayat perubahan status kandidat oleh HR",
+)
+def get_stage_history(candidate_id: str, user: User = Depends(require_hr)) -> List[Dict[str, Any]]:
+    if not dossier_repo.get_dossier(candidate_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lamaran tidak ditemukan.")
+    return dossier_repo.stage_history(candidate_id)
 
 
 # ============================================================================
@@ -485,7 +574,14 @@ def list_dossiers(
     dossiers = dossier_repo.list_all_dossiers()
 
     if vacancy_id:
-        dossiers = [d for d in dossiers if d.vacancy_id == vacancy_id]
+        # Lamaran program bisa berpindah ke posisi prioritas 1 setelah dinilai;
+        # tetap tampil di lowongan yang dilamar dan di setiap opsi programnya.
+        dossiers = [
+            d
+            for d in dossiers
+            if vacancy_id in (d.vacancy_id, d.applied_vacancy_id)
+            or any(o.vacancy_id == vacancy_id for o in d.program_options)
+        ]
     if visual_band:
         dossiers = [d for d in dossiers if d.visual_band == visual_band]
     if min_score is not None:

@@ -101,6 +101,19 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                       <span className={`w-1.5 h-1.5 rounded-full ${bandMeta.dot}`} />
                       <span>{dossier.visual_band}</span>
                     </span>
+                    {dossier.assessment_status === 'gagal' && (
+                      <span
+                        title={dossier.assessment_error ?? 'Penilaian AI gagal'}
+                        className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#FDEEEE] border border-[#F2C4C4] text-[#8C1819]"
+                      >
+                        Gagal
+                      </span>
+                    )}
+                    {dossier.assessment_status === 'menunggu' && (
+                      <span className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#EBF1EE] border border-[#D5DFD9] text-[#385145]">
+                        Dinilai…
+                      </span>
+                    )}
                     {dossier.is_stale && (
                       <span
                         title="Persyaratan lowongan berubah setelah kandidat dinilai"
