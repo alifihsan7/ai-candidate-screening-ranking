@@ -271,6 +271,13 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
           </div>
         )}
 
+        {dossier.is_stale && (
+          <p className="p-4 rounded-xl border border-[#F8D8A7] bg-[#FEF6E8] text-xs text-[#7A3E02]">
+            Skor ini usang: persyaratan atau bobot lowongan berubah setelah kandidat dinilai. Minta penilaian ulang
+            untuk skor dengan persyaratan terbaru.
+          </p>
+        )}
+
         {!isScored && (
           <p className="p-4 rounded-xl border border-[#D5DFD9] bg-[#F5F8F6] text-xs text-[#385145]">
             Belum dinilai. Skor akan muncul setelah penilaian AI selesai; HR dapat meminta penilaian ulang bila

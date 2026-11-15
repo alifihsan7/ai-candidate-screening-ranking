@@ -101,6 +101,14 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                       <span className={`w-1.5 h-1.5 rounded-full ${bandMeta.dot}`} />
                       <span>{dossier.visual_band}</span>
                     </span>
+                    {dossier.is_stale && (
+                      <span
+                        title="Persyaratan lowongan berubah setelah kandidat dinilai"
+                        className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#FEF6E8] border border-[#F8D8A7] text-[#7A3E02]"
+                      >
+                        Usang
+                      </span>
+                    )}
                   </td>
 
                   {/* Final Aggregate Score */}

@@ -122,8 +122,9 @@ class StageUpdateRequest(BaseModel):
 
 
 def _program_options(vacancy: JobPositionRequirement) -> List[JobPositionRequirement]:
+    """Opsi posisi program yang masih dibuka, dalam urutan konfigurasi."""
     if vacancy.program_id:
-        options = vacancy_repo.list_program_options(vacancy.program_id)
+        options = [o for o in vacancy_repo.list_program_options(vacancy.program_id) if o.is_open]
         if options:
             return options
     return [vacancy]
@@ -292,10 +293,10 @@ def submit_and_evaluate_candidate(
         )
 
     vac = vacancy_repo.get_by_id(clean_submission.vacancy_id)
-    if not vac:
+    if not vac or not vac.is_open:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Lowongan kerja '{clean_submission.vacancy_id}' tidak ditemukan."
+            detail=f"Lowongan kerja '{clean_submission.vacancy_id}' tidak ditemukan atau sudah ditutup."
         )
 
     dossier_repo.save_quarantined_pii(quarantined_pii)
@@ -334,7 +335,7 @@ def submit_and_evaluate_multi_position(
         )
 
     vac = vacancy_repo.get_by_id(clean_submission.vacancy_id)
-    if not vac or not vac.is_program_vacancy:
+    if not vac or not vac.is_program_vacancy or not vac.is_open:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Lowongan program '{clean_submission.vacancy_id}' tidak ditemukan."
@@ -374,6 +375,11 @@ def reassess_candidate(
     background_tasks: BackgroundTasks,
     user: User = Depends(require_hr),
 ) -> CandidateScoreDossier:
+    return reassess(candidate_id, background_tasks)
+
+
+def reassess(candidate_id: str, background_tasks: BackgroundTasks) -> CandidateScoreDossier:
+    """Menilai ulang satu lamaran; dipakai HR (satu kandidat) dan admin (semua kandidat lowongan)."""
     current = dossier_repo.get_dossier(candidate_id)
     submission = dossier_repo.get_submission(candidate_id)
     if not current or not submission:
@@ -436,7 +442,7 @@ def update_candidate_stage(
     summary="Daftar Semua Lowongan Pekerjaan Aktif"
 )
 def list_vacancies() -> List[JobPositionRequirement]:
-    return vacancy_repo.list_all()
+    return [v for v in vacancy_repo.list_all() if v.is_open]
 
 
 @router.get(
@@ -446,7 +452,7 @@ def list_vacancies() -> List[JobPositionRequirement]:
 )
 def get_vacancy(vacancy_id: str) -> JobPositionRequirement:
     vac = vacancy_repo.get_by_id(vacancy_id)
-    if not vac:
+    if not vac or not vac.is_open:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lowongan tidak ditemukan.")
     return vac
 

@@ -3,12 +3,14 @@ import { test, expect, type Page } from '@playwright/test';
 // Akun uji dibuat sebelum e2e: python -m src.cli create-user --username <...> --role hr --password-stdin
 const HR_USER = process.env.E2E_HR_USER ?? 'hr.e2e';
 const HR_PASSWORD = process.env.E2E_HR_PASSWORD ?? 'sandi-e2e-panjang';
+const ADMIN_USER = process.env.E2E_ADMIN_USER ?? 'admin.e2e';
+const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? 'sandi-admin-e2e';
 
-async function loginHr(page: Page) {
+async function loginHr(page: Page, user = HR_USER, password = HR_PASSWORD) {
   await page.getByRole('button', { name: /Dashboard HR/i }).click();
   await expect(page.getByText('Masuk Dashboard HR')).toBeVisible();
-  await page.getByLabel('Username').fill(HR_USER);
-  await page.getByLabel('Kata sandi').fill(HR_PASSWORD);
+  await page.getByLabel('Username').fill(user);
+  await page.getByLabel('Kata sandi').fill(password);
   await page.getByRole('button', { name: 'Masuk' }).click();
   await expect(page.getByText('Leaderboard Hasil Evaluasi & Screening HR')).toBeVisible();
 }
@@ -229,11 +231,43 @@ test.describe('Universal Candidate Screening & Ranking Platform - E2E Test Suite
     await expect(page.getByRole('alert')).toContainText('Username atau kata sandi salah');
 
     await loginHr(page);
+    await expect(page.getByRole('button', { name: 'Admin Lowongan' })).toHaveCount(0);
     await page.reload();
     await page.getByRole('button', { name: /Dashboard HR/i }).click();
     await expect(page.getByText('Leaderboard Hasil Evaluasi & Screening HR')).toBeVisible();
 
     await page.getByRole('button', { name: 'Keluar' }).click();
     await expect(page.getByText('Masuk Dashboard HR')).toBeVisible();
+  });
+
+  test('TC-07: Admin creates a vacancy; weights must total 100%', async ({ page }) => {
+    await loginHr(page, ADMIN_USER, ADMIN_PASSWORD);
+    await page.getByRole('button', { name: 'Admin Lowongan' }).click();
+    await expect(page.getByRole('heading', { name: 'Admin Lowongan' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Tambah lowongan' }).click();
+    await page.getByLabel('Nama posisi *').fill('QA Engineer E2E');
+    await page.getByLabel('Lokasi *').fill('Bandung');
+    const competency = page.getByPlaceholder('Ketik kompetensi lalu Enter');
+    await competency.fill('Selenium');
+    await competency.press('Enter');
+    await page.locator('input[inputmode="numeric"]').nth(0).fill('8000000');
+    await page.locator('input[inputmode="numeric"]').nth(1).fill('12000000');
+
+    // Bobot 50 + 35 + 15 + 10 = 110: simpan ditolak
+    await page.getByLabel('Keahlian & Kompetensi (%)').fill('50');
+    await expect(page.getByText('Total 110% (harus 100%)')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Simpan lowongan' })).toBeDisabled();
+
+    await page.getByLabel('Pengalaman Kerja (%)').fill('25');
+    await expect(page.getByText('Total 100%', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Simpan lowongan' }).click();
+    await expect(page.getByText('Lowongan QA Engineer E2E disimpan.')).toBeVisible();
+    await expect(page.getByText('QA Engineer E2E', { exact: true })).toBeVisible();
+
+    // Lowongan baru tampil di portal pelamar
+    await page.getByRole('button', { name: /Portal Pelamar/i }).click();
+    await page.getByRole('button', { name: /Portal Lowongan/i }).click();
+    await expect(page.getByRole('heading', { name: 'QA Engineer E2E' })).toBeVisible();
   });
 });

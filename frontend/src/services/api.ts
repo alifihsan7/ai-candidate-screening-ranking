@@ -1,5 +1,8 @@
 import type {
+  AdminVacancyView,
   AuthUser,
+  VacancyInput,
+  VacancySaveResult,
   CandidateDigitalForm,
   CandidateScoreDossier,
   JobPositionRequirement,
@@ -269,6 +272,50 @@ export async function updateCandidateStage(
     body: JSON.stringify({ stage }),
   });
   if (!res.ok) await failure(res, 'Gagal mengubah status kandidat');
+  return await res.json();
+}
+
+export async function fetchAdminVacancies(): Promise<AdminVacancyView[]> {
+  const res = await fetch(`${API_BASE}/admin/vacancies`);
+  if (!res.ok) await failure(res, 'Gagal memuat lowongan');
+  return await res.json();
+}
+
+async function failureWithValidation(res: Response, fallback: string): Promise<never> {
+  const data = await res.json().catch(() => ({}));
+  if (Array.isArray(data.detail)) {
+    // Galat validasi Pydantic: ambil pesan yang bisa dibaca admin
+    const msgs = data.detail.map((d: { msg?: string }) => (d.msg ?? '').replace(/^Value error, /, ''));
+    throw new ApiError(msgs.filter(Boolean).join(' ') || fallback, res.status);
+  }
+  throw new ApiError(typeof data.detail === 'string' ? data.detail : `${fallback} (${res.status})`, res.status);
+}
+
+export async function createVacancy(input: VacancyInput): Promise<VacancySaveResult> {
+  const res = await fetch(`${API_BASE}/admin/vacancies`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) await failureWithValidation(res, 'Gagal menyimpan lowongan');
+  return await res.json();
+}
+
+export async function updateVacancy(vacancyId: string, input: VacancyInput): Promise<VacancySaveResult> {
+  const res = await fetch(`${API_BASE}/admin/vacancies/${encodeURIComponent(vacancyId)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) await failureWithValidation(res, 'Gagal menyimpan lowongan');
+  return await res.json();
+}
+
+export async function reassessAllForVacancy(vacancyId: string): Promise<{ reassessed: number }> {
+  const res = await fetch(`${API_BASE}/admin/vacancies/${encodeURIComponent(vacancyId)}/reassess-all`, {
+    method: 'POST',
+  });
+  if (!res.ok) await failure(res, 'Gagal menilai ulang');
   return await res.json();
 }
 

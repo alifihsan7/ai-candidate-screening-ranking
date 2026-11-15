@@ -191,6 +191,11 @@ class PostgresVacancyRepository:
                 (vacancy.vacancy_id, vacancy.program_id, sort_order, Jsonb(vacancy.model_dump(mode="json"))),
             )
 
+    def sort_order(self, vacancy_id: str) -> Optional[int]:
+        with self._pool.connection() as conn:
+            row = conn.execute("SELECT sort_order FROM vacancies WHERE vacancy_id = %s", (vacancy_id,)).fetchone()
+        return row[0] if row else None
+
     def count(self) -> int:
         with self._pool.connection() as conn:
             return conn.execute("SELECT count(*) FROM vacancies").fetchone()[0]

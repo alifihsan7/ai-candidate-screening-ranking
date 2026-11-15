@@ -1,10 +1,10 @@
 import React from 'react';
-import { ShieldCheck, UserCheck, BarChart3, LogOut } from 'lucide-react';
+import { ShieldCheck, UserCheck, BarChart3, LogOut, Settings } from 'lucide-react';
 import type { AuthUser } from '../../types';
 
 interface NavbarProps {
-  activePortal: 'applicant' | 'hr';
-  onSelectPortal: (portal: 'applicant' | 'hr') => void;
+  activePortal: 'applicant' | 'hr' | 'admin';
+  onSelectPortal: (portal: 'applicant' | 'hr' | 'admin') => void;
   dossierCount?: number;
   hrUser?: AuthUser | null;
   onLogout?: () => void;
@@ -76,6 +76,21 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </span>
               )}
             </button>
+
+            {hrUser?.role === 'admin' && (
+              <button
+                type="button"
+                onClick={() => onSelectPortal('admin')}
+                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 ${
+                  activePortal === 'admin'
+                    ? 'bg-[#1B4938] text-white shadow-tactile'
+                    : 'text-[#2D4439] hover:text-[#13221C] hover:bg-[#D5DFD9]/40'
+                }`}
+              >
+                <Settings className="w-3.5 h-3.5" />
+                <span>Admin Lowongan</span>
+              </button>
+            )}
           </nav>
 
           {hrUser ? (

@@ -114,6 +114,7 @@ export interface JobPositionRequirement {
   position_title: string;
   is_program_vacancy?: boolean;
   program_id?: string | null;
+  is_open?: boolean;
   required_education_level: EducationLevel | string;
   minimum_gpa: number;
   recommended_majors: string[];
@@ -151,6 +152,7 @@ export interface CandidateScoreDossier {
   scoring_engine?: 'legacy' | 'jev' | string;
   assessment_id?: string | null;
   program_options?: PositionOptionScore[];
+  is_stale?: boolean;
 }
 
 export interface PositionOptionScore {
@@ -161,6 +163,24 @@ export interface PositionOptionScore {
   is_fallback_score: boolean;
   is_auto_priority?: boolean;
   brief_rationale: string;
+}
+
+export interface VacancyInput extends Omit<JobPositionRequirement, 'vacancy_id'> {
+  vacancy_id: string;
+  sort_order: number | null;
+}
+
+export interface AdminVacancyView {
+  vacancy: JobPositionRequirement;
+  sort_order: number | null;
+  application_count: number;
+  stale_count: number;
+}
+
+export interface VacancySaveResult {
+  vacancy: JobPositionRequirement;
+  warnings: string[];
+  marked_stale: number;
 }
 
 export interface AuthUser {

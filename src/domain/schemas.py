@@ -231,6 +231,7 @@ class JobPositionRequirement(BaseModel):
     position_title: str
     is_program_vacancy: bool = Field(default=False, description="True jika program gabungan / multi-posisi")
     program_id: Optional[str] = Field(default=None, description="ID program; semua opsi posisi satu program berbagi ID ini")
+    is_open: bool = Field(default=True, description="False = lowongan ditutup dan tidak tampil ke pelamar")
     required_education_level: EducationLevel = Field(default=EducationLevel.D4_S1)
     minimum_gpa: float = Field(default=3.00, ge=0.0, le=4.0)
     recommended_majors: List[str] = Field(default_factory=list)
@@ -279,6 +280,9 @@ class CandidateScoreDossier(BaseModel):
     evaluation_stage: RecruitmentStage = Field(default=RecruitmentStage.SELEKSI)
     scoring_engine: str = Field(default="legacy", description="Mesin yang menghasilkan skor: legacy atau jev")
     assessment_id: Optional[str] = Field(default=None, description="ID catatan penilaian Jev")
+    is_stale: bool = Field(
+        default=False, description="True bila persyaratan lowongan berubah setelah kandidat dinilai"
+    )
     program_options: List["PositionOptionScore"] = Field(
         default_factory=list, description="Skor semua opsi posisi untuk lowongan program"
     )

@@ -9,6 +9,7 @@ import {
   submitMultiPosition,
 } from './services/api';
 import { HrLoginForm } from './components/hr/HrLoginForm';
+import { AdminVacancies } from './components/admin/AdminVacancies';
 import type {
   AuthUser,
   CandidateDigitalForm,
@@ -35,7 +36,7 @@ import {
 
 export function App() {
   // Navigation & View State
-  const [activePortal, setActivePortal] = useState<'applicant' | 'hr'>('applicant');
+  const [activePortal, setActivePortal] = useState<'applicant' | 'hr' | 'admin'>('applicant');
   const [applicantStep, setApplicantStep] = useState<
     'select-vacancy' | 'extract-cv' | 'digital-form'
   >('select-vacancy');
@@ -215,6 +216,7 @@ export function App() {
 
   const handleLogout = async () => {
     await logout();
+    if (activePortal === 'admin') setActivePortal('hr');
     setHrUser(null);
     setDossiers([]);
     setActiveDossierDetail(null);
@@ -421,6 +423,13 @@ export function App() {
           </div>
         ) : !hrUser ? (
           <HrLoginForm onLoggedIn={handleLoggedIn} />
+        ) : activePortal === 'admin' && hrUser.role === 'admin' ? (
+          <AdminVacancies
+            onVacanciesChanged={async () => {
+              setVacancies(await fetchVacancies());
+              await refreshDossiers();
+            }}
+          />
         ) : (
           /* ========================================================
              DASHBOARD HR EVALUASI & LEADERBOARD RANKING

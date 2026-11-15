@@ -132,15 +132,20 @@ class VacancyRepository:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._vacancies: Dict[str, JobPositionRequirement] = {}
+        self._order: Dict[str, int] = {}
         self._seed_default_vacancies()
 
     def _seed_default_vacancies(self) -> None:
-        for v in default_vacancies():
+        for order, v in enumerate(default_vacancies()):
             self._vacancies[v.vacancy_id] = v
+            self._order[v.vacancy_id] = order
+
+    def _sorted(self, items: List[JobPositionRequirement]) -> List[JobPositionRequirement]:
+        return sorted(items, key=lambda v: (self._order.get(v.vacancy_id, 0), v.vacancy_id))
 
     def list_all(self) -> List[JobPositionRequirement]:
         with self._lock:
-            return list(self._vacancies.values())
+            return self._sorted(list(self._vacancies.values()))
 
     def get_by_id(self, vacancy_id: str) -> Optional[JobPositionRequirement]:
         with self._lock:
@@ -149,11 +154,18 @@ class VacancyRepository:
     def list_program_options(self, program_id: str) -> List[JobPositionRequirement]:
         """Opsi posisi satu program, dalam urutan konfigurasi."""
         with self._lock:
-            return [v for v in self._vacancies.values() if v.program_id == program_id]
+            return self._sorted([v for v in self._vacancies.values() if v.program_id == program_id])
 
-    def save(self, vacancy: JobPositionRequirement) -> None:
+    def sort_order(self, vacancy_id: str) -> Optional[int]:
         with self._lock:
+            return self._order.get(vacancy_id)
+
+    def save(self, vacancy: JobPositionRequirement, sort_order: Optional[int] = None) -> None:
+        with self._lock:
+            if sort_order is None:
+                sort_order = self._order.get(vacancy.vacancy_id, max(self._order.values(), default=-1) + 1)
             self._vacancies[vacancy.vacancy_id] = vacancy
+            self._order[vacancy.vacancy_id] = sort_order
 
 
 class DossierRepository:

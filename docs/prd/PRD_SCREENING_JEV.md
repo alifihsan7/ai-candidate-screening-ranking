@@ -123,7 +123,8 @@ Rule Bagian 5: usia/tanggal lahir, jenis kelamin, agama, kontak (email/HP), dan 
 | :-- | :--- | :--- |
 | K-06 | Apakah data kandidat boleh dikirim ke TypeSafe, dan dengan perjanjian apa (UU PDP, transfer ke luar negeri) | **Terbuka.** Syarat untuk `SCORING_ENGINE=jev` di produksi |
 | K-07 | Penyimpanan permanen untuk lamaran, catatan penilaian, dan riwayat status | **Selesai**: PostgreSQL `candidate_screening`; data pribadi terenkripsi di tabel terpisah. Masa simpan data (R-21) belum ditetapkan |
-| K-08 | Autentikasi HR untuk dashboard dan kontak kandidat | **Selesai**: login HR/admin dengan sesi; dashboard, kontak, ubah status, dan penilaian ulang wajib login; setiap pembukaan kontak dicatat. Menu admin lowongan belum ada |
+| K-08 | Autentikasi HR untuk dashboard dan kontak kandidat | **Selesai**: login HR/admin dengan sesi; dashboard, kontak, ubah status, dan penilaian ulang wajib login; setiap pembukaan kontak dicatat. Menu admin lowongan hanya untuk peran admin |
+| K-09 | Skor kandidat setelah admin mengubah persyaratan atau bobot (aturan tidak mengatur) | Diterapkan: skor lama ditandai "usang" sampai dinilai ulang; admin dapat menilai ulang semua kandidat lowongan itu |
 
 K-01 sampai K-05 dari PRD sebelumnya ditutup: semuanya mengikuti aturan.
 
@@ -149,4 +150,7 @@ K-01 sampai K-05 dari PRD sebelumnya ditutup: semuanya mengikuti aturan.
 | Uji coba dengan kunci API nyata (data sintetis) | Belum |
 | Basis data PostgreSQL, data pribadi terenkripsi, riwayat status | Selesai |
 | Login HR/admin, endpoint HR terlindungi, log akses kontak | Selesai |
-| Menu admin lowongan, bobot (wajib 100%), dan tier kampus | Belum |
+| Menu admin lowongan: persyaratan, bobot (wajib 100%), Target Pendidikan, opsi program, buka/tutup | Selesai |
+| Skor "usang" saat persyaratan berubah, nilai ulang semua kandidat satu lowongan | Selesai |
+| Peringatan kata bias di persyaratan (usia, gender, agama, status pernikahan, penampilan) | Selesai (peringatan, tidak menolak) |
+| Kelola akun HR/admin lewat web | Belum (masih lewat terminal) |
