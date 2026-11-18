@@ -74,12 +74,24 @@ export const ApplicationFormPanel: React.FC<{ applicationId: string }> = ({ appl
   const c = form.contact;
   return (
     <div className="flex flex-col gap-6">
-      <Group title="Data diri">
+      <Group title="Data Diri & Kontak">
         {c ? (
           <dl className="m-0 grid gap-3 sm:grid-cols-2">
-            <Field label="Nama lengkap">{c.full_name}</Field>
+            <Field label="Nama Lengkap">{c.full_name}</Field>
             <div className={box}>
-              <dt className="text-[13px] text-slate-600">Nomor HP / WhatsApp</dt>
+              <dt className="text-[13px] text-slate-600">Alamat Email Aktif</dt>
+              <dd className="m-0 flex items-center justify-between gap-2">
+                <span className="font-semibold text-slate-900 break-all">{c.email_address}</span>
+                <span className="flex items-center">
+                  <CopyButton value={c.email_address} label="Salin email" />
+                  <a href={`mailto:${c.email_address}`} className={iconBtn} title="Kirim email" aria-label="Kirim email">
+                    <Mail aria-hidden="true" className="w-4 h-4" />
+                  </a>
+                </span>
+              </dd>
+            </div>
+            <div className={box}>
+              <dt className="text-[13px] text-slate-600">Nomor WhatsApp / HP</dt>
               <dd className="m-0 flex items-center justify-between gap-2">
                 <span className="font-semibold text-blue-700 font-mono break-all">{c.phone_number}</span>
                 <span className="flex items-center">
@@ -99,30 +111,7 @@ export const ApplicationFormPanel: React.FC<{ applicationId: string }> = ({ appl
                 </span>
               </dd>
             </div>
-            <div className={box}>
-              <dt className="text-[13px] text-slate-600">Email</dt>
-              <dd className="m-0 flex items-center justify-between gap-2">
-                <span className="font-semibold text-slate-900 break-all">{c.email_address}</span>
-                <span className="flex items-center">
-                  <CopyButton value={c.email_address} label="Salin email" />
-                  <a href={`mailto:${c.email_address}`} className={iconBtn} title="Kirim email" aria-label="Kirim email">
-                    <Mail aria-hidden="true" className="w-4 h-4" />
-                  </a>
-                </span>
-              </dd>
-            </div>
-            <Field label="Tanggal lahir">{c.birth_date || '-'}</Field>
-            <Field label="Jenis kelamin">{c.gender || '-'}</Field>
-            <Field label="Agama">{c.religion || '-'}</Field>
-            {c.social_media_links.length > 0 && (
-              <Field label="Media sosial">
-                <ul className="list-none m-0 p-0 flex flex-col gap-1">
-                  {c.social_media_links.map((link) => (
-                    <li key={link} className="break-all">{link}</li>
-                  ))}
-                </ul>
-              </Field>
-            )}
+            <Field label="Kota / Domisili Saat Ini">{form.preference.current_domicile || '-'}</Field>
           </dl>
         ) : (
           <p className="m-0 text-sm text-slate-600">Data diri pelamar tidak ditemukan.</p>
@@ -207,11 +196,10 @@ export const ApplicationFormPanel: React.FC<{ applicationId: string }> = ({ appl
       )}
 
       <Group title="Preferensi">
-        <dl className="m-0 grid gap-3 sm:grid-cols-3">
+        <dl className="m-0 grid gap-3 sm:grid-cols-2">
           <Field label="Gaji yang diharapkan">
             {form.preference.expected_salary ? formatRupiah(form.preference.expected_salary) : '-'}
           </Field>
-          <Field label="Domisili">{form.preference.current_domicile || '-'}</Field>
           <Field label="Bersedia relokasi / ditempatkan">{form.preference.willing_to_relocate ? 'Ya' : 'Tidak'}</Field>
         </dl>
       </Group>
