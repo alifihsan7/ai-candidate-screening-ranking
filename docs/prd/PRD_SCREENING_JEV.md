@@ -98,7 +98,7 @@ Rule Bagian 5: usia/tanggal lahir, jenis kelamin, agama, kontak (email/HP), dan 
 - Teks bebas dibersihkan dari email, nomor telepon, URL, NIK, dan akun media sosial.
 - Uji otomatis mencegat permintaan HTTP ke Jev dan gagal bila ada kolom atau nilai terlarang.
 - **Catatan risiko (audit R-09):** karena aturan meminta AI mencocokkan nama kampus, nama kampus yang memuat afiliasi agama (misalnya "Universitas Kristen …", "Universitas Islam …") ikut terkirim pada lowongan reguler yang punya daftar tier. Kolom agama sendiri tidak terkirim.
-- **Akun pelamar:** email disimpan hanya sebagai sidik HMAC dan sandi di-hash scrypt. Sandi pelamar minimal 8 karakter, dengan huruf besar, huruf kecil, dan angka; server dan form daftar memeriksa syarat yang sama. Sandi akun HR dibuat lewat CLI dengan syarat minimal 10 karakter. Nama akun disimpan tanpa enkripsi; enkripsi ditunda dan dikerjakan bersama cadangan database. Akun belum punya reset sandi, hapus akun, atau masa simpan.
+- **Akun pelamar:** email disimpan hanya sebagai sidik HMAC dan sandi di-hash scrypt. Sandi pelamar minimal 8 karakter, dengan huruf besar, huruf kecil, dan angka; server dan form daftar memeriksa syarat yang sama. Sandi akun HR dibuat lewat CLI dengan syarat minimal 10 karakter. Saat mendaftar, pelamar wajib mencentang persetujuan pemrosesan data; server menyimpan versi teks yang disetujui dan waktunya (`applicants.consent_version`, `consent_at`, migrasi 7) dan menolak versi yang tidak sama. Teks persetujuan masih draf dan belum diperiksa tim hukum. Nama akun disimpan tanpa enkripsi; enkripsi ditunda dan dikerjakan bersama cadangan database. Akun belum punya reset sandi, hapus akun, atau masa simpan.
 
 ## 7. Catatan penilaian dan penilaian ulang
 

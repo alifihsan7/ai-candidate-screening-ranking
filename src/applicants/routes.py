@@ -51,7 +51,14 @@ def password_problems(password: str) -> List[str]:
     return problems
 
 
+# Teks persetujuan ada di frontend (utils/consent.ts). Bila teksnya diubah, naikkan versinya
+# di kedua tempat; akun menyimpan versi yang disetujui beserta waktunya.
+CONSENT_VERSION = "2026-11-18"
+
+
 class RegisterRequest(BaseModel):
+    consent: bool = False
+    consent_version: str = Field(default="", max_length=40)
     full_name: str = Field(..., min_length=1, max_length=120)
     email: str = Field(..., min_length=3, max_length=200, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     password: str = Field(..., min_length=1, max_length=200)
@@ -105,6 +112,16 @@ def _require_same_origin(request: Request) -> None:
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 def register(req: RegisterRequest, request: Request, response: Response) -> dict:
     _require_same_origin(request)
+    if not req.consent:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Centang persetujuan pemrosesan data untuk membuat akun.",
+        )
+    if req.consent_version != CONSENT_VERSION:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Teks persetujuan sudah diperbarui. Muat ulang halaman, baca, lalu centang lagi.",
+        )
     if not req.full_name.strip():
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Nama lengkap wajib diisi.")
     problems = password_problems(req.password)
@@ -114,7 +131,9 @@ def register(req: RegisterRequest, request: Request, response: Response) -> dict
             detail="Kata sandi belum memenuhi syarat: " + ", ".join(problems) + ".",
         )
     try:
-        applicant = applicant_store.create(email_key(req.email), req.full_name.strip(), hash_password(req.password))
+        applicant = applicant_store.create(
+            email_key(req.email), req.full_name.strip(), hash_password(req.password), CONSENT_VERSION
+        )
     except ValueError:
         # Pesan sengaja tidak memastikan apakah email itu sudah punya akun
         raise HTTPException(

@@ -35,5 +35,6 @@ Status di branch `claude/sleepy-goldberg-nghh76`, yang sudah ter-deploy di produ
 | Impor daftar kampus resmi (baru 45 kampus) | Menunggu file daftar kampus |
 | Hapus mesin penilaian lama (`SCORING_ENGINE` selain `jev`) | Ya, bergantung pada K-06 |
 | Gabungkan branch ke `main` lewat PR | Ya |
-| Cadangan database, persetujuan pelamar soal pemrosesan AI, masa simpan data, kelola akun lewat web | Ya |
+| Cadangan database, masa simpan data, kelola akun lewat web | Ya |
+| Tinjau teks persetujuan pelamar (`frontend/src/utils/consent.ts`, versi 2026-11-18). Teks ini draf, belum diperiksa tim hukum; bila diubah, naikkan versinya di situ dan di `CONSENT_VERSION` (`src/applicants/routes.py`) | Ya |
 | E2E belum bisa dijalankan ulang di database yang sama (data tes bentrok) | Tidak |

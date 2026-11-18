@@ -7,13 +7,16 @@ from starlette.testclient import TestClient
 
 from auth_helpers import login_as_hr
 from src.api.main import app
+from src.applicants.routes import CONSENT_VERSION
+from src.applicants.store import applicant_store
 from test_auth import FORM
 
 PASSWORD = "SandiPelamar8"
+CONSENT = {"consent": True, "consent_version": CONSENT_VERSION}
 
 
 def _register(client: TestClient, email: str, name: str = "Pelamar Uji"):
-    return client.post("/api/v1/applicant/register", json={"full_name": name, "email": email, "password": PASSWORD})
+    return client.post("/api/v1/applicant/register", json={"full_name": name, "email": email, "password": PASSWORD, **CONSENT})
 
 
 def test_register_logs_in_and_me_works():
@@ -27,7 +30,7 @@ def test_register_logs_in_and_me_works():
 def test_register_rejects_short_password_and_duplicate_email():
     client = TestClient(app)
     short = client.post(
-        "/api/v1/applicant/register", json={"full_name": "A", "email": "pendek@contoh.test", "password": "pendek"}
+        "/api/v1/applicant/register", json={"full_name": "A", "email": "pendek@contoh.test", "password": "pendek", **CONSENT}
     )
     assert short.status_code == 422
     assert _register(client, "ganda@contoh.test").status_code == 201
@@ -115,7 +118,7 @@ def test_cross_site_submit_is_rejected():
 def test_register_password_rules(password, missing):
     res = TestClient(app).post(
         "/api/v1/applicant/register",
-        json={"full_name": "Pelamar", "email": f"aturan.{password}@contoh.test", "password": password},
+        json={"full_name": "Pelamar", "email": f"aturan.{password}@contoh.test", "password": password, **CONSENT},
     )
     assert res.status_code == 422
     assert missing in res.json()["detail"]
@@ -123,10 +126,21 @@ def test_register_password_rules(password, missing):
 
 def test_register_accepts_password_meeting_all_rules_and_rejects_blank_name():
     ok = TestClient(app).post(
-        "/api/v1/applicant/register", json={"full_name": "Pelamar", "email": "lolos@contoh.test", "password": "Abcdefg1"}
+        "/api/v1/applicant/register", json={"full_name": "Pelamar", "email": "lolos@contoh.test", "password": "Abcdefg1", **CONSENT}
     )
     assert ok.status_code == 201
     blank = TestClient(app).post(
-        "/api/v1/applicant/register", json={"full_name": "   ", "email": "kosong@contoh.test", "password": "Abcdefg1"}
+        "/api/v1/applicant/register", json={"full_name": "   ", "email": "kosong@contoh.test", "password": "Abcdefg1", **CONSENT}
     )
     assert blank.status_code == 422
+
+
+def test_register_requires_consent_and_records_it():
+    base = {"full_name": "Pelamar", "email": "setuju@contoh.test", "password": "Abcdefg1"}
+    no = TestClient(app).post("/api/v1/applicant/register", json=base)
+    assert no.status_code == 422 and "persetujuan" in no.json()["detail"]
+    old = TestClient(app).post("/api/v1/applicant/register", json={**base, "consent": True, "consent_version": "lama"})
+    assert old.status_code == 409
+    ok = TestClient(app).post("/api/v1/applicant/register", json={**base, **CONSENT})
+    assert ok.status_code == 201
+    assert CONSENT_VERSION in [v for v, _ in applicant_store.consents.values()]

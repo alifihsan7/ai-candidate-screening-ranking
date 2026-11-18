@@ -26,6 +26,7 @@ async function registerApplicant(page: Page, email = `pelamar.${Date.now()}.${Ma
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Kata sandi', { exact: true }).fill(APPLICANT_PASSWORD);
   await page.getByLabel('Ulangi kata sandi', { exact: true }).fill(APPLICANT_PASSWORD);
+  await page.getByRole('checkbox', { name: /Saya menyetujui/ }).check();
   await page.getByRole('button', { name: 'Buat Akun' }).click();
   await expect(page.getByRole('tab', { name: 'Lamar Kerja' })).toBeVisible();
   return email;
@@ -340,6 +341,7 @@ test.describe('Rekrutmen TIG - E2E', () => {
     await expect(page.getByText('Email wajib diisi.')).toBeVisible();
     await expect(page.getByText('Kata sandi wajib diisi.')).toBeVisible();
     await expect(page.getByText('Ulangi kata sandi.')).toBeVisible();
+    await expect(page.getByText('Centang persetujuan ini untuk membuat akun.')).toBeVisible();
     await expect(page.getByLabel('Nama lengkap')).toBeFocused();
 
     await page.getByLabel('Email').fill('bukan-email');

@@ -23,10 +23,12 @@ _applicant_seq = iter(range(1, 1_000_000))
 
 
 def login_as_applicant(client) -> None:
+    from src.applicants.routes import CONSENT_VERSION
+
     """Daftarkan akun pelamar baru (email unik) dan masuk di klien ini. Melamar wajib punya akun."""
     email = f"pelamar.uji{next(_applicant_seq)}@contoh.test"
     res = client.post(
         "/api/v1/applicant/register",
-        json={"full_name": "Pelamar Uji", "email": email, "password": TEST_APPLICANT_PASSWORD},
+        json={"full_name": "Pelamar Uji", "email": email, "password": TEST_APPLICANT_PASSWORD, "consent": True, "consent_version": CONSENT_VERSION},
     )
     assert res.status_code == 201, res.text

@@ -4,13 +4,14 @@ import type { ApplicantUser } from '../../types';
 import { loginApplicant, registerApplicant } from '../../services/api';
 import { PasswordInput } from '../ui/PasswordInput';
 import { PASSWORD_RULES, isValidEmail, passwordMeetsRules } from '../../utils/password';
+import { CONSENT_TEXT, CONSENT_VERSION } from '../../utils/consent';
 
 interface ApplicantAuthFormProps {
   onSignedIn: (user: ApplicantUser) => void;
   onCancel: () => void;
 }
 
-type Field = 'name' | 'email' | 'password' | 'confirm';
+type Field = 'name' | 'email' | 'password' | 'confirm' | 'consent';
 
 const inputClass = (invalid: boolean) =>
   `w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border text-sm text-[#13221C] outline-none ${
@@ -31,7 +32,7 @@ export const ApplicantAuthForm: React.FC<ApplicantAuthFormProps> = ({ onSignedIn
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
+  const [consent, setConsent] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -39,6 +40,7 @@ export const ApplicantAuthForm: React.FC<ApplicantAuthFormProps> = ({ onSignedIn
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLInputElement>(null);
+  const consentRef = useRef<HTMLInputElement>(null);
   const registering = mode === 'daftar';
 
   const errors: Partial<Record<Field, string>> = {};
@@ -50,15 +52,17 @@ export const ApplicantAuthForm: React.FC<ApplicantAuthFormProps> = ({ onSignedIn
   if (registering) {
     if (!confirm) errors.confirm = 'Ulangi kata sandi.';
     else if (confirm !== password) errors.confirm = 'Kata sandi tidak sama.';
+    if (!consent) errors.consent = 'Centang persetujuan ini untuk membuat akun.';
   }
-  const shown = (field: Field) => (submitted || touched[field] ? errors[field] : undefined);
-  const touch = (field: Field) => () => setTouched((t) => ({ ...t, [field]: true }));
+  // Pesan muncul setelah tombol kirim ditekan, lalu ikut berubah saat mengetik. Tidak saat kolom
+  // ditinggalkan: pesan yang muncul saat itu menggeser tombol sehingga klik pengguna meleset.
+  const shown = (field: Field) => (submitted ? errors[field] : undefined);
 
   const switchMode = () => {
     setMode(registering ? 'masuk' : 'daftar');
     setPassword('');
     setConfirm('');
-    setTouched({});
+    setConsent(false);
     setSubmitted(false);
     setServerError(null);
   };
@@ -67,16 +71,16 @@ export const ApplicantAuthForm: React.FC<ApplicantAuthFormProps> = ({ onSignedIn
     e.preventDefault();
     setSubmitted(true);
     setServerError(null);
-    const firstInvalid = (['name', 'email', 'password', 'confirm'] as Field[]).find((f) => errors[f]);
+    const firstInvalid = (['name', 'email', 'password', 'confirm', 'consent'] as Field[]).find((f) => errors[f]);
     if (firstInvalid) {
-      const refs = { name: nameRef, email: emailRef, password: passwordRef, confirm: confirmRef };
+      const refs = { name: nameRef, email: emailRef, password: passwordRef, confirm: confirmRef, consent: consentRef };
       refs[firstInvalid].current?.focus();
       return;
     }
     setBusy(true);
     try {
       const user = registering
-        ? await registerApplicant(fullName.trim(), email.trim(), password)
+        ? await registerApplicant(fullName.trim(), email.trim(), password, CONSENT_VERSION)
         : await loginApplicant(email.trim(), password);
       onSignedIn(user);
     } catch (err: unknown) {
@@ -113,7 +117,6 @@ export const ApplicantAuthForm: React.FC<ApplicantAuthFormProps> = ({ onSignedIn
               autoComplete="name"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              onBlur={touch('name')}
               maxLength={120}
               aria-invalid={!!shown('name') || undefined}
               aria-describedby={shown('name') ? 'ap-name-error' : undefined}
@@ -135,7 +138,6 @@ export const ApplicantAuthForm: React.FC<ApplicantAuthFormProps> = ({ onSignedIn
             inputMode="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            onBlur={touch('email')}
             aria-invalid={!!shown('email') || undefined}
             aria-describedby={shown('email') ? 'ap-email-error' : undefined}
             className={inputClass(!!shown('email'))}
@@ -153,7 +155,6 @@ export const ApplicantAuthForm: React.FC<ApplicantAuthFormProps> = ({ onSignedIn
             autoComplete={registering ? 'new-password' : 'current-password'}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            onBlur={touch('password')}
             invalid={!!shown('password')}
             aria-describedby={[shown('password') ? 'ap-password-error' : '', registering ? 'ap-password-rules' : '']
               .filter(Boolean)
@@ -193,7 +194,6 @@ export const ApplicantAuthForm: React.FC<ApplicantAuthFormProps> = ({ onSignedIn
               autoComplete="new-password"
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
-              onBlur={touch('confirm')}
               invalid={!!shown('confirm')}
               aria-describedby={shown('confirm') ? 'ap-confirm-error' : undefined}
               className={inputClass(!!shown('confirm'))}
@@ -205,6 +205,25 @@ export const ApplicantAuthForm: React.FC<ApplicantAuthFormProps> = ({ onSignedIn
                 <span>Kata sandi sama</span>
               </p>
             )}
+          </div>
+        )}
+
+        {registering && (
+          <div>
+            <label htmlFor="ap-consent" className="flex items-start gap-2.5 text-xs leading-relaxed text-[#2D4439] cursor-pointer">
+              <input
+                id="ap-consent"
+                ref={consentRef}
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+                aria-invalid={!!shown('consent') || undefined}
+                aria-describedby={shown('consent') ? 'ap-consent-error' : undefined}
+                className={`mt-0.5 w-4 h-4 flex-shrink-0 accent-[#1B4938] ${shown('consent') ? 'outline outline-1 outline-[#C24141]' : ''}`}
+              />
+              <span>{CONSENT_TEXT}</span>
+            </label>
+            <FieldError id="ap-consent-error" message={shown('consent')} />
           </div>
         )}
 

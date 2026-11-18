@@ -225,9 +225,9 @@ def test_applicant_accounts_sessions_and_links(pool):
     from src.applicants.store import PostgresApplicantStore
 
     store = PostgresApplicantStore(pool)
-    a = store.create("kunci-a", "Pelamar A", "hash-a")
+    a = store.create("kunci-a", "Pelamar A", "hash-a", "v-uji")
     with pytest.raises(ValueError):
-        store.create("kunci-a", "Lain", "hash-b")
+        store.create("kunci-a", "Lain", "hash-b", "v-uji")
     assert store.get_by_key("kunci-a").id == a.id
     assert store.get_by_key("tidak-ada") is None
 
@@ -239,7 +239,10 @@ def test_applicant_accounts_sessions_and_links(pool):
     store.link_application(a.id, "APP-PG-1")
     store.link_application(a.id, "APP-PG-1")
     assert store.application_ids(a.id) == ["APP-PG-1"]
-    other = store.create("kunci-b", "Pelamar B", "hash-b")
+    other = store.create("kunci-b", "Pelamar B", "hash-b", "v-uji")
+    with pool.connection() as conn:
+        row = conn.execute("SELECT consent_version, consent_at IS NOT NULL FROM applicants WHERE id = %s", (a.id,)).fetchone()
+    assert row == ("v-uji", True)
     assert store.application_ids(other.id) == []
 
 
@@ -249,7 +252,7 @@ def test_migration_6_turns_admin_accounts_into_hr():
         with p.connection() as conn:
             conn.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
             conn.execute("CREATE TABLE schema_migrations (version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())")
-            for version, sql in enumerate(postgres.MIGRATIONS[:5], start=1):
+            for version, sql in enumerate(postgres.MIGRATIONS[:5], start=1):  # sebelum migrasi 6
                 conn.execute(sql)
                 conn.execute("INSERT INTO schema_migrations (version) VALUES (%s)", (version,))
             conn.execute("INSERT INTO users (username, role, password_hash) VALUES ('lama.admin', 'admin', 'x')")

@@ -51,7 +51,7 @@ export async function fetchMe(): Promise<AuthUser | null> {
 }
 
 
-async function applicantAuth(path: string, body: Record<string, string>, fallback: string): Promise<ApplicantUser> {
+async function applicantAuth(path: string, body: Record<string, string | boolean>, fallback: string): Promise<ApplicantUser> {
   const res = await fetch(`${API_BASE}/applicant/${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -61,8 +61,12 @@ async function applicantAuth(path: string, body: Record<string, string>, fallbac
   return (await res.json()).applicant;
 }
 
-export const registerApplicant = (fullName: string, email: string, password: string) =>
-  applicantAuth('register', { full_name: fullName, email, password }, 'Gagal mendaftar');
+export const registerApplicant = (fullName: string, email: string, password: string, consentVersion: string) =>
+  applicantAuth(
+    'register',
+    { full_name: fullName, email, password, consent: true, consent_version: consentVersion },
+    'Gagal mendaftar'
+  );
 
 export const loginApplicant = (email: string, password: string) =>
   applicantAuth('login', { email, password }, 'Gagal masuk');

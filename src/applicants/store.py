@@ -48,13 +48,15 @@ class MemoryApplicantStore:
         self._applicants: Dict[int, tuple] = {}  # id -> (email_key, Applicant)
         self._sessions: Dict[str, tuple] = {}
         self._links: Dict[str, int] = {}
+        self.consents: Dict[int, tuple] = {}  # id -> (versi teks, waktu)
 
-    def create(self, key: str, display_name: str, password_hash: str) -> Applicant:
+    def create(self, key: str, display_name: str, password_hash: str, consent_version: str) -> Applicant:
         with self._lock:
             if any(k == key for k, _ in self._applicants.values()):
                 raise ValueError("Email sudah terdaftar.")
             applicant = Applicant(len(self._applicants) + 1, display_name, password_hash)
             self._applicants[applicant.id] = (key, applicant)
+            self.consents[applicant.id] = (consent_version, _now())
             return applicant
 
     def get_by_key(self, key: str) -> Optional[Applicant]:
@@ -92,12 +94,12 @@ class PostgresApplicantStore:
     def __init__(self, pool) -> None:
         self._pool = pool
 
-    def create(self, key: str, display_name: str, password_hash: str) -> Applicant:
+    def create(self, key: str, display_name: str, password_hash: str, consent_version: str) -> Applicant:
         with self._pool.connection() as conn:
             row = conn.execute(
-                "INSERT INTO applicants (email_key, display_name, password_hash) VALUES (%s, %s, %s) "
-                "ON CONFLICT (email_key) DO NOTHING RETURNING id",
-                (key, display_name, password_hash),
+                "INSERT INTO applicants (email_key, display_name, password_hash, consent_version, consent_at) "
+                "VALUES (%s, %s, %s, %s, now()) ON CONFLICT (email_key) DO NOTHING RETURNING id",
+                (key, display_name, password_hash, consent_version),
             ).fetchone()
         if not row:
             raise ValueError("Email sudah terdaftar.")

@@ -174,6 +174,11 @@ MIGRATIONS: List[str] = [
     ALTER TABLE users DROP CONSTRAINT users_role_check;
     ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role = 'hr');
     """,
+    # 7: persetujuan pelamar saat membuat akun (versi teks dan waktunya)
+    """
+    ALTER TABLE applicants ADD COLUMN consent_version text;
+    ALTER TABLE applicants ADD COLUMN consent_at timestamptz;
+    """,
 ]
 
 
