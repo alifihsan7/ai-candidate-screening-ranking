@@ -136,15 +136,11 @@ def test_application_form_shows_submission_with_contact_and_logs_access():
     assert body["skills"] == ["Go"] and body["educations"][0]["institution_name"] == "Politeknik Contoh"
     assert body["contact"]["full_name"] == "Kandidat Uji Login" and body["contact"]["email_address"] == "login@contoh.test"
     assert not {"birth_date", "gender", "religion"} & body.keys()
-    assert not {"birth_date", "gender", "religion"} & body["contact"].keys()
-
-    sensitive = client.get(f"/api/v1/dossiers/{app_id}/form/sensitive")
-    assert sensitive.status_code == 200
-    assert sensitive.json() == {"birth_date": "1999-01-02", "gender": "Perempuan", "religion": "Islam"}
-    assert auth_store.contact_log[before:] == [(app_id, hr_id, "kontak"), (app_id, hr_id, "sensitif")]
+    contact = body["contact"]
+    assert (contact["birth_date"], contact["gender"], contact["religion"]) == ("1999-01-02", "Perempuan", "Islam")
+    assert auth_store.contact_log[before:] == [(app_id, hr_id, "kontak")]
 
     assert client.get("/api/v1/dossiers/TIDAK-ADA/form").status_code == 404
-    assert client.get("/api/v1/dossiers/TIDAK-ADA/form/sensitive").status_code == 404
 
 
 def test_application_form_requires_hr_login():
@@ -153,7 +149,6 @@ def test_application_form_requires_hr_login():
     login_as_applicant(applicant)
     for client in (anonymous, applicant):
         assert client.get("/api/v1/dossiers/APP-X/form").status_code in (401, 403)
-        assert client.get("/api/v1/dossiers/APP-X/form/sensitive").status_code in (401, 403)
 
 
 def test_password_reset_ends_existing_sessions():

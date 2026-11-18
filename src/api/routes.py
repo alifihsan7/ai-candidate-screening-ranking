@@ -663,6 +663,9 @@ class FormContact(BaseModel):
     phone_number: str
     email_address: str
     social_media_links: List[str] = []
+    birth_date: Optional[str] = None
+    gender: Optional[str] = None
+    religion: Optional[str] = None
 
 
 class ApplicationFormView(CandidateFormSubmission):
@@ -671,16 +674,10 @@ class ApplicationFormView(CandidateFormSubmission):
     contact: Optional[FormContact] = None
 
 
-class FormSensitive(BaseModel):
-    birth_date: Optional[str] = None
-    gender: Optional[str] = None
-    religion: Optional[str] = None
-
-
 @router.get(
     "/dossiers/{candidate_id}/form",
     response_model=ApplicationFormView,
-    summary="Formulir lamaran lengkap seperti yang dikirim pelamar (tanpa data sensitif)",
+    summary="Formulir lamaran lengkap seperti yang dikirim pelamar, termasuk data diri; pembukaannya dicatat",
 )
 def get_application_form(candidate_id: str, user: User = Depends(require_hr)) -> ApplicationFormView:
     submission = dossier_repo.get_submission(candidate_id)
@@ -694,22 +691,12 @@ def get_application_form(candidate_id: str, user: User = Depends(require_hr)) ->
             phone_number=pii.phone_number,
             email_address=pii.email_address,
             social_media_links=pii.social_media_links or [],
+            birth_date=pii.birth_date,
+            gender=pii.gender,
+            religion=pii.religion,
         )
         auth_store.log_contact_access(candidate_id, user.id, "kontak")
     return ApplicationFormView(**submission.model_dump(), contact=contact)
-
-
-@router.get(
-    "/dossiers/{candidate_id}/form/sensitive",
-    response_model=FormSensitive,
-    summary="Tanggal lahir, jenis kelamin, dan agama dari formulir; dibuka terpisah dan dicatat",
-)
-def get_application_form_sensitive(candidate_id: str, user: User = Depends(require_hr)) -> FormSensitive:
-    pii = dossier_repo.get_quarantined_pii(candidate_id)
-    if not pii:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Data lamaran tidak ditemukan.")
-    auth_store.log_contact_access(candidate_id, user.id, "sensitif")
-    return FormSensitive(birth_date=pii.birth_date, gender=pii.gender, religion=pii.religion)
 
 
 @router.get(

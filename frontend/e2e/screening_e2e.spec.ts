@@ -154,9 +154,8 @@ test.describe('Rekrutmen TIG - E2E', () => {
     await expect(page.getByText('Nama lengkap', { exact: true })).toBeVisible();
     await expect(page.getByText('Nomor HP / WhatsApp')).toBeVisible();
     await expect(page.getByText('Email', { exact: true })).toBeVisible();
-    await expect(page.getByText('Tanggal lahir', { exact: true })).not.toBeVisible();
-    await page.getByRole('button', { name: 'Tampilkan data sensitif' }).click();
     await expect(page.getByText('Tanggal lahir', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Tampilkan data sensitif' })).toHaveCount(0);
 
     // Pop up: Escape menutup, fokus kembali ke tombol pembuka
     await expect(page.getByRole('dialog', { name: 'Formulir lamaran' })).toBeVisible();

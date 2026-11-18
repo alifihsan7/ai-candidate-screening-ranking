@@ -267,9 +267,12 @@ export interface FormContactData {
   phone_number: string;
   email_address: string;
   social_media_links: string[];
+  birth_date: string | null;
+  gender: string | null;
+  religion: string | null;
 }
 
-/** Formulir lamaran seperti yang dikirim pelamar, tanpa tanggal lahir, gender, dan agama. */
+/** Formulir lamaran seperti yang dikirim pelamar, beserta data dirinya. */
 export interface ApplicationFormView {
   application_id: string;
   vacancy_id: string;
@@ -282,10 +285,4 @@ export interface ApplicationFormView {
   preference: CandidatePreference;
   priority_choice?: number | null;
   contact: FormContactData | null;
-}
-
-export interface FormSensitiveData {
-  birth_date: string | null;
-  gender: string | null;
-  religion: string | null;
 }

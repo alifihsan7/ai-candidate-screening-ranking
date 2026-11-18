@@ -8,7 +8,6 @@ import type {
   CandidateDigitalForm,
   ApplicationFormView,
   AssessmentTrace,
-  FormSensitiveData,
   CandidateScoreDossier,
   JobPositionRequirement,
   RecruitmentStage,
@@ -327,12 +326,6 @@ export async function fetchAssessmentTrace(candidateId: string): Promise<Assessm
 export async function fetchApplicationForm(candidateId: string): Promise<ApplicationFormView> {
   const res = await fetch(`${API_BASE}/dossiers/${encodeURIComponent(candidateId)}/form`);
   if (!res.ok) await failure(res, 'Gagal membuka formulir lamaran');
-  return await res.json();
-}
-
-export async function fetchFormSensitive(candidateId: string): Promise<FormSensitiveData> {
-  const res = await fetch(`${API_BASE}/dossiers/${encodeURIComponent(candidateId)}/form/sensitive`);
-  if (!res.ok) await failure(res, 'Gagal membuka data sensitif');
   return await res.json();
 }
 

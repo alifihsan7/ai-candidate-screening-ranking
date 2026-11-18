@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, Eye, EyeOff, Mail, MessageCircle } from 'lucide-react';
-import type { ApplicationFormView, FormSensitiveData } from '../../types';
-import { fetchApplicationForm, fetchFormSensitive } from '../../services/api';
+import { Check, Copy, Mail, MessageCircle } from 'lucide-react';
+import type { ApplicationFormView } from '../../types';
+import { fetchApplicationForm } from '../../services/api';
 import { formatDurationMonths, formatRupiah } from '../../utils/formatters';
 
 const iconBtn = 'w-10 h-10 rounded-lg flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-100';
@@ -47,14 +47,10 @@ function period(e: ApplicationFormView['experiences'][number]): string {
   return end ? `${start} sampai ${end}` : start;
 }
 
-/** Formulir lamaran lengkap seperti yang dikirim pelamar. Data sensitif tersembunyi sampai dibuka. */
+/** Formulir lamaran lengkap seperti yang dikirim pelamar. Membukanya dicatat. */
 export const ApplicationFormPanel: React.FC<{ applicationId: string }> = ({ applicationId }) => {
   const [form, setForm] = useState<ApplicationFormView | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [sensitive, setSensitive] = useState<FormSensitiveData | null>(null);
-  const [sensitiveShown, setSensitiveShown] = useState(false);
-  const [sensitiveBusy, setSensitiveBusy] = useState(false);
-  const [sensitiveError, setSensitiveError] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -65,23 +61,6 @@ export const ApplicationFormPanel: React.FC<{ applicationId: string }> = ({ appl
       alive = false;
     };
   }, [applicationId]);
-
-  const revealSensitive = async () => {
-    if (sensitive) {
-      setSensitiveShown(true);
-      return;
-    }
-    setSensitiveBusy(true);
-    setSensitiveError(null);
-    try {
-      setSensitive(await fetchFormSensitive(applicationId));
-      setSensitiveShown(true);
-    } catch (e: unknown) {
-      setSensitiveError(e instanceof Error ? e.message : 'Gagal membuka data sensitif');
-    } finally {
-      setSensitiveBusy(false);
-    }
-  };
 
   if (error) {
     return (
@@ -132,6 +111,9 @@ export const ApplicationFormPanel: React.FC<{ applicationId: string }> = ({ appl
                 </span>
               </dd>
             </div>
+            <Field label="Tanggal lahir">{c.birth_date || '-'}</Field>
+            <Field label="Jenis kelamin">{c.gender || '-'}</Field>
+            <Field label="Agama">{c.religion || '-'}</Field>
             {c.social_media_links.length > 0 && (
               <Field label="Media sosial">
                 <ul className="list-none m-0 p-0 flex flex-col gap-1">
@@ -145,32 +127,6 @@ export const ApplicationFormPanel: React.FC<{ applicationId: string }> = ({ appl
         ) : (
           <p className="m-0 text-sm text-slate-600">Data diri pelamar tidak ditemukan.</p>
         )}
-
-        <div className="p-3.5 rounded-xl border border-dashed border-slate-300 flex flex-col gap-2.5">
-          <p className="m-0 text-[13px] leading-normal text-slate-600">
-            Tanggal lahir, jenis kelamin, dan agama tidak dipakai dalam penilaian. Datanya tersembunyi sampai dibuka,
-            dan setiap pembukaan dicatat.
-          </p>
-          {sensitiveShown && sensitive ? (
-            <>
-              <dl className="m-0 grid gap-3 sm:grid-cols-3">
-                <Field label="Tanggal lahir">{sensitive.birth_date || '-'}</Field>
-                <Field label="Jenis kelamin">{sensitive.gender || '-'}</Field>
-                <Field label="Agama">{sensitive.religion || '-'}</Field>
-              </dl>
-              <button type="button" onClick={() => setSensitiveShown(false)} className="btn btn-secondary self-start">
-                <EyeOff aria-hidden="true" className="w-4 h-4" />
-                <span>Sembunyikan</span>
-              </button>
-            </>
-          ) : (
-            <button type="button" onClick={revealSensitive} disabled={sensitiveBusy} className="btn btn-secondary self-start">
-              <Eye aria-hidden="true" className="w-4 h-4" />
-              <span>{sensitiveBusy ? 'Membuka…' : 'Tampilkan data sensitif'}</span>
-            </button>
-          )}
-          {sensitiveError && <p className="m-0 text-sm text-red-700">{sensitiveError}</p>}
-        </div>
       </Group>
 
       <Group title="Pendidikan">
