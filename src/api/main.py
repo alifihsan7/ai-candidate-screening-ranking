@@ -17,6 +17,17 @@ from src.auth.routes import router as auth_router
 from src.api.admin_routes import router as admin_router
 from src.ingestion.document_reader import preload_docling
 
+import logging as _logging
+
+# Log aplikasi (paket src.*) tingkat INFO ke journal. Isi CV dan data pribadi tidak pernah dicatat.
+_app_log = _logging.getLogger("src")
+if not _app_log.handlers:
+    _handler = _logging.StreamHandler()
+    _handler.setFormatter(_logging.Formatter("%(levelname)s %(name)s: %(message)s"))
+    _app_log.addHandler(_handler)
+    _app_log.setLevel(_logging.INFO)
+    _app_log.propagate = False
+
 app = FastAPI(
     title="Universal Candidate Screening & Ranking Engine",
     description="Engine Penilaian & Peringkat Kandidat Terpadu (Form-First, 4-Dimensi, Anti-Bias)",

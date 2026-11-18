@@ -142,8 +142,38 @@ async def _finish_draft(draft: Dict[str, Any], *, used_ocr: bool) -> Dict[str, A
             "Pendidikan, pengalaman, proyek, keahlian, dan bahasa diisi dengan bantuan AI dari CV kamu. "
             "Nama dan kontak tidak dikirim ke AI. Periksa kembali semua isian sebelum mengirim."
         )
+    missing = _missing_fields(draft)
+    if missing:
+        notes.append("Tidak ditemukan di CV, mohon lengkapi sendiri: " + "; ".join(missing) + ".")
     draft.pop("_education_sources", None)
     return draft
+
+
+def _missing_fields(draft: Dict[str, Any]) -> List[str]:
+    """Kolom penting yang masih kosong setelah CV dibaca, supaya kandidat tahu yang harus diisi."""
+    out: List[str] = []
+    edus = [e for e in draft.get("educations") or [] if e.get("institution_name") or e.get("major")]
+    if not edus:
+        out.append("riwayat pendidikan")
+    else:
+        top = edus[0]
+        for key, label in (("major", "jurusan"), ("gpa", "IPK"), ("graduation_year", "tahun lulus"), ("degree_level", "jenjang")):
+            if top.get(key) in (None, ""):
+                out.append(f"{label} pendidikan terakhir")
+    exps = draft.get("experiences") or []
+    for key, label in (("company_name", "nama perusahaan"), ("duration_months", "durasi kerja"),
+                       ("job_scope_description", "uraian pekerjaan")):
+        count = sum(1 for e in exps if e.get(key) in (None, ""))
+        if count:
+            out.append(f"{label} ({count} dari {len(exps)} pengalaman)")
+    if not draft.get("skills"):
+        out.append("keahlian")
+    pref = draft.get("preference") or {}
+    if pref.get("expected_salary") in (None, ""):
+        out.append("gaji yang diharapkan")
+    if not pref.get("current_domicile"):
+        out.append("kota domisili")
+    return out
 
 
 # ============================================================================

@@ -200,6 +200,40 @@ def _known_skills(text: str) -> List[str]:
     return found
 
 
+BASED_IN_REGEX = re.compile(
+    r"(?:based\s+in|living\s+in|located\s+in|lives\s+in|berdomisili\s+di|domisili\s+di|tinggal\s+di|bertempat\s+tinggal\s+di)"
+    r"\s+([A-Z][^\n.;|()]{1,60})",
+    re.IGNORECASE,
+)
+REGION_REGEX = re.compile(r"\b(?:Kota|Kabupaten|Kab\.)\s+([A-Z][a-z]+(?:\s+(?:Utara|Selatan|Barat|Timur|Pusat|Tengah))?)")
+CITY_TAIL_REGEX = re.compile(r"[,|]\s*([A-Z][a-z]+(?:\s+(?:Utara|Selatan|Barat|Timur|Pusat|Tengah))?)\s*(?:,\s*(?:Indonesia|[A-Z][a-z]+(?:\s[A-Z][a-z]+)?))?\s*$")
+
+
+def _guess_domicile(text: str) -> str:
+    """Kota domisili hanya bila tertulis: "Domisili: X", "based in X", atau alamat dengan "Kota/Kab. X".
+
+    Kota disalin dari CV; kandidat tetap meninjau. Tidak menebak dari nama kampus atau kantor.
+    """
+    match = DOMICILE_REGEX.search(text)
+    if match:
+        city = re.sub(r"(?i)^(?:saat\s+ini|sekarang|kini|di|:)\s*", "", match.group(1).strip())
+        city = re.sub(r"(?i)^(?:saat\s+ini|sekarang|kini|di)\s+", "", city).strip()
+        if city:
+            return city
+    match = BASED_IN_REGEX.search(text)
+    if match:
+        parts = [p.strip(" ,") for p in match.group(1).split(",") if p.strip(" ,")]
+        parts = [p for p in parts if p.lower() != "indonesia"]
+        if parts:
+            return parts[-1]
+    # Alamat: ambil penyebutan kota/kabupaten terakhir (biasanya alamat saat ini)
+    regions = [m.group(1) for line in text.splitlines() if re.search(r"(?i)\b(alamat|address|domisili|jl\.?|jalan)\b", line)
+               for m in REGION_REGEX.finditer(line)]
+    if regions:
+        return regions[-1]
+    return ""
+
+
 def _dedupe(items: List[str], limit: int) -> List[str]:
     seen = set()
     out = []
@@ -331,10 +365,8 @@ def parse_cv_text_to_draft_form(
     expected_salary = _parse_expected_salary(plain)
     if expected_salary is not None:
         found.append("preference.expected_salary")
-    domicile = ""
-    domicile_match = DOMICILE_REGEX.search(plain)
-    if domicile_match:
-        domicile = domicile_match.group(1).strip()
+    domicile = _guess_domicile(plain)
+    if domicile:
         found.append("preference.current_domicile")
 
     return {

@@ -94,6 +94,8 @@ CV_TEXT_STATE_SCHEMA: Dict[str, Any] = {
     "sertifikat": str,
     "bahasa": str,
     "proyek": str,
+    # CV tanpa judul bagian yang dikenali: seluruh teks setelah disaring ketat
+    "teks_cv": str,
 }
 
 SCHEMAS: Dict[str, Dict[str, Any]] = {
@@ -106,6 +108,22 @@ SCHEMAS: Dict[str, Dict[str, Any]] = {
 _SENSITIVE_LINE = re.compile(
     r"\b(?:lahir|tanggal\s+lahir|tempat\s*,?\s*tanggal\s+lahir|date\s+of\s+birth|birth|usia|umur|age"
     r"|agama|religion|jenis\s+kelamin|gender|sex|status\s+(?:pernikahan|perkawinan)|marital|alamat|address)\b",
+    re.IGNORECASE,
+)
+
+# Baris alamat tanpa label (Jl., RT/RW, kecamatan, kabupaten, kode pos)
+_ADDRESS_LINE = re.compile(
+    r"\b(?:jl|jln|jalan|gg|gang|perum|perumahan|komplek|blok)\.?\s|\brt\.?\s*\d|\brw\.?\s*\d"
+    r"|\b(?:kec|kecamatan|kel|kelurahan|desa|kab|kabupaten)\.?\s|\bkode\s+pos\b",
+    re.IGNORECASE,
+)
+_MONTH_WORDS = (
+    "jan|januari|january|feb|februari|february|mar|maret|march|apr|april|mei|may|jun|juni|june|jul|juli|july"
+    "|agu|agustus|aug|august|sep|september|okt|oktober|oct|october|nov|november|des|desember|dec|december"
+)
+# Tanggal lengkap (hari bulan tahun) di teks tanpa judul bagian biasanya tanggal lahir
+_FULL_DATE = re.compile(
+    rf"\b\d{{1,2}}\s+(?:{_MONTH_WORDS})\.?\s+(?:19|20)\d{{2}}\b|\b\d{{1,2}}[/-]\d{{1,2}}[/-](?:19|20)\d{{2}}\b",
     re.IGNORECASE,
 )
 
@@ -231,10 +249,15 @@ def build_cv_text_state(sections: Mapping[str, str], *, remove_terms: Optional[L
         raw = sections.get(key, "")
         if not raw.strip():
             continue
-        lines = [ln for ln in raw.splitlines() if not _SENSITIVE_LINE.search(ln)]
+        lines = [ln for ln in raw.splitlines() if not _SENSITIVE_LINE.search(ln) and not _ADDRESS_LINE.search(ln)]
+        if key == "teks_cv":
+            lines = [ln for ln in lines if not _FULL_DATE.search(ln)]
         text = scrub_free_text("\n".join(lines))
         for term in terms:
             text = re.sub(rf"\b{re.escape(term)}\b", REDACTED, text, flags=re.IGNORECASE)
+        # Baris yang tinggal berisi tanda "[dihapus]" tidak berguna dan dibuang
+        kept = [ln for ln in text.splitlines() if re.sub(r"\[dihapus\]|[\W_]", "", ln)]
+        text = "\n".join(kept)
         if text.strip():
             data[key] = text
     assert_state_allowed(data, "teks_cv")

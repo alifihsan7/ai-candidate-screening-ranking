@@ -50,12 +50,50 @@ def _normalize_heading(line: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+# Akar kata judul bagian, untuk judul yang tidak persis ada di SECTION_KEYWORDS
+# (misalnya "WORK EXPERIENCES", "Riwayat Pekerjaan Profesional", "Technical Skills & Tools").
+# Urutan penting: "pengalaman organisasi" harus menjadi organisasi, bukan pengalaman kerja.
+SECTION_ROOTS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
+    ("organization", ("organisasi", "organization", "organisation", "kepanitiaan", "volunteer", "relawan")),
+    ("award", ("award", "achievement", "prestasi", "penghargaan", "honor")),
+    ("certificate", ("certif", "sertifik", "license", "lisensi", "pelatihan", "training", "course", "kursus")),
+    ("language", ("language", "bahasa")),
+    ("project", ("project", "proyek", "projek", "portfolio", "portofolio")),
+    ("experience", ("experience", "pengalaman", "employment", "pekerjaan", "career", "karir", "karier",
+                    "internship", "magang", "work history")),
+    ("education", ("education", "pendidikan", "academic", "akademik", "qualification")),
+    ("skills", ("skill", "keahlian", "keterampilan", "kemampuan", "kompetensi", "expertise", "tools",
+                "tech stack", "technology", "teknologi")),
+    ("about", ("about", "profile", "profil", "summary", "ringkasan", "objective", "tentang")),
+    ("contact", ("contact", "kontak", "personal", "data diri", "biodata", "informasi pribadi")),
+)
+
+
 def section_of_heading(line: str) -> Optional[str]:
     """Nama bagian bila baris adalah judul bagian CV (pendek dan cocok kata kunci)."""
     norm = _normalize_heading(line)
-    if not norm or len(norm.split()) > 4:
+    if not norm or len(norm.split()) > 5:
         return None
-    return _KEYWORD_TO_SECTION.get(norm)
+    exact = _KEYWORD_TO_SECTION.get(norm)
+    if exact:
+        return exact
+    # Pencocokan akar kata hanya untuk baris yang tampak seperti judul: judul Markdown
+    # dari Docling, HURUF KAPITAL, atau Setiap Kata Kapital; tanpa angka, koma, atau
+    # isi setelah titik dua (misalnya "Programming Languages : Go" bukan judul).
+    raw = line.strip()
+    is_markdown = raw.startswith("#")
+    bare = re.sub(r"^#+\s*", "", raw).rstrip(":").strip()
+    if re.search(r"\d", norm) or len(norm) > 45 or "," in bare or ":" in bare:
+        return None
+    words = [w for w in re.split(r"[\s&/]+", bare) if w]
+    small = {"and", "of", "dan", "&", "di", "in", "the", "&amp;"}
+    looks_like_title = bare.isupper() or all(w[:1].isupper() or w.lower() in small for w in words)
+    if not (is_markdown or looks_like_title):
+        return None
+    for section, roots in SECTION_ROOTS:
+        if any(root in norm for root in roots):
+            return section
+    return None
 
 
 def split_sections(text: str) -> Dict[str, str]:

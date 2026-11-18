@@ -156,10 +156,48 @@ def test_failure_keeps_code_draft(llm):
     assert draft["experiences"] == code_draft["experiences"]
 
 
-def test_cv_without_section_headings_sends_nothing():
+def test_cv_without_section_headings_sends_filtered_text():
     llm = FakeLlm()
-    draft = _extract(llm, text=f"{NAME}\n{EMAIL}\nData Analyst di PT Lintas Data Nusantara sejak 2024")
+    text = (
+        f"{NAME}\n{EMAIL}\nMalang, 12 Mei 2001\nJl. Merdeka No. 5 RT 02 RW 03, Kec. Klojen\n"
+        "Data Analyst di PT Lintas Data Nusantara, Jan 2024 - Present\n"
+        "Universitas Padjadjaran, Statistika, IPK 3,62, lulus 2023\nAgama: Islam"
+    )
+    draft = _extract(llm, text=text)
+    raw = llm.requests[0].content.decode()
+    for value in ("Sekar", EMAIL, "12 Mei 2001", "Merdeka", "Klojen", "Islam"):
+        assert value not in raw, value
+    assert "PT Lintas Data Nusantara" in raw
+    assert draft["_extracted_by"] == "genai"
+
+
+def test_cv_with_only_personal_lines_sends_nothing():
+    llm = FakeLlm()
+    draft = _extract(llm, text=f"{NAME}\n{EMAIL}\n{PHONE}\nAgama: Islam")
     assert llm.requests == [] and "_extracted_by" not in draft
+
+
+def test_typos_and_ocr_noise_are_tolerated_but_not_new_words():
+    state = _state()
+    answer = {
+        "pengalaman": [{"perusahaan": "PT Lintas Data Nusantara", "jabatan": "Data Analist", "mulai": "Januari 2024", "selesai": "Present", "uraian": ""}],
+        "keahlian": ["Power-BI", "Tableau"],
+    }
+    out = grounded_sections(answer, state, TODAY)
+    assert out["experiences"][0]["job_title"] == "Data Analist"
+    assert out["experiences"][0]["duration_months"] == 35  # bulan ditulis lain, tahunnya ada di CV
+    assert out["skills"] == ["Power-BI"]
+
+
+def test_empty_model_fields_are_filled_from_code_parser():
+    from src.ingestion.llm_extractor import merge_into_draft
+
+    draft = {"experiences": [{"company_name": "PT A", "job_title": "Analis", "duration_months": 12, "job_scope_description": "Membuat laporan"}],
+             "autofilled_fields": ["experiences"]}
+    model = {"experiences": [{"company_name": "PT A", "job_title": "Analis", "duration_months": None, "job_scope_description": ""}]}
+    merged = merge_into_draft(draft, model)
+    assert merged["experiences"][0]["duration_months"] == 12
+    assert merged["experiences"][0]["job_scope_description"] == "Membuat laporan"
 
 
 def _single_column_pdf(text: str) -> bytes:
@@ -229,3 +267,41 @@ def test_all_caps_values_are_tidied():
     state = build_cv_text_state({SECTION_MAP[k]: v for k, v in sections.items() if k in SECTION_MAP})
     exp = grounded_sections(answer, state, TODAY)["experiences"][0]
     assert exp["company_name"] == "PT Lintas Data Nusantara" and exp["job_title"] == "Data Analyst"
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("Web developer based in Cipinang Muara, Jakarta. Lulus 2020.", "Jakarta"),
+        ("Alamat: Jl. Melati No. 3, Kec. Coblong, Kota Bandung, Jawa Barat 40132", "Bandung"),
+        ("Domisili: Surabaya", "Surabaya"),
+        ("Domisili saat ini di Bekasi.", "Bekasi"),
+        ("Lulusan Universitas Gadjah Mada, bekerja di Jakarta", ""),
+    ],
+)
+def test_domicile_only_when_written(text, expected):
+    from src.ingestion.extractor import _guess_domicile
+
+    assert _guess_domicile(text) == expected
+
+
+def test_missing_fields_are_listed_for_applicant():
+    from src.api.routes import _missing_fields
+
+    draft = {
+        "educations": [{"institution_name": "Universitas Padjadjaran", "major": "Statistika", "gpa": None, "graduation_year": 2023, "degree_level": "D4/S1"}],
+        "experiences": [
+            {"company_name": "PT A", "job_title": "Analis", "duration_months": 12, "job_scope_description": ""},
+            {"company_name": "", "job_title": "Freelance", "duration_months": None, "job_scope_description": ""},
+        ],
+        "skills": ["SQL"],
+        "preference": {"expected_salary": None, "current_domicile": "Bandung"},
+    }
+    missing = _missing_fields(draft)
+    assert missing == [
+        "IPK pendidikan terakhir",
+        "nama perusahaan (1 dari 2 pengalaman)",
+        "durasi kerja (1 dari 2 pengalaman)",
+        "uraian pekerjaan (2 dari 2 pengalaman)",
+        "gaji yang diharapkan",
+    ]

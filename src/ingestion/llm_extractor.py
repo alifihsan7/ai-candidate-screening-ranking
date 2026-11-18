@@ -22,8 +22,11 @@ import json
 import logging
 import os
 import re
+import time
 import unicodedata
+from collections import Counter
 from datetime import date
+from difflib import SequenceMatcher
 from dataclasses import replace
 from typing import Any, Dict, List, Optional
 
@@ -98,53 +101,106 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def _similar(a: str, b: str) -> bool:
+    """Toleransi salah ketik dan salah baca OCR untuk kata yang cukup panjang."""
+    if a == b:
+        return True
+    if min(len(a), len(b)) < 4 or a.isdigit() or b.isdigit():
+        return False
+    return SequenceMatcher(None, a, b).ratio() >= 0.8
+
+
 class Grounding:
+    """Memeriksa bahwa nilai dari model tertulis di teks CV yang dikirim.
+
+    `dropped` menghitung nilai yang dibuang per kolom (tanpa isi), untuk log.
+    """
+
     def __init__(self, state: JevState) -> None:
         self.source = " ".join(str(v) for v in state.data.values())
         self.norm = f" {_norm(self.source)} "
-        self.tokens = set(self.norm.split())
+        self.source_tokens = self.norm.split()
+        self.tokens = set(self.source_tokens)
+        self.dropped: Counter = Counter()
 
-    def text(self, value: Any) -> str:
-        """Nilai bila tertulis di teks CV, selain itu ""."""
-        if not isinstance(value, str):
+    def _reject(self, field: str):
+        self.dropped[field] += 1
+
+    def _window_match(self, words: List[str]) -> bool:
+        n = len(words)
+        if n == 0 or n > 15:
+            return False
+        src = self.source_tokens
+        for i in range(len(src) - n + 1):
+            if all(_similar(w, src[i + j]) for j, w in enumerate(words)):
+                return True
+        return False
+
+    def text(self, value: Any, field: str = "") -> str:
+        """Nilai bila tertulis di teks CV (boleh beda tanda baca atau salah ketik kecil), selain itu ""."""
+        if not isinstance(value, str) or not value.strip():
             return ""
         cleaned = value.strip()
         n = _norm(cleaned)
         if not n or "dihapus" in n:
+            self._reject(field)
             return ""
-        return cleaned if f" {n} " in self.norm else ""
+        if f" {n} " in self.norm or self._window_match(n.split()):
+            return cleaned
+        self._reject(field)
+        return ""
 
-    def description(self, value: Any) -> str:
-        """Uraian boleh digabung dari beberapa butir: minimal 90% katanya ada di teks CV."""
+    def description(self, value: Any, field: str = "") -> str:
+        """Uraian boleh digabung dari beberapa butir: minimal 85% katanya ada di teks CV."""
         if not isinstance(value, str) or not value.strip():
             return ""
         words = _norm(value).split()
         if not words or "dihapus" in words:
+            self._reject(field)
             return ""
-        covered = sum(1 for w in words if w in self.tokens)
-        return value.strip() if covered / len(words) >= 0.9 else ""
+        covered = sum(1 for w in words if w in self.tokens or any(_similar(w, t) for t in self.tokens if t[:1] == w[:1]))
+        if covered / len(words) >= 0.85:
+            return value.strip()
+        self._reject(field)
+        return ""
 
-    def number(self, value: Any, *, low: float, high: float) -> Optional[float]:
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
+    def number(self, value: Any, *, low: float, high: float, field: str = "") -> Optional[float]:
+        if value is None or value == "":
             return None
-        if not low <= value <= high:
+        if isinstance(value, str):
+            try:
+                value = float(value.replace(",", "."))
+            except ValueError:
+                self._reject(field)
+                return None
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
+            self._reject(field)
             return None
         variants = {f"{value:g}", f"{value:.2f}", f"{value:.1f}"}
         variants |= {v.replace(".", ",") for v in variants}
         for v in variants:
             if re.search(rf"(?<![\d.,]){re.escape(v)}(?![\d])", self.source):
                 return float(value)
+        self._reject(field)
         return None
 
+    def duration(self, start: Any, end: Any, today: date, field: str = "") -> Optional[int]:
+        """Durasi dari tanggal yang disalin model. Tahun-tahunnya wajib tertulis di CV."""
+        if not isinstance(start, str) or not isinstance(end, str) or not start.strip() or not end.strip():
+            return None
+        years = re.findall(r"(?:19|20)\d{2}", f"{start} {end}")
+        if not years or any(y not in self.source for y in years):
+            self._reject(field)
+            return None
+        months = months_between(start.strip(), end.strip(), today)
+        if months is None:
+            self._reject(field)
+        return months
 
-def _duration(start: Any, end: Any, grounding: Grounding, today: date) -> Optional[int]:
-    start_text, end_text = grounding.text(start), grounding.text(end)
-    if not start_text or not end_text:
-        return None
-    return months_between(start_text, end_text, today)
 
-
-def grounded_sections(raw: Dict[str, Any], state: JevState, today: Optional[date] = None) -> Dict[str, Any]:
+def grounded_sections(
+    raw: Dict[str, Any], state: JevState, today: Optional[date] = None, report: Optional[Counter] = None
+) -> Dict[str, Any]:
     """Bagian formulir dari jawaban model, hanya dengan nilai yang terbukti ada di teks CV."""
     g = Grounding(state)
     today = today or date.today()
@@ -155,12 +211,12 @@ def grounded_sections(raw: Dict[str, Any], state: JevState, today: Optional[date
         if not isinstance(item, dict):
             continue
         level = item.get("jenjang") if item.get("jenjang") in DEGREE_VALUES else ""
-        gpa = g.number(item.get("ipk"), low=0.0, high=4.0)
-        year = g.number(item.get("tahun_lulus"), low=1950, high=today.year + 6)
+        gpa = g.number(item.get("ipk"), low=0.0, high=4.0, field="ipk")
+        year = g.number(item.get("tahun_lulus"), low=1950, high=today.year + 6, field="tahun_lulus")
         edu = {
-            "institution_name": _nice_case(g.text(item.get("kampus"))),
+            "institution_name": _nice_case(g.text(item.get("kampus"), "kampus")),
             "degree_level": level,
-            "major": _nice_case(g.text(item.get("jurusan"))),
+            "major": _nice_case(g.text(item.get("jurusan"), "jurusan")),
             "gpa": gpa,
             "graduation_year": int(year) if year is not None else None,
         }
@@ -174,10 +230,10 @@ def grounded_sections(raw: Dict[str, Any], state: JevState, today: Optional[date
         if not isinstance(item, dict):
             continue
         exp = {
-            "company_name": _nice_case(g.text(item.get("perusahaan"))),
-            "job_title": _nice_case(g.text(item.get("jabatan"))),
-            "duration_months": _duration(item.get("mulai"), item.get("selesai"), g, today),
-            "job_scope_description": g.description(item.get("uraian")),
+            "company_name": _nice_case(g.text(item.get("perusahaan"), "perusahaan")),
+            "job_title": _nice_case(g.text(item.get("jabatan"), "jabatan")),
+            "duration_months": g.duration(item.get("mulai"), item.get("selesai"), today, "durasi"),
+            "job_scope_description": g.description(item.get("uraian"), "uraian"),
         }
         if exp["company_name"] or exp["job_title"]:
             experiences.append(exp)
@@ -188,14 +244,14 @@ def grounded_sections(raw: Dict[str, Any], state: JevState, today: Optional[date
     for item in raw.get("proyek") or []:
         if not isinstance(item, dict):
             continue
-        name = g.text(item.get("nama"))
+        name = g.text(item.get("nama"), "proyek")
         if not name:
             continue
         portfolios.append(
             {
                 "project_name": _nice_case(name),
-                "role_description": g.description(item.get("peran")),
-                "technologies_used": [t for t in (g.text(x) for x in item.get("teknologi") or []) if t][:15],
+                "role_description": g.description(item.get("peran"), "peran_proyek"),
+                "technologies_used": [t for t in (g.text(x, "teknologi") for x in item.get("teknologi") or []) if t][:15],
                 "project_url": None,
             }
         )
@@ -205,7 +261,7 @@ def grounded_sections(raw: Dict[str, Any], state: JevState, today: Optional[date
     skills: List[str] = []
     seen = set()
     for value in raw.get("keahlian") or []:
-        skill = g.text(value)
+        skill = g.text(value, "keahlian")
         if skill and len(skill) <= 60 and skill.lower() not in seen:
             seen.add(skill.lower())
             skills.append(skill)
@@ -218,13 +274,16 @@ def grounded_sections(raw: Dict[str, Any], state: JevState, today: Optional[date
             continue
         test = item["jenis_tes"]
         if test.split("_")[0].lower() not in g.norm:
+            g._reject("bahasa")
             continue
-        score = g.number(item.get("skor"), low=0.0, high=990.0)
+        score = g.number(item.get("skor"), low=0.0, high=990.0, field="skor_bahasa")
         if score is not None:
             languages.append({"test_type": test, "score": score})
     if languages:
         out["languages"] = languages
 
+    if report is not None:
+        report.update(g.dropped)
     return out
 
 
@@ -243,6 +302,21 @@ def _filled_paths(section: str, entries: Any) -> List[str]:
     return paths
 
 
+def _fill_from_code(model_entries: List[Dict[str, Any]], code_entries: List[Dict[str, Any]], keys) -> List[Dict[str, Any]]:
+    """Kolom yang kosong di jawaban model diisi dari entri pembaca kode yang sama (juga terbukti di CV)."""
+    filled = []
+    for entry in model_entries:
+        match = None
+        for code in code_entries:
+            if any(_norm(entry.get(k) or "") and _norm(entry.get(k) or "") == _norm(code.get(k) or "") for k in keys):
+                match = code
+                break
+        if match:
+            entry = {k: (v if v not in (None, "") else match.get(k, v)) for k, v in entry.items()}
+        filled.append(entry)
+    return filled
+
+
 def merge_into_draft(draft: Dict[str, Any], sections: Dict[str, Any]) -> Dict[str, Any]:
     if not sections:
         return draft
@@ -256,6 +330,9 @@ def merge_into_draft(draft: Dict[str, Any], sections: Dict[str, Any]) -> Dict[st
                 seen.add(skill.lower())
                 merged.append(skill)
         sections = {**sections, "skills": merged[:30]}
+    for section, keys in (("experiences", ("company_name", "job_title")), ("educations", ("institution_name",))):
+        if section in sections:
+            sections = {**sections, section: _fill_from_code(sections[section], draft.get(section) or [], keys)}
     for section, entries in sections.items():
         prefix = f"{section}."
         found[:] = [p for p in found if p != section and not p.startswith(prefix)]
@@ -277,18 +354,33 @@ async def extract_with_genai(
     today: Optional[date] = None,
 ) -> Dict[str, Any]:
     """Memperbarui draf dengan hasil model. Gagal = draf pembaca kode apa adanya."""
-    state = build_cv_text_state(
-        {SECTION_MAP[k]: v for k, v in cv_sections.items() if k in SECTION_MAP},
-        remove_terms=(draft.get("full_name") or "").split(),
-    )
+    name_terms = (draft.get("full_name") or "").split()
+    targeted = {SECTION_MAP[k]: v for k, v in cv_sections.items() if k in SECTION_MAP}
+    if targeted:
+        state = build_cv_text_state(targeted, remove_terms=name_terms)
+    else:
+        # Tidak ada judul bagian yang dikenali: kirim seluruh teks setelah disaring
+        # ketat (kontak, nama, alamat, tanggal lengkap, baris data terlarang dibuang).
+        whole = "\n".join(v for k, v in cv_sections.items() if k not in ("contact",))
+        state = build_cv_text_state({"teks_cv": whole}, remove_terms=name_terms)
     if not state.data:
+        logger.info("Ekstraksi CV AI generatif dilewati: tidak ada teks yang boleh dikirim")
         return draft
     client = GenAiClient(settings.with_timeout(EXTRACT_TIMEOUT_SECONDS), transport)
+    started = time.monotonic()
     try:
         raw = await client.chat_json(SYSTEM_PROMPT, json.dumps(state.data, ensure_ascii=False), temperature=0.0)
     except GenAiError as exc:
-        logger.warning("Ekstraksi CV dengan AI generatif gagal: %s", exc)
+        logger.warning("Ekstraksi CV dengan AI generatif gagal (%.1f dtk): %s", time.monotonic() - started, exc)
         return draft
-    sections = grounded_sections(raw, state, today)
-    logger.info("Ekstraksi CV AI generatif: bagian %s", sorted(sections))
+    dropped: Counter = Counter()
+    sections = grounded_sections(raw, state, today, report=dropped)
+    # Hanya nama bagian dan jumlah; isi CV tidak dicatat
+    logger.info(
+        "Ekstraksi CV AI generatif %.1f dtk: dikirim %s, terisi %s, dibuang karena tidak ada di CV %s",
+        time.monotonic() - started,
+        sorted(state.data),
+        {k: len(v) for k, v in sections.items()},
+        dict(dropped),
+    )
     return merge_into_draft(draft, sections)
