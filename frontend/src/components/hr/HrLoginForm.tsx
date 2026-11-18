@@ -87,12 +87,13 @@ export const HrLoginForm: React.FC<HrLoginFormProps> = ({ onLoggedIn, onHome, on
           <form onSubmit={handleSubmit} className="flex flex-col gap-[18px]">
             <div>
               <label htmlFor="hr-username" className="field-label">
-                Username
+                Email
               </label>
               <input
                 id="hr-username"
-                type="text"
+                type="email"
                 autoComplete="username"
+                inputMode="email"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 required
