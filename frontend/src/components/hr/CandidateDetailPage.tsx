@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AlertTriangle, ArrowLeft, Check, CheckCircle2, RefreshCw } from 'lucide-react';
 import type { CandidateScoreDossier, RecruitmentStage, StageHistoryEntry } from '../../types';
 import { getCampusTierMeta, getRecruitmentStageBadge } from '../../utils/formatters';
 import { CustomSelect } from '../ui/CustomSelect';
 import { FillBar, ScoreRing } from '../ui/motion';
 import { PageBand } from '../layout/PageBand';
-import { ApplicationFormPanel } from './ApplicationFormPanel';
+import { ApplicationFormDialog } from './ApplicationFormDialog';
 import { AssessmentTracePanel } from './AssessmentTracePanel';
 import { fetchStageHistory, reassessCandidate, updateCandidateStage } from '../../services/api';
 
@@ -89,10 +89,6 @@ export const CandidateDetailPage: React.FC<CandidateDetailPageProps> = ({
   };
 
   const [formOpen, setFormOpen] = useState(false);
-  const formRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (formOpen) formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [formOpen]);
 
   const tierMeta = getCampusTierMeta(dossier.resolved_campus_tier);
   const stageMeta = getRecruitmentStageBadge(dossier.evaluation_stage);
@@ -255,13 +251,6 @@ export const CandidateDetailPage: React.FC<CandidateDetailPageProps> = ({
             </div>
           </section>
 
-          {formOpen && (
-            <section id="formulir-lamaran" ref={formRef} className={`rv ${card}`} aria-labelledby="formulir-judul">
-              <h2 id="formulir-judul" className={cardTitle}>Formulir lamaran</h2>
-              <ApplicationFormPanel applicationId={dossier.application_id} />
-            </section>
-          )}
-
           {dossier.sub_scores && (
             <section className={`rv d4 ${card}`} aria-labelledby="rincian">
               <h2 id="rincian" className={cardTitle}>
@@ -399,12 +388,11 @@ export const CandidateDetailPage: React.FC<CandidateDetailPageProps> = ({
             </p>
             <button
               type="button"
-              onClick={() => setFormOpen((v) => !v)}
-              aria-expanded={formOpen}
-              aria-controls="formulir-lamaran"
+              onClick={() => setFormOpen(true)}
+              aria-haspopup="dialog"
               className="btn btn-secondary w-full"
             >
-              <span>{formOpen ? 'Tutup formulir' : 'Buka formulir'}</span>
+              <span>Buka formulir</span>
             </button>
           </section>
 
@@ -423,6 +411,7 @@ export const CandidateDetailPage: React.FC<CandidateDetailPageProps> = ({
           </section>
         </aside>
       </main>
+      {formOpen && <ApplicationFormDialog applicationId={dossier.application_id} onClose={() => setFormOpen(false)} />}
     </>
   );
 };
