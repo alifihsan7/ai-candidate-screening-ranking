@@ -30,8 +30,13 @@ from src.ingestion.cv_parser import (
 EMAIL_REGEX = re.compile(r"[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+")
 PHONE_REGEX = re.compile(r"(?:\+62|62|08)[0-9 -]{8,15}")
 GPA_REGEX = re.compile(r"(?:ipk|gpa)\s*[:=]?\s*([0-4](?:[.,]\d{1,2})?)", re.IGNORECASE)
-TOEFL_REGEX = re.compile(r"(?:toefl\s*(?:itp|ibt)?)\s*[:=]?\s*(\d{3})", re.IGNORECASE)
-IELTS_REGEX = re.compile(r"(?:ielts)\s*[:=]?\s*([1-9](?:[.,]\d)?)", re.IGNORECASE)
+# Skor tes bahasa: nama tes, lalu paling banyak 30 karakter non-angka (misalnya
+# "-ITP with", ": ", "score of"), lalu skornya. Tahun di depan nama tes tidak ikut.
+_YEAR_GAP = r"(?:[^\d\n]{0,30}?(?:19|20)\d{2}(?!\d))?"  # tahun tes boleh di antara nama dan skor
+TOEFL_REGEX = re.compile(
+    rf"\btoefl\b[\s\-_]*(itp|ibt|pbt|ptp|prediction)?{_YEAR_GAP}[^\d\n]{{0,30}}?(\d{{2,3}})(?!\d)", re.IGNORECASE
+)
+IELTS_REGEX = re.compile(rf"\bielts\b{_YEAR_GAP}[^\d\n]{{0,30}}?([1-9](?:[.,][05])?)(?![\d])", re.IGNORECASE)
 GRADUATION_YEAR_REGEX = re.compile(r"(?:lulus|graduated|graduation)\s*(?:tahun)?\s*[:=]?\s*((?:19|20)\d{2})", re.IGNORECASE)
 
 SALARY_REGEX = re.compile(
@@ -156,7 +161,7 @@ ROLE_WORDS = re.compile(
     r"programmer|officer|administrator|admin|lead|scientist|architect|curriculum|vitae|resume)\b",
     re.IGNORECASE,
 )
-TOEIC_REGEX = re.compile(r"toeic\s*[:=]?\s*(\d{3})", re.IGNORECASE)
+TOEIC_REGEX = re.compile(rf"\btoeic\b{_YEAR_GAP}[^\d\n]{{0,30}}?(\d{{2,3}})(?!\d)", re.IGNORECASE)
 
 
 def _name_candidates(lines: List[str]) -> List[str]:
@@ -350,14 +355,23 @@ def parse_cv_text_to_draft_form(
 
     # 5. Sertifikat bahasa
     languages: List[Dict[str, Any]] = []
-    for regex, test_type in (
-        (TOEFL_REGEX, LanguageTestType.TOEFL_ITP),
-        (IELTS_REGEX, LanguageTestType.IELTS),
-        (TOEIC_REGEX, LanguageTestType.TOEIC),
+    toefl = TOEFL_REGEX.search(plain)
+    if toefl:
+        kind = (toefl.group(1) or "").lower()
+        test_type = LanguageTestType.TOEFL_IBT if kind == "ibt" else LanguageTestType.TOEFL_ITP
+        score = float(toefl.group(2))
+        # Rentang wajar: ITP/PBT 310-677, iBT 0-120
+        if (test_type is LanguageTestType.TOEFL_IBT and score <= 120) or 310 <= score <= 677:
+            languages.append({"test_type": test_type.value, "score": score})
+    for regex, test_type, low, high in (
+        (IELTS_REGEX, LanguageTestType.IELTS, 1.0, 9.0),
+        (TOEIC_REGEX, LanguageTestType.TOEIC, 10.0, 990.0),
     ):
         match = regex.search(plain)
         if match:
-            languages.append({"test_type": test_type.value, "score": float(match.group(1).replace(",", "."))})
+            score = float(match.group(1).replace(",", "."))
+            if low <= score <= high:
+                languages.append({"test_type": test_type.value, "score": score})
     if languages:
         found.append("languages")
 

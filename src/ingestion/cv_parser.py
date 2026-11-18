@@ -56,7 +56,8 @@ def _normalize_heading(line: str) -> str:
 SECTION_ROOTS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
     ("organization", ("organisasi", "organization", "organisation", "kepanitiaan", "volunteer", "relawan")),
     ("award", ("award", "achievement", "prestasi", "penghargaan", "honor")),
-    ("certificate", ("certif", "sertifik", "license", "lisensi", "pelatihan", "training", "course", "kursus")),
+    ("certificate", ("certif", "sertifik", "license", "lisensi", "pelatihan", "training", "course", "kursus",
+                     "seminar", "workshop")),
     ("language", ("language", "bahasa")),
     ("project", ("project", "proyek", "projek", "portfolio", "portofolio")),
     ("experience", ("experience", "pengalaman", "employment", "pekerjaan", "career", "karir", "karier",
@@ -69,10 +70,19 @@ SECTION_ROOTS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
 )
 
 
+HEADING_FILLER = {
+    "and", "dan", "of", "the", "my", "saya", "di", "in", "other", "lainnya", "lain", "riwayat", "history",
+    "professional", "profesional", "work", "kerja", "formal", "informal", "non", "technical", "teknis",
+    "hard", "soft", "key", "core", "additional", "tambahan", "relevant", "relevan", "background", "latar",
+    "belakang", "personal", "pribadi", "highlights", "utama", "related", "terkait", "list", "daftar",
+    "selected", "pilihan", "&", "data", "diri", "informasi", "information", "me", "info",
+}
+
+
 def section_of_heading(line: str) -> Optional[str]:
     """Nama bagian bila baris adalah judul bagian CV (pendek dan cocok kata kunci)."""
     norm = _normalize_heading(line)
-    if not norm or len(norm.split()) > 5:
+    if not norm or len(norm.split()) > 6:
         return None
     exact = _KEYWORD_TO_SECTION.get(norm)
     if exact:
@@ -83,12 +93,23 @@ def section_of_heading(line: str) -> Optional[str]:
     raw = line.strip()
     is_markdown = raw.startswith("#")
     bare = re.sub(r"^#+\s*", "", raw).rstrip(":").strip()
-    if re.search(r"\d", norm) or len(norm) > 45 or "," in bare or ":" in bare:
+    if re.search(r"\d", norm) or len(norm) > 50 or ":" in bare:
         return None
-    words = [w for w in re.split(r"[\s&/]+", bare) if w]
+    # Koma hanya boleh di judul yang jelas judul (Markdown atau HURUF KAPITAL),
+    # misalnya "SEMINAR, TRAINING & CERTIFICATION"; "Go, Python, SQL" bukan judul.
+    if "," in bare and not (is_markdown or bare.isupper()):
+        return None
+    words = [w for w in re.split(r"[\s&/,]+", bare) if w]
     small = {"and", "of", "dan", "&", "di", "in", "the", "&amp;"}
     looks_like_title = bare.isupper() or all(w[:1].isupper() or w.lower() in small for w in words)
     if not (is_markdown or looks_like_title):
+        return None
+    # Setiap kata harus kata judul (akar bagian atau kata pelengkap). Baris seperti
+    # "INTERNSHIP IN TELKOM INDONESIA" memuat nama perusahaan, jadi bukan judul.
+    all_roots = [root for _, roots in SECTION_ROOTS for root in roots]
+    for word in norm.split():
+        if word in HEADING_FILLER or any(root in word for root in all_roots):
+            continue
         return None
     for section, roots in SECTION_ROOTS:
         if any(root in norm for root in roots):

@@ -43,6 +43,8 @@ PROMPT_VERSION = "ekstraksi-cv-v1"
 EXTRACT_TIMEOUT_SECONDS = 45.0
 
 # Nama bagian dari `split_sections` -> kunci potongan teks yang dikirim
+LANGUAGE_TEST_LINE = re.compile(r"\b(?:toefl|ielts|toeic)\b", re.IGNORECASE)
+
 SECTION_MAP = {
     "experience": "pengalaman",
     "education": "pendidikan",
@@ -356,6 +358,14 @@ async def extract_with_genai(
     """Memperbarui draf dengan hasil model. Gagal = draf pembaca kode apa adanya."""
     name_terms = (draft.get("full_name") or "").split()
     targeted = {SECTION_MAP[k]: v for k, v in cv_sections.items() if k in SECTION_MAP}
+    # Baris skor tes bahasa bisa berada di bagian yang tidak dikirim (misalnya
+    # "Seminar & Training" yang tergabung ke organisasi); kirim barisnya saja.
+    language_lines = [
+        ln for k, v in cv_sections.items() if k not in SECTION_MAP and k != "contact"
+        for ln in v.splitlines() if LANGUAGE_TEST_LINE.search(ln)
+    ]
+    if targeted and language_lines:
+        targeted["bahasa"] = "\n".join(filter(None, [targeted.get("bahasa", ""), *language_lines]))
     if targeted:
         state = build_cv_text_state(targeted, remove_terms=name_terms)
     else:

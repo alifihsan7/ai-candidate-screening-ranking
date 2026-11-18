@@ -305,3 +305,43 @@ def test_missing_fields_are_listed_for_applicant():
         "uraian pekerjaan (2 dari 2 pengalaman)",
         "gaji yang diharapkan",
     ]
+
+
+@pytest.mark.parametrize(
+    "line,expected",
+    [
+        ("• 2024 – TOEFL-ITP with 547 score by ETS", ("TOEFL_ITP", 547.0)),
+        ("TOEFL ITP (2022): 550", ("TOEFL_ITP", 550.0)),
+        ("TOEFL iBT 95", ("TOEFL_IBT", 95.0)),
+        ("IELTS Academic overall 6.5", ("IELTS", 6.5)),
+        ("TOEIC score of 785 (2022)", ("TOEIC", 785.0)),
+        ("TOEFL Prediction 2023", None),
+    ],
+)
+def test_language_scores_in_varied_wording(line, expected):
+    languages = parse_cv_text_to_draft_form(line, application_id="", vacancy_id="VAC-BE-01")["languages"]
+    if expected is None:
+        assert languages == []
+    else:
+        assert (languages[0]["test_type"], languages[0]["score"]) == expected
+
+
+def test_comma_heading_in_caps_starts_a_section():
+    from src.ingestion.cv_parser import section_of_heading
+
+    assert section_of_heading("SEMINAR, TRAINING & CERTIFICATION") == "certificate"
+    assert section_of_heading("Go, Python, SQL") is None
+    assert section_of_heading("Leadership, Teamwork") is None
+
+
+def test_language_line_in_unsent_section_still_reaches_model():
+    text = (
+        "Pengalaman Kerja\nData Analyst, PT Lintas Data Nusantara\nJan 2024 - Present\n"
+        "Pengalaman Organisasi\nKetua Panitia Dies Natalis 2019\n• 2024 – TOEFL-ITP with 547 score by ETS\n"
+    )
+    llm = FakeLlm(answer={**GOOD_ANSWER, "bahasa": [{"jenis_tes": "TOEFL_ITP", "skor": 547}]})
+    draft = _extract(llm, text=text)
+    sent = json.loads(json.loads(llm.requests[0].content)["messages"][1]["content"])
+    assert "TOEFL-ITP with 547" in sent["bahasa"]
+    assert "Ketua Panitia" not in json.dumps(sent)
+    assert draft["languages"] == [{"test_type": "TOEFL_ITP", "score": 547.0}]
