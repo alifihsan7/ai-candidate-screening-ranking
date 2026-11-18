@@ -5,6 +5,7 @@ import {
   createVacancy,
   fetchAdminVacancies,
   reassessAllForVacancy,
+  updateCampusTiers,
   updateVacancy,
 } from '../../services/api';
 import { TagInput } from '../ui/TagInput';
@@ -155,9 +156,11 @@ const sectionClass = 'p-5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-
 
 interface AdminVacanciesProps {
   onVacanciesChanged: () => void;
+  // Rule Bagian 4.3: HR hanya mengisi tier kampus; persyaratan lain dan bobot hanya admin
+  canEditAll: boolean;
 }
 
-export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChanged }) => {
+export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChanged, canEditAll }) => {
   const [rows, setRows] = useState<AdminVacancyView[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ draft: Draft; isNew: boolean } | null>(null);
@@ -195,21 +198,31 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
     e.preventDefault();
     if (!editing) return;
     const { draft, isNew } = editing;
-    if (weightTotal(draft) !== 100) {
+    if (canEditAll && weightTotal(draft) !== 100) {
       setFormError('Total bobot empat kriteria harus 100%.');
       return;
     }
-    if (draft.key_competencies.length === 0) {
+    if (canEditAll && draft.key_competencies.length === 0) {
       setFormError('Isi minimal satu kompetensi kunci.');
       return;
     }
     setSaving(true);
     setFormError(null);
     try {
-      const result = isNew
-        ? await createVacancy(toInput(draft))
-        : await updateVacancy(draft.vacancy_id, toInput(draft));
-      const parts = [`Lowongan ${result.vacancy.position_title} disimpan.`];
+      const result = !canEditAll
+        ? await updateCampusTiers(draft.vacancy_id, {
+            tier_1_institutions: draft.tier_1,
+            tier_2_institutions: draft.tier_2,
+            tier_3_institutions: draft.tier_3,
+          })
+        : isNew
+          ? await createVacancy(toInput(draft))
+          : await updateVacancy(draft.vacancy_id, toInput(draft));
+      const parts = [
+        canEditAll
+          ? `Lowongan ${result.vacancy.position_title} disimpan.`
+          : `Tier kampus ${result.vacancy.position_title} disimpan.`,
+      ];
       if (result.marked_stale > 0) {
         parts.push(`${result.marked_stale} skor kandidat ditandai usang karena persyaratan berubah.`);
       }
@@ -254,13 +267,14 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
               <span>Kembali ke daftar lowongan</span>
             </button>
             <h1 className="text-xl font-bold text-[#13221C]">
-              {editing.isNew ? 'Lowongan baru' : `Ubah lowongan ${d.vacancy_id}`}
+              {editing.isNew ? 'Lowongan baru' : canEditAll ? `Ubah lowongan ${d.vacancy_id}` : `${d.position_title} (${d.vacancy_id})`}
             </h1>
           </div>
-          <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#2D4439]">
+          <label className={`inline-flex items-center gap-2 text-xs font-semibold text-[#2D4439] ${canEditAll ? '' : 'opacity-60'}`}>
             <input
               type="checkbox"
               checked={d.is_open}
+              disabled={!canEditAll}
               onChange={(e) => update({ is_open: e.target.checked })}
               className="w-4 h-4"
             />
@@ -268,6 +282,14 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
           </label>
         </div>
 
+        {!canEditAll && (
+          <p className="p-3 rounded-lg border border-[#BBE5CD] bg-[#EBF6EF] text-xs text-[#124B2E]">
+            Akun HR bisa mengubah Target Pendidikan (tier kampus) di bagian bawah. Persyaratan lain dan bobot hanya bisa
+            diubah admin.
+          </p>
+        )}
+
+        <fieldset disabled={!canEditAll} className="space-y-6 min-w-0 disabled:opacity-70">
         <section className={sectionClass}>
           <h2 className="text-sm font-bold text-[#13221C]">Posisi</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -365,6 +387,7 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
             </div>
           )}
         </section>
+        </fieldset>
 
         <section className={sectionClass}>
           <h2 className="text-sm font-bold text-[#13221C]">Target Pendidikan (tier kampus)</h2>
@@ -392,13 +415,15 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
           <button type="button" onClick={() => setEditing(null)} className="px-4 py-2 rounded-lg bg-[#EBF1EE] text-[#2D4439] text-xs font-semibold">
             Batal
           </button>
-          <button
-            type="submit"
-            disabled={saving || total !== 100}
-            className="px-6 py-2.5 rounded-lg bg-[#1B4938] hover:bg-[#265B46] text-white text-xs font-bold disabled:opacity-50"
-          >
-            {saving ? 'Menyimpan…' : 'Simpan lowongan'}
-          </button>
+          {(canEditAll || !d.is_program_vacancy) && (
+            <button
+              type="submit"
+              disabled={saving || (canEditAll && total !== 100)}
+              className="px-6 py-2.5 rounded-lg bg-[#1B4938] hover:bg-[#265B46] text-white text-xs font-bold disabled:opacity-50"
+            >
+              {saving ? 'Menyimpan…' : canEditAll ? 'Simpan lowongan' : 'Simpan tier kampus'}
+            </button>
+          )}
         </div>
       </form>
     );
@@ -408,9 +433,14 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#D5DFD9] pb-3">
         <div>
-          <h1 className="text-xl font-bold text-[#13221C]">Kelola Lowongan</h1>
-          <p className="text-xs text-[#385145]">Persyaratan, bobot kriteria, dan tier kampus per posisi.</p>
+          <h1 className="text-xl font-bold text-[#13221C]">{canEditAll ? 'Kelola Lowongan' : 'Lowongan'}</h1>
+          <p className="text-xs text-[#385145]">
+            {canEditAll
+              ? 'Persyaratan, bobot kriteria, dan tier kampus per posisi.'
+              : 'Atur tier kampus per posisi. Persyaratan lain dan bobot diatur admin.'}
+          </p>
         </div>
+        {canEditAll && (
         <button
           type="button"
           onClick={() => {
@@ -423,6 +453,7 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
           <Plus className="w-4 h-4" />
           <span>Tambah lowongan</span>
         </button>
+        )}
       </div>
 
       {notice && (
@@ -518,11 +549,11 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
                           setFormError(null);
                           setEditing({ draft: toDraft(v, sort_order), isNew: false });
                         }}
-                        aria-label={`Ubah ${v.position_title}`}
+                        aria-label={`${canEditAll ? 'Ubah' : v.is_program_vacancy ? 'Lihat' : 'Atur tier kampus'} ${v.position_title}`}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D5DFD9] text-xs font-semibold text-[#2D4439]"
                       >
                         <Pencil className="w-3.5 h-3.5" />
-                        <span>Ubah</span>
+                        <span>{canEditAll ? 'Ubah' : v.is_program_vacancy ? 'Lihat' : 'Atur tier'}</span>
                       </button>
                     </div>
                   </td>

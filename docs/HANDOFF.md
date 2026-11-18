@@ -13,7 +13,7 @@ Status di branch `claude/sleepy-goldberg-nghh76`, yang sudah ter-deploy di produ
 | Data pribadi | Hanya data dari daftar izin yang dikirim ke Jev/Gemini. Kontak dienkripsi di database, dan setiap pembukaan kontak oleh HR dicatat |
 | Login | HR dan admin; akun dibuat lewat `python -m src.cli create-user` |
 | Portal | Halaman depan memilih pelamar atau HR/admin. Pelamar wajib punya akun untuk membaca CV dan mengirim lamaran; akunnya terpisah dari akun HR. Di "Lamaran Saya" pelamar hanya melihat posisi dan tahap, tanpa skor |
-| Admin | Kelola lowongan (bobot wajib 100%, tier kampus, opsi program, buka/tutup) dan daftar kampus |
+| Admin | Kelola lowongan (bobot wajib 100%, tier kampus, opsi program, buka/tutup) dan daftar kampus. Akun HR boleh membuka menu Lowongan dan hanya mengubah tier kampus (Rule 4.3) |
 | Tampilan | Bahasa umum, tanpa klaim keliru; sudah diaudit dengan panduan antislop |
 
 ## Setting production (`.env`, isi tidak di-commit)
@@ -31,7 +31,6 @@ Status di branch `claude/sleepy-goldberg-nghh76`, yang sudah ter-deploy di produ
 
 | Pekerjaan | Butuh keputusan? |
 | :--- | :--- |
-| Beri akun HR akses mengisi tier kampus (Rule Bagian 4); bobot tetap hanya admin | Tidak |
 | Label pendidikan "D4/S1" menjadi "S1" dan hapus S3 | Ya: lulusan D4 jadi tidak punya pilihan |
 | Impor daftar kampus resmi (baru 45 kampus) | Menunggu file daftar kampus |
 | Hapus mesin penilaian lama (`SCORING_ENGINE` selain `jev`) | Ya, bergantung pada K-06 |

@@ -5,6 +5,7 @@ import type {
   AuthUser,
   VacancyInput,
   VacancySaveResult,
+  CampusTierConfig,
   CandidateDigitalForm,
   CandidateScoreDossier,
   JobPositionRequirement,
@@ -265,6 +266,17 @@ export async function importCampuses(csv: string): Promise<{ added: number; upda
 export async function fetchAdminVacancies(): Promise<AdminVacancyView[]> {
   const res = await fetch(`${API_BASE}/admin/vacancies`);
   if (!res.ok) await failure(res, 'Gagal memuat lowongan');
+  return await res.json();
+}
+
+// Rule Bagian 4.3: HR (dan admin) mengubah tier kampus saja; bobot dan persyaratan lain tidak ikut
+export async function updateCampusTiers(vacancyId: string, tiers: CampusTierConfig): Promise<VacancySaveResult> {
+  const res = await fetch(`${API_BASE}/admin/vacancies/${encodeURIComponent(vacancyId)}/campus-tiers`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(tiers),
+  });
+  if (!res.ok) await failureWithValidation(res, 'Gagal menyimpan tier kampus');
   return await res.json();
 }
 

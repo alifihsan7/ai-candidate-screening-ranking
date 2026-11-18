@@ -41,10 +41,68 @@ def vacancy(**overrides) -> dict:
 def test_admin_endpoints_need_admin_role():
     anon = TestClient(app)
     assert anon.get("/api/v1/admin/vacancies").status_code == 401
+    assert anon.put("/api/v1/admin/vacancies/VAC-BE-01/campus-tiers", json={}).status_code == 401
     hr = TestClient(app)
     login_as_hr(hr)
-    assert hr.get("/api/v1/admin/vacancies").status_code == 403
+    # Rule 4.3: HR boleh melihat lowongan, tetapi bobot dan persyaratan hanya admin
+    assert hr.get("/api/v1/admin/vacancies").status_code == 200
     assert hr.post("/api/v1/admin/vacancies", json=vacancy()).status_code == 403
+    assert hr.put("/api/v1/admin/vacancies/VAC-BE-01", json=vacancy()).status_code == 403
+    assert hr.get("/api/v1/admin/campuses").status_code == 403
+
+
+def test_hr_sets_campus_tiers_only():
+    admin = admin_client()
+    vid = admin.post("/api/v1/admin/vacancies", json=vacancy()).json()["vacancy"]["vacancy_id"]
+    hr = TestClient(app)
+    login_as_hr(hr)
+    res = hr.put(
+        f"/api/v1/admin/vacancies/{vid}/campus-tiers",
+        json={
+            "tier_1_institutions": ["Universitas Indonesia", " Universitas Indonesia ", ""],
+            "tier_2_institutions": ["Universitas Telkom"],
+            # Kolom lain diabaikan: endpoint ini hanya mengubah tier
+            "weights": {"weight_skills": 1.0},
+        },
+    )
+    assert res.status_code == 200, res.text
+    saved = res.json()["vacancy"]
+    assert saved["campus_tiers"]["tier_1_institutions"] == ["Universitas Indonesia"]
+    assert saved["campus_tiers"]["tier_2_institutions"] == ["Universitas Telkom"]
+    assert saved["campus_tiers"]["tier_3_institutions"] == []
+    assert saved["weights"]["weight_skills"] == 0.5
+    assert saved["key_competencies"] == ["Selenium", "SQL"]
+
+
+def test_hr_cannot_set_tiers_on_program_vacancy_or_missing_one():
+    hr = TestClient(app)
+    login_as_hr(hr)
+    assert hr.put("/api/v1/admin/vacancies/VAC-MT-IT-04/campus-tiers", json={}).status_code == 422
+    assert hr.put("/api/v1/admin/vacancies/TIDAK-ADA/campus-tiers", json={}).status_code == 404
+
+
+def test_tier_change_by_hr_marks_scores_stale():
+    admin = admin_client()
+    vid = admin.post("/api/v1/admin/vacancies", json=vacancy()).json()["vacancy"]["vacancy_id"]
+    applicant = TestClient(app)
+    login_as_applicant(applicant)
+    form = {
+        "vacancy_id": vid,
+        "full_name": "Kandidat Uji Tier",
+        "educations": [{"institution_name": "Universitas Indonesia", "degree_level": "D4/S1", "major": "Teknik Informatika", "gpa": 3.4, "graduation_year": 2021}],
+        "skills": ["SQL"],
+        "preference": {"expected_salary": 10_000_000, "current_domicile": "Bandung"},
+    }
+    app_id = applicant.post("/api/v1/candidates/submit", json=form).json()["application_id"]
+    hr = TestClient(app)
+    login_as_hr(hr)
+    tiers = {"tier_1_institutions": ["Universitas Indonesia"]}
+    first = hr.put(f"/api/v1/admin/vacancies/{vid}/campus-tiers", json=tiers).json()
+    assert first["marked_stale"] == 1
+    assert hr.get(f"/api/v1/dossiers/{app_id}").json()["is_stale"] is True
+    # Isi tier yang sama tidak menandai ulang
+    assert hr.put(f"/api/v1/admin/vacancies/{vid}/campus-tiers", json=tiers).json()["marked_stale"] == 0
+    assert hr.post(f"/api/v1/admin/vacancies/{vid}/reassess-all").json()["reassessed"] == 1
 
 
 def test_create_vacancy_with_generated_id_and_list_it():

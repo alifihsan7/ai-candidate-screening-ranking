@@ -13,7 +13,7 @@ Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Te
 
 | No | Aturan | Sistem sekarang | Status |
 | :-- | :--- | :--- | :--: |
-| 1.1 | Unggah CV opsional, format PDF atau Word | Lamaran bisa dikirim tanpa CV. PDF dan .docx diterima. Pemilih file masih menawarkan .doc, tetapi server menolaknya | ⚠️ |
+| 1.1 | Unggah CV opsional, format PDF atau Word | Lamaran bisa dikirim tanpa CV. PDF dan .docx diterima; pemilih file hanya menawarkan keduanya. Berkas .doc lama ditolak server dengan pesan untuk menyimpan ulang sebagai .docx atau PDF | ✅ |
 | 1.2a | CV dibaca dan formulir terisi otomatis: data diri, pendidikan, pengalaman, keahlian, bahasa | Docling membaca berkas dan memecah bagian. Data diri diambil kode di server. Pendidikan, pengalaman, proyek, keahlian, dan bahasa disusun Gemini dari bagian CV tanpa nama dan kontak; setiap nilai wajib ada di teks CV. Bila Gemini gagal, dipakai pembaca kode. Jev memeriksa apakah tiap entri pengalaman benar pekerjaan. Isian yang tidak terbaca dibiarkan kosong, tidak dikarang | ✅ |
 | 1.2b | CV scan atau gambar tidak dapat dibaca; kandidat mengisi manual | CV gambar tetap dibaca dengan OCR (Docling + Tesseract). Ini keputusan pemilik produk, 15 November 2026. Kandidat diberi catatan untuk memeriksa ejaan dan angka | ⚠️ disengaja |
 | 1.3 | Kandidat meninjau dan mengubah isian sebelum mengirim | Ada | ✅ |
@@ -49,7 +49,7 @@ Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Te
 | :-- | :--- | :--- | :--: |
 | 4.1 | Nama kampus diambil dari riwayat pendidikan pelamar | Ada | ✅ |
 | 4.2 | Kampus dinilai hanya pada lowongan reguler yang daftar Tier 1–3-nya diisi | Sesuai. Di luar itu nama kampus tidak dikirim ke Jev | ✅ |
-| 4.3 | **HR** mengisi daftar tier di menu Lowongan > Target Pendidikan | Menunya ada, tetapi hanya akun admin yang bisa membukanya | ⚠️ |
+| 4.3 | **HR** mengisi daftar tier di menu Lowongan > Target Pendidikan | Akun HR membuka menu Lowongan dan hanya bisa mengubah Target Pendidikan; bobot dan persyaratan lain terkunci, tetap hanya admin. Perubahan tier menandai skor kandidat usang, dan HR bisa menilai ulang lowongan itu | ✅ |
 | 4.4 | Tier 1 tertinggi, lalu Tier 2, lalu Tier 3; kampus di luar daftar mendapat nilai dasar | Instruksi ke Jev mengikuti teks aturan | ✅ |
 | 4.5 | Daftar tier kosong = nama kampus tidak berpengaruh | Sesuai | ✅ |
 | 4.6 | Pencocokan nama atau singkatan kampus dilakukan AI, tanpa aturan tetap | Jev yang mencocokkan | ✅ |
@@ -88,8 +88,6 @@ Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Te
 
 | Poin | Pekerjaan | Butuh keputusan? |
 | :-- | :--- | :--- |
-| 1.1 | Hapus .doc dari pemilih file | Tidak |
-| 4.3 | Beri akun HR akses mengisi tier kampus; bobot tetap hanya admin | Tidak |
 | 3.1 | Ubah "D4/S1" menjadi "S1" dan hapus S3 | Ya: lulusan D4 jadi tidak punya pilihan |
 | 4.7 | Impor daftar kampus resmi | Menunggu file daftar kampus |
 | 2.6 | Hapus mesin rumus lama | Ya: bergantung pada izin pengiriman data ke TypeSafe (K-06) |

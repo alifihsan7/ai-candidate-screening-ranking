@@ -78,7 +78,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </button>
 
-            {hrUser?.role === 'admin' && (
+            {hrUser && (
               <button
                 type="button"
                 onClick={() => onSelectPortal('admin')}
@@ -89,7 +89,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }`}
               >
                 <Settings className="w-3.5 h-3.5" />
-                <span>Kelola Lowongan</span>
+                <span>{hrUser.role === 'admin' ? 'Kelola Lowongan' : 'Lowongan'}</span>
               </button>
             )}
           </nav>

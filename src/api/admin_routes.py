@@ -3,7 +3,10 @@ Menu admin lowongan (Rule Screening Bagian 2-4).
 
 Admin mengatur persyaratan per posisi, bobot empat kriteria (total wajib
 100%), daftar kampus per tier ("Target Pendidikan"), dan opsi posisi program.
-Hanya akun berperan admin yang bisa memakai endpoint ini.
+Hampir semua endpoint hanya untuk admin. Pengecualian (Rule Bagian 4.3: HR mengisi
+tier kampus): akun HR boleh melihat daftar lowongan, mengubah Target Pendidikan
+lewat endpoint khusus tier, dan menilai ulang kandidat satu lowongan. Bobot dan
+persyaratan lain tetap hanya admin.
 """
 
 from __future__ import annotations
@@ -16,9 +19,9 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from src.api.routes import reassess
-from src.auth.routes import require_admin
+from src.auth.routes import require_admin, require_hr
 from src.auth.store import User
-from src.domain.schemas import CandidateScoreDossier, JobPositionRequirement
+from src.domain.schemas import CampusTierConfig, CandidateScoreDossier, JobPositionRequirement
 from src.storage.campuses import Campus, campus_store, parse_campus_csv
 from src.storage.repository import dossier_repo, vacancy_repo
 
@@ -91,7 +94,7 @@ def _to_requirement(payload: VacancyInput, vacancy_id: str) -> JobPositionRequir
 
 
 @router.get("/vacancies", response_model=List[VacancyAdminView])
-def admin_list_vacancies(user: User = Depends(require_admin)) -> List[VacancyAdminView]:
+def admin_list_vacancies(user: User = Depends(require_hr)) -> List[VacancyAdminView]:
     dossiers = dossier_repo.list_all_dossiers()
     views = []
     for vacancy in vacancy_repo.list_all():
@@ -130,21 +133,46 @@ def admin_update_vacancy(vacancy_id: str, payload: VacancyInput, user: User = De
     vacancy = _to_requirement(payload, vacancy_id)
     vacancy_repo.save(vacancy, sort_order=payload.sort_order)
 
-    # Persyaratan atau bobot berubah: skor kandidat yang sudah ada dihitung dengan
-    # persyaratan lama, jadi ditandai usang sampai dinilai ulang.
     changed = current.model_dump(exclude={"is_open"}) != vacancy.model_dump(exclude={"is_open"})
-    marked = 0
-    if changed:
-        for dossier in _dossiers_for(vacancy_id):
-            if dossier.final_score is not None and not dossier.is_stale:
-                dossier_repo.save_dossier(dossier.model_copy(update={"is_stale": True}))
-                marked += 1
+    marked = _mark_stale(vacancy_id) if changed else 0
     return SaveResult(vacancy=vacancy, warnings=bias_warnings(vacancy), marked_stale=marked)
+
+
+@router.put("/vacancies/{vacancy_id}/campus-tiers", response_model=SaveResult)
+def hr_update_campus_tiers(
+    vacancy_id: str, tiers: CampusTierConfig, user: User = Depends(require_hr)
+) -> SaveResult:
+    """Rule Bagian 4.3: HR mengisi daftar tier. Hanya campus_tiers yang berubah."""
+    current = vacancy_repo.get_by_id(vacancy_id)
+    if not current:
+        raise HTTPException(status_code=404, detail="Lowongan tidak ditemukan.")
+    if current.is_program_vacancy:
+        raise HTTPException(status_code=422, detail="Lowongan program tidak memakai tier kampus.")
+    cleaned = CampusTierConfig(
+        **{
+            field: list(dict.fromkeys(name.strip() for name in names if name.strip()))
+            for field, names in tiers.model_dump().items()
+        }
+    )
+    vacancy = current.model_copy(update={"campus_tiers": cleaned})
+    vacancy_repo.save(vacancy)
+    marked = _mark_stale(vacancy_id) if cleaned != current.campus_tiers else 0
+    return SaveResult(vacancy=vacancy, warnings=[], marked_stale=marked)
+
+
+def _mark_stale(vacancy_id: str) -> int:
+    """Persyaratan berubah: skor yang ada dihitung dengan persyaratan lama, jadi ditandai usang sampai dinilai ulang."""
+    marked = 0
+    for dossier in _dossiers_for(vacancy_id):
+        if dossier.final_score is not None and not dossier.is_stale:
+            dossier_repo.save_dossier(dossier.model_copy(update={"is_stale": True}))
+            marked += 1
+    return marked
 
 
 @router.post("/vacancies/{vacancy_id}/reassess-all", response_model=ReassessAllResult)
 def admin_reassess_all(
-    vacancy_id: str, background_tasks: BackgroundTasks, user: User = Depends(require_admin)
+    vacancy_id: str, background_tasks: BackgroundTasks, user: User = Depends(require_hr)
 ) -> ReassessAllResult:
     if not vacancy_repo.get_by_id(vacancy_id):
         raise HTTPException(status_code=404, detail="Lowongan tidak ditemukan.")

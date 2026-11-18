@@ -283,6 +283,29 @@ test.describe('Rekrutmen TIG - E2E', () => {
     await expect(campus).toHaveValue('Politeknik Uji Saran E2E');
   });
 
+  test('TC-09: HR sets campus tiers but cannot change weights (Rule 4.3)', async ({ page }) => {
+    await loginHr(page);
+    await expect(page.getByRole('button', { name: 'Kelola Lowongan' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Lowongan', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Lowongan', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Tambah lowongan' })).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: 'Daftar Kampus' })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Atur tier kampus Junior Data Analyst' }).click();
+    await expect(page.getByLabel('Keahlian & Kompetensi (%)')).toBeDisabled();
+    await expect(page.getByLabel('Nama posisi *')).toBeDisabled();
+
+    const tier1 = page.getByLabel(/^Tier 1/);
+    await tier1.fill('Universitas Tier Uji E2E');
+    await tier1.press('Enter');
+    await page.getByRole('button', { name: 'Simpan tier kampus' }).click();
+    await expect(page.getByText('Tier kampus Junior Data Analyst disimpan.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Atur tier kampus Junior Data Analyst' }).click();
+    await expect(page.getByText('Universitas Tier Uji E2E')).toBeVisible();
+    await expect(page.getByLabel('Keahlian & Kompetensi (%)')).toHaveValue('40');
+  });
+
   test('TC-PORTAL: front page offers applicant and HR/admin entrances', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('button', { name: /Saya Pelamar/ })).toBeVisible();
