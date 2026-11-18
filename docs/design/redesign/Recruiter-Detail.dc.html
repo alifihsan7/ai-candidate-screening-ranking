@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Recruiter – Detail kandidat</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2563EB}a:hover{color:#1D4ED8}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes gauge{from{stroke-dashoffset:415}to{stroke-dashoffset:50}}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(96,165,250,.7)}100%{box-shadow:0 0 0 12px rgba(96,165,250,0)}}
+@keyframes drift{0%,100%{transform:translate(0,0)}50%{transform:translate(50px,40px)}}
+@keyframes twinkle{0%,100%{opacity:.5;transform:scale(.9)}50%{opacity:1;transform:scale(1.1)}}
+.rv{opacity:0;animation:fadeUp .6s cubic-bezier(.2,.7,.2,1) forwards}
+.d1{animation-delay:.05s}.d2{animation-delay:.12s}.d3{animation-delay:.2s}.d4{animation-delay:.28s}.d5{animation-delay:.36s}.d6{animation-delay:.44s}
+.gauge{stroke-dasharray:415;stroke-dashoffset:415;animation:gauge 1.6s .3s cubic-bezier(.2,.7,.2,1) forwards}
+.bar{transform-origin:left;animation:grow 1s cubic-bezier(.2,.7,.2,1) both}
+.now{animation:pulse 1.8s ease-out infinite}
+.ai{animation:twinkle 2.4s ease-in-out infinite}
+.card{transition:box-shadow .3s,border-color .3s}
+.card:hover{border-color:#BFDBFE;box-shadow:0 18px 36px -24px rgba(15,23,42,.4)}
+.btn{transition:transform .2s,box-shadow .2s}
+.btn:hover{transform:translateY(-1px);box-shadow:0 12px 26px -10px rgba(37,99,235,.7)}
+.blur{filter:blur(5px);user-select:none}
+@media (prefers-reduced-motion: reduce){.rv,.gauge,.bar,.now,.ai,.glow{animation:none;opacity:1;transform:none;stroke-dashoffset:50}.card,.btn{transition:none}}
+</style>
+</helmet>
+<div style="min-height: 1560px; background: #F6F8FB; color: #0F172A; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column">
+  <section style="position: relative; overflow: hidden; background: #0B1220; color: #FFFFFF">
+    <div class="glow" aria-hidden="true" style="position: absolute; width: 520px; height: 520px; border-radius: 50%; background: #10B981; filter: blur(110px); opacity: .25; top: -240px; left: 20%; animation: drift 20s ease-in-out infinite"></div>
+    <div aria-hidden="true" style="position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px); background-size: 40px 40px"></div>
+
+    <header style="position: relative; max-width: 1280px; margin: 0 auto; padding: 16px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px">
+      <a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #FFFFFF">
+        <span style="width: 36px; height: 36px; border-radius: 10px; background: #FFFFFF; color: #0B1220; display: flex; align-items: center; justify-content: center; font: 800 16px 'Plus Jakarta Sans', sans-serif">T</span>
+        <span style="display: flex; flex-direction: column">
+          <span style="font: 700 16px 'Plus Jakarta Sans', sans-serif">Rekrutmen TIG</span>
+          <span style="font-size: 13px; color: #94A3B8">Portal Recruiter</span>
+        </span>
+      </a>
+      <nav aria-label="Menu Recruiter" style="display: flex; gap: 4px; padding: 4px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 12px">
+        <a href="Recruiter-Kandidat.dc.html" aria-current="page" style="padding: 9px 14px; border-radius: 9px; font-size: 15px; font-weight: 600; text-decoration: none; color: #0B1220; background: #FFFFFF">Daftar kandidat</a>
+        <a href="#" style="padding: 9px 14px; border-radius: 9px; font-size: 15px; font-weight: 500; text-decoration: none; color: #CBD5E1">Kelola lowongan</a>
+      </nav>
+      <div style="display: flex; align-items: center; gap: 12px">
+        <span aria-hidden="true" style="width: 36px; height: 36px; border-radius: 50%; background: #334155; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px">DL</span>
+        <span style="font-size: 15px; color: #E2E8F0">Dewi Lestari</span>
+      </div>
+    </header>
+
+    <div style="position: relative; max-width: 1280px; margin: 0 auto; padding: 16px 24px 48px; display: flex; flex-direction: column; gap: 28px">
+      <nav class="rv d1" aria-label="Lokasi halaman" style="font-size: 14px; color: #94A3B8"><a href="Recruiter-Kandidat.dc.html" style="color: #BFDBFE">Daftar kandidat</a> <span aria-hidden="true">/</span> APP-7Q2K9M</nav>
+      <div style="display: flex; flex-wrap: wrap; gap: 32px; align-items: center; justify-content: space-between">
+        <div style="display: flex; flex-direction: column; gap: 12px; flex: 1 1 420px">
+          <h1 class="rv d2" style="margin: 0; font: 800 40px/1.1 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.02em">Backend Developer</h1>
+          <p class="rv d3" style="margin: 0; font-size: 15px; color: #CBD5E1"><span style="font-family: ui-monospace, Menlo, monospace">APP-7Q2K9M</span> · Dikirim 12 November 2026</p>
+          <div class="rv d3" style="display: flex; flex-wrap: wrap; gap: 8px">
+            <span style="padding: 6px 12px; border-radius: 999px; background: rgba(16,185,129,.18); color: #6EE7B7; font-size: 13px; font-weight: 600; border: 1px solid rgba(110,231,183,.3)">Kategori tinggi</span>
+            <span style="padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.08); color: #E2E8F0; font-size: 13px; font-weight: 600; border: 1px solid rgba(255,255,255,.16)">Tier kampus 1</span>
+            <span style="padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.08); color: #E2E8F0; font-size: 13px; font-weight: 600; border: 1px solid rgba(255,255,255,.16)">30 bulan pengalaman</span>
+          </div>
+        </div>
+        <div class="rv d2" style="position: relative; width: 156px; height: 156px; flex-shrink: 0">
+          <svg role="img" aria-label="Skor 88 dari 100" width="156" height="156" viewBox="0 0 156 156" style="transform: rotate(-90deg)">
+            <circle cx="78" cy="78" r="66" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="12"></circle>
+            <circle class="gauge" cx="78" cy="78" r="66" fill="none" stroke="#34D399" stroke-width="12" stroke-linecap="round"></circle>
+          </svg>
+          <span aria-hidden="true" style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center">
+            <span style="font: 800 46px/1 'Plus Jakarta Sans', sans-serif">88</span>
+            <span style="font-size: 13px; color: #94A3B8">dari 100</span>
+          </span>
+        </div>
+      </div>
+
+      <ol class="rv d4" aria-label="Tahap seleksi" style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+        <li style="display: flex; flex-direction: column; gap: 10px">
+          <span style="height: 4px; border-radius: 4px; background: #60A5FA"></span>
+          <span style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: #BFDBFE"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>Seleksi</span>
+        </li>
+        <li style="display: flex; flex-direction: column; gap: 10px">
+          <span style="height: 4px; border-radius: 4px; background: #60A5FA"></span>
+          <span style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: #BFDBFE"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>Asesmen</span>
+        </li>
+        <li aria-current="step" style="display: flex; flex-direction: column; gap: 10px">
+          <span style="height: 4px; border-radius: 4px; background: rgba(255,255,255,.15); overflow: hidden"><span class="bar" style="display: block; width: 55%; height: 100%; background: #60A5FA; animation-delay: .6s"></span></span>
+          <span style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: #FFFFFF"><span class="now" style="width: 10px; height: 10px; border-radius: 50%; background: #60A5FA"></span>Interview</span>
+        </li>
+        <li style="display: flex; flex-direction: column; gap: 10px">
+          <span style="height: 4px; border-radius: 4px; background: rgba(255,255,255,.15)"></span>
+          <span style="font-size: 14px; color: #64748B">SPK</span>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <main style="max-width: 1280px; width: 100%; margin: 0 auto; padding: 28px 24px 64px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+    <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+      <section class="card rv d3" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 18px">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center">
+          <h2 style="margin: 0; font: 700 20px 'Plus Jakarta Sans', sans-serif">Ringkasan</h2>
+          <span style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: #F5F3FF; color: #6D28D9; font-size: 13px; font-weight: 600">
+            <svg class="ai" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.8 5.6L19.5 9.4l-5.7 1.8L12 17l-1.8-5.8L4.5 9.4l5.7-1.8z"></path></svg>Ditulis AI, angka tidak diubah
+          </span>
+        </div>
+        <p style="margin: 0; font-size: 17px; line-height: 1.7; color: #334155">Kandidat memenuhi syarat jenjang dan IPK, dengan 30 bulan pengalaman sebagai Backend Engineer. Go, PostgreSQL, dan Docker terbukti dari pengalaman kerja; Redis dan unit testing belum terlihat.</p>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px">
+          <div style="border-radius: 14px; background: #ECFDF5; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+            <h3 style="margin: 0; font-size: 15px; font-weight: 700; color: #047857">Kelebihan</h3>
+            <ul style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 1.5; color: #064E3B">
+              <li>Pengalaman 30 bulan, di atas syarat 24 bulan</li>
+              <li>Go dan PostgreSQL dipakai di layanan produksi</li>
+              <li>IPK 3,54 di atas minimum 3,00</li>
+            </ul>
+          </div>
+          <div style="border-radius: 14px; background: #FEF2F2; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+            <h3 style="margin: 0; font-size: 15px; font-weight: 700; color: #B91C1C">Kekurangan</h3>
+            <ul style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 1.5; color: #7F1D1D">
+              <li>Redis belum terlihat di CV</li>
+              <li>Unit testing tidak disebut</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="card rv d4" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 20px">
+        <h2 style="margin: 0; font: 700 20px 'Plus Jakarta Sans', sans-serif">Rincian skor</h2>
+        <sc-for list="{{subs}}" as="s" hint-placeholder-count="4">
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <div style="display: flex; justify-content: space-between; gap: 12px; font-size: 15px">
+              <span style="font-weight: 600">{{s.label}} <span style="color: #64748B; font-weight: 400">· bobot {{s.weight}}</span></span>
+              <span style="font: 800 17px 'Plus Jakarta Sans', sans-serif; font-variant-numeric: tabular-nums">{{s.score}}</span>
+            </div>
+            <div role="img" aria-label="{{s.aria}}" style="height: 10px; border-radius: 999px; background: #F1F5F9; overflow: hidden">
+              <div class="bar" style="{{s.barStyle}}"></div>
+            </div>
+          </div>
+        </sc-for>
+      </section>
+
+      <section class="card rv d5" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 16px">
+        <h2 style="margin: 0; font: 700 20px 'Plus Jakarta Sans', sans-serif">Kompetensi kunci</h2>
+        <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px">
+          <li style="display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 12px; background: #ECFDF5; color: #065F46; font-size: 15px; font-weight: 600"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>Golang</li>
+          <li style="display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 12px; background: #ECFDF5; color: #065F46; font-size: 15px; font-weight: 600"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>PostgreSQL</li>
+          <li style="display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 12px; background: #ECFDF5; color: #065F46; font-size: 15px; font-weight: 600"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>Docker</li>
+          <li style="display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 12px; background: #F1F5F9; color: #475569; font-size: 15px; font-weight: 600; border: 1px dashed #CBD5E1">Redis · belum terlihat</li>
+        </ul>
+      </section>
+    </div>
+
+    <aside style="flex: 1 1 300px; max-width: 380px; display: flex; flex-direction: column; gap: 24px">
+      <section class="card rv d3" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+        <h2 style="margin: 0; font: 700 18px 'Plus Jakarta Sans', sans-serif">Ubah tahap</h2>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #334155">Tahap berikutnya
+          <select style="height: 46px; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 10px; font: 400 15px Inter, sans-serif; color: #0F172A; background: #FFFFFF"><option>SPK</option></select>
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #334155">Catatan (opsional)
+          <textarea rows="2" style="padding: 10px 14px; border: 1px solid #CBD5E1; border-radius: 10px; font: 400 15px/1.5 Inter, sans-serif; color: #0F172A; resize: vertical"></textarea>
+        </label>
+        <button type="button" class="btn" style="height: 48px; border: 0; border-radius: 12px; background: #2563EB; color: #FFFFFF; font: 600 15px Inter, sans-serif; cursor: pointer">Simpan tahap</button>
+        <ol style="list-style: none; margin: 0; padding: 16px 0 0; border-top: 1px solid #F1F5F9; display: flex; flex-direction: column; gap: 14px">
+          <li style="display: flex; gap: 12px"><span style="width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: #2563EB; flex-shrink: 0"></span><span style="display: flex; flex-direction: column; gap: 2px; font-size: 14px"><span style="font-weight: 600">Asesmen → Interview</span><span style="color: #64748B">Dewi Lestari · 15 Nov 2026</span></span></li>
+          <li style="display: flex; gap: 12px"><span style="width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: #CBD5E1; flex-shrink: 0"></span><span style="display: flex; flex-direction: column; gap: 2px; font-size: 14px"><span style="font-weight: 600">Seleksi → Asesmen</span><span style="color: #64748B">Dewi Lestari · 13 Nov 2026 · Lolos seleksi berkas</span></span></li>
+        </ol>
+      </section>
+
+      <section class="card rv d4" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+        <h2 style="margin: 0; font: 700 18px 'Plus Jakarta Sans', sans-serif">Kontak kandidat</h2>
+        <div aria-hidden="true" class="blur" style="display: flex; flex-direction: column; gap: 6px; font-size: 15px; color: #334155">
+          <span>Nama Kandidat Contoh</span><span>nama@email.com</span><span>0812 0000 0000</span>
+        </div>
+        <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #64748B">Disimpan terpisah dan terenkripsi. Setiap pembukaan kontak dicatat.</p>
+        <button type="button" style="height: 46px; border: 1px solid #CBD5E1; border-radius: 12px; background: #FFFFFF; color: #0F172A; font: 600 15px Inter, sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Buka kontak
+        </button>
+      </section>
+
+      <section class="card rv d5" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font: 700 18px 'Plus Jakarta Sans', sans-serif">Penilaian</h2>
+        <p style="margin: 0; font-size: 14px; line-height: 1.55; color: #475569">Dinilai model AI pada 12 November 2026. Skor bisa sedikit berbeda bila dinilai ulang.</p>
+        <button type="button" style="height: 46px; border: 1px solid #CBD5E1; border-radius: 12px; background: #FFFFFF; color: #0F172A; font: 600 15px Inter, sans-serif; cursor: pointer">Nilai ulang</button>
+      </section>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1560}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const subs = [
+      { label: 'Keahlian', weight: '40%', score: 90, c: '#2563EB' },
+      { label: 'Pengalaman', weight: '35%', score: 92, c: '#2563EB' },
+      { label: 'Pendidikan', weight: '15%', score: 85, c: '#2563EB' },
+      { label: 'Preferensi', weight: '10%', score: 70, c: '#60A5FA' },
+    ];
+    return {
+      subs: subs.map((s, i) => ({
+        ...s,
+        aria: s.label + ' ' + s.score + ' dari 100',
+        barStyle: 'height: 100%; width: ' + s.score + '%; background: ' + s.c + '; border-radius: 999px; animation-delay: ' + (0.5 + i * 0.12) + 's',
+      })),
+    };
+  }
+}
+</script>
+</body>
+</html>

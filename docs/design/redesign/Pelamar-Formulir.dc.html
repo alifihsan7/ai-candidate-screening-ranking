@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Pelamar – Formulir lamaran</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2563EB}a:hover{color:#1D4ED8}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes ringFill{from{stroke-dashoffset:276}to{stroke-dashoffset:55}}
+@keyframes sheen{0%{background-position:-200% 0}100%{background-position:200% 0}}
+@keyframes pulseAmber{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,.35)}50%{box-shadow:0 0 0 6px rgba(245,158,11,0)}}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:none}}
+.rv{opacity:0;animation:fadeUp .7s cubic-bezier(.2,.7,.2,1) forwards}
+.d1{animation-delay:.05s}.d2{animation-delay:.12s}.d3{animation-delay:.2s}.d4{animation-delay:.28s}.d5{animation-delay:.36s}.d6{animation-delay:.44s}.d7{animation-delay:.52s}
+.ring{stroke-dasharray:276;stroke-dashoffset:276;animation:ringFill 1.4s .3s cubic-bezier(.2,.7,.2,1) forwards}
+.cv{background-image:linear-gradient(100deg,#FFFFFF 40%,#DBEAFE 50%,#FFFFFF 60%);background-size:200% 100%;animation:sheen 1.6s .6s ease-out 1 both}
+.miss{animation:pulseAmber 2s ease-in-out infinite}
+.field{transition:border-color .2s,box-shadow .2s}
+.field:focus{outline:none;border-color:#2563EB;box-shadow:0 0 0 4px rgba(37,99,235,.15)}
+.dock{animation:slideUp .6s .4s cubic-bezier(.2,.7,.2,1) both}
+.btn{transition:transform .2s,box-shadow .2s}
+.btn:hover{transform:translateY(-1px);box-shadow:0 12px 26px -10px rgba(37,99,235,.7)}
+.sec{transition:box-shadow .3s,border-color .3s}
+.sec:hover{border-color:#BFDBFE;box-shadow:0 16px 36px -24px rgba(15,23,42,.35)}
+@media (prefers-reduced-motion: reduce){.rv,.ring,.cv,.miss,.dock{animation:none;opacity:1;transform:none;stroke-dashoffset:55}.field,.btn,.sec{transition:none}}
+</style>
+</helmet>
+<div style="min-height: 1760px; background: #F6F8FB; color: #0F172A; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column">
+  <section style="position: relative; overflow: hidden; background: #0B1B3F; color: #FFFFFF">
+    <div aria-hidden="true" style="position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,.1) 1px, transparent 1px); background-size: 24px 24px"></div>
+    <header style="position: relative; max-width: 1200px; margin: 0 auto; padding: 16px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px">
+      <a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #FFFFFF">
+        <span style="width: 36px; height: 36px; border-radius: 10px; background: #FFFFFF; color: #0B1B3F; display: flex; align-items: center; justify-content: center; font: 800 16px 'Plus Jakarta Sans', sans-serif">T</span>
+        <span style="display: flex; flex-direction: column">
+          <span style="font: 700 16px 'Plus Jakarta Sans', sans-serif">Rekrutmen TIG</span>
+          <span style="font-size: 13px; color: #BFDBFE">Portal Pelamar</span>
+        </span>
+      </a>
+      <nav aria-label="Menu pelamar" style="display: flex; gap: 4px; padding: 4px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); border-radius: 12px">
+        <a href="Pelamar-Lowongan.dc.html" aria-current="page" style="padding: 9px 14px; border-radius: 9px; font-size: 15px; font-weight: 600; text-decoration: none; color: #0B1B3F; background: #FFFFFF">Lamar kerja</a>
+        <a href="#" style="padding: 9px 14px; border-radius: 9px; font-size: 15px; font-weight: 500; text-decoration: none; color: #E2E8F0">Lamaran saya</a>
+      </nav>
+      <div style="display: flex; align-items: center; gap: 12px">
+        <span aria-hidden="true" style="width: 36px; height: 36px; border-radius: 50%; background: #3B82F6; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px">RW</span>
+        <span style="font-size: 15px; color: #E2E8F0">Rina Wulandari</span>
+      </div>
+    </header>
+    <div style="position: relative; max-width: 1200px; margin: 0 auto; padding: 24px 24px 72px; display: flex; flex-direction: column; gap: 10px">
+      <p class="rv d1" style="margin: 0; font-size: 14px; color: #BFDBFE">Langkah 3 dari 3 · Backend Developer</p>
+      <h1 class="rv d2" style="margin: 0; font: 800 38px/1.15 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.02em">Tinjau formulir lamaran</h1>
+    </div>
+  </section>
+
+  <main style="position: relative; max-width: 1200px; width: 100%; margin: -40px auto 0; padding: 0 24px 140px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start">
+    <aside class="rv d2" style="flex: 1 1 260px; max-width: 300px; display: flex; flex-direction: column; gap: 16px">
+      <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 12px; box-shadow: 0 16px 36px -24px rgba(15,23,42,.35)">
+        <div style="position: relative; width: 104px; height: 104px">
+          <svg role="img" aria-label="Formulir 80 persen lengkap" width="104" height="104" viewBox="0 0 104 104" style="transform: rotate(-90deg)">
+            <circle cx="52" cy="52" r="44" fill="none" stroke="#E2E8F0" stroke-width="10"></circle>
+            <circle class="ring" cx="52" cy="52" r="44" fill="none" stroke="#2563EB" stroke-width="10" stroke-linecap="round"></circle>
+          </svg>
+          <span aria-hidden="true" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 800 26px 'Plus Jakarta Sans', sans-serif">80%</span>
+        </div>
+        <span style="font-size: 15px; font-weight: 600">Hampir lengkap</span>
+        <span style="font-size: 14px; color: #475569; text-align: center">2 kolom belum ditemukan di CV</span>
+      </div>
+      <nav aria-label="Bagian formulir" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 20px; padding: 8px; display: flex; flex-direction: column">
+        <a href="#diri" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 12px; font-size: 15px; font-weight: 600; text-decoration: none; color: #1D4ED8; background: #EFF6FF">Data diri <span style="font-size: 12px; font-weight: 700; color: #B45309; background: #FEF3C7; padding: 2px 8px; border-radius: 999px">1 kosong</span></a>
+        <a href="#pendidikan" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 12px; font-size: 15px; text-decoration: none; color: #334155">Pendidikan <svg aria-label="lengkap" role="img" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></a>
+        <a href="#pengalaman" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 12px; font-size: 15px; text-decoration: none; color: #334155">Pengalaman kerja <svg aria-label="lengkap" role="img" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></a>
+        <a href="#keahlian" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 12px; font-size: 15px; text-decoration: none; color: #334155">Keahlian dan bahasa <svg aria-label="lengkap" role="img" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></a>
+        <a href="#preferensi" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 12px; font-size: 15px; text-decoration: none; color: #334155">Preferensi kerja <span style="font-size: 12px; font-weight: 700; color: #B45309; background: #FEF3C7; padding: 2px 8px; border-radius: 999px">1 kosong</span></a>
+      </nav>
+    </aside>
+
+    <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+      <div class="rv d3" role="status" style="display: flex; gap: 14px; align-items: center; padding: 18px 20px; border-radius: 16px; background: #FFFFFF; border: 1px solid #E2E8F0; box-shadow: 0 16px 36px -24px rgba(15,23,42,.35)">
+        <span style="width: 40px; height: 40px; border-radius: 12px; background: #EFF6FF; color: #2563EB; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><path d="M14 3v6h6M9 14l2 2 4-4"></path></svg>
+        </span>
+        <span style="font-size: 15px; line-height: 1.5; color: #334155">CV <strong style="color: #0F172A">rina-wulandari.pdf</strong> sudah dibaca. Kolom bertanda <span style="padding: 1px 8px; border-radius: 999px; background: #DBEAFE; color: #1D4ED8; font-size: 12px; font-weight: 700">Dari CV</span> terisi otomatis; yang tidak ditemukan dibiarkan kosong.</span>
+      </div>
+
+      <section id="diri" class="sec rv d4" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 20px">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: baseline">
+          <h2 style="margin: 0; font: 700 21px 'Plus Jakarta Sans', sans-serif">Data diri</h2>
+          <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #475569"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Disimpan terpisah, tidak dinilai</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 20px">
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #334155"><span style="display: flex; justify-content: space-between">Nama lengkap <span style="padding: 1px 8px; border-radius: 999px; background: #DBEAFE; color: #1D4ED8; font-size: 12px; font-weight: 700">Dari CV</span></span>
+            <input class="field cv" type="text" value="Rina Wulandari" style="height: 48px; padding: 0 14px; border: 1px solid #CBD5E1; border-radius: 10px; font: 400 16px Inter, sans-serif; color: #0F172A">
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #334155"><span style="display: flex; justify-content: space-between">Email <span style="padding: 1px 8px; border-radius: 999px; background: #DBEAFE; color: #1D4ED8; font-size: 12px; font-weight: 700">Dari CV</span></span>
+            <input class="field cv" type="email" value="rina.wulandari@contoh.id" style="height: 48px; padding: 0 14px; border: 1px solid #CBD5E1; border-radius: 10px; font: 400 16px Inter, sans-serif; color: #0F172A">
+          </label>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <label for="f-hp" style="font-size: 14px; font-weight: 500; color: #334155">Nomor HP / WhatsApp</label>
+            <input id="f-hp" class="field miss" type="tel" placeholder="08xxxxxxxxxx" aria-describedby="f-hp-hint" style="height: 48px; padding: 0 14px; border: 1px solid #F59E0B; border-radius: 10px; font: 400 16px Inter, sans-serif; color: #0F172A; background: #FFFBEB">
+            <p id="f-hp-hint" style="margin: 0; font-size: 13px; color: #92400E">Tidak ditemukan di CV, isi manual</p>
+          </div>
+          <label style="display: flex; gap: 10px; align-items: center; font-size: 15px; color: #334155; padding-top: 28px">
+            <input type="checkbox" style="width: 18px; height: 18px; accent-color: #2563EB">Saya lulusan baru (fresh graduate)
+          </label>
+        </div>
+      </section>
+
+      <section id="pendidikan" class="sec rv d5" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 20px">
+        <h2 style="margin: 0; font: 700 21px 'Plus Jakarta Sans', sans-serif">Pendidikan</h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px 20px">
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #334155; grid-column: 1 / -1">Kampus atau sekolah
+            <input class="field cv" type="text" value="Universitas Indonesia" style="height: 48px; padding: 0 14px; border: 1px solid #CBD5E1; border-radius: 10px; font: 400 16px Inter, sans-serif; color: #0F172A">
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #334155">Jenjang
+            <select class="field" style="height: 48px; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 10px; font: 400 16px Inter, sans-serif; color: #0F172A; background: #FFFFFF"><option>D4 / S1</option></select>
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #334155">Jurusan
+            <input class="field cv" type="text" value="Ilmu Komputer" style="height: 48px; padding: 0 14px; border: 1px solid #CBD5E1; border-radius: 10px; font: 400 16px Inter, sans-serif; color: #0F172A">
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #334155">IPK
+            <input class="field cv" type="text" inputmode="decimal" value="3,54" style="height: 48px; padding: 0 14px; border: 1px solid #CBD5E1; border-radius: 10px; font: 400 16px Inter, sans-serif; color: #0F172A">
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #334155">Tahun lulus
+            <input class="field cv" type="text" inputmode="numeric" value="2022" style="height: 48px; padding: 0 14px; border: 1px solid #CBD5E1; border-radius: 10px; font: 400 16px Inter, sans-serif; color: #0F172A">
+          </label>
+        </div>
+      </section>
+
+      <section id="pengalaman" class="sec rv d6" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 20px">
+        <h2 style="margin: 0; font: 700 21px 'Plus Jakarta Sans', sans-serif">Pengalaman kerja</h2>
+        <div style="display: flex; gap: 16px">
+          <span aria-hidden="true" style="width: 44px; height: 44px; border-radius: 12px; background: #F1F5F9; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-weight: 700; color: #334155">PC</span>
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 12px">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px 16px">
+              <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #334155">Perusahaan
+                <input class="field cv" type="text" value="PT Contoh Teknologi" style="height: 48px; padding: 0 14px; border: 1px solid #CBD5E1; border-radius: 10px; font: 400 16px Inter, sans-serif; color: #0F172A">
+              </label>
+              <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #334155">Jabatan
+                <input class="field cv" type="text" value="Backend Engineer" style="height: 48px; padding: 0 14px; border: 1px solid #CBD5E1; border-radius: 10px; font: 400 16px Inter, sans-serif; color: #0F172A">
+              </label>
+              <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #334155">Lama (bulan)
+                <input class="field cv" type="text" inputmode="numeric" value="30" style="height: 48px; padding: 0 14px; border: 1px solid #CBD5E1; border-radius: 10px; font: 400 16px Inter, sans-serif; color: #0F172A">
+              </label>
+            </div>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #334155">Uraian pekerjaan
+              <textarea class="field cv" rows="3" style="padding: 12px 14px; border: 1px solid #CBD5E1; border-radius: 10px; font: 400 16px/1.5 Inter, sans-serif; color: #0F172A; resize: vertical">Membangun layanan pembayaran dengan Go dan PostgreSQL; menurunkan waktu respons API 40%.</textarea>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <section id="keahlian" class="sec rv d7" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 16px">
+        <h2 style="margin: 0; font: 700 21px 'Plus Jakarta Sans', sans-serif">Keahlian dan bahasa</h2>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; border: 1px solid #CBD5E1; border-radius: 12px">
+          <span style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: #2563EB; color: #FFFFFF; font-size: 14px; font-weight: 500">Go</span>
+          <span style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: #2563EB; color: #FFFFFF; font-size: 14px; font-weight: 500">PostgreSQL</span>
+          <span style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: #2563EB; color: #FFFFFF; font-size: 14px; font-weight: 500">Docker</span>
+          <span style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: #2563EB; color: #FFFFFF; font-size: 14px; font-weight: 500">REST API</span>
+          <input type="text" aria-label="Tambah keahlian" placeholder="Ketik lalu Enter" style="flex: 1; min-width: 140px; height: 34px; border: 0; font: 400 15px Inter, sans-serif; outline: none">
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 12px; background: #F8FAFC; font-size: 15px">
+          <span style="font-weight: 700; font-family: 'Plus Jakarta Sans', sans-serif">TOEFL ITP</span>
+          <span style="color: #475569">Skor 550</span>
+        </div>
+      </section>
+
+      <section id="preferensi" class="sec rv d7" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 20px">
+        <h2 style="margin: 0; font: 700 21px 'Plus Jakarta Sans', sans-serif">Preferensi kerja</h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px 20px">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <label for="f-gaji" style="font-size: 14px; font-weight: 500; color: #334155">Gaji yang diharapkan</label>
+            <input id="f-gaji" class="field miss" type="text" inputmode="numeric" placeholder="Rp" style="height: 48px; padding: 0 14px; border: 1px solid #F59E0B; border-radius: 10px; font: 400 16px Inter, sans-serif; color: #0F172A; background: #FFFBEB">
+            <p style="margin: 0; font-size: 13px; color: #92400E">Tidak ditemukan di CV, isi manual</p>
+          </div>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #334155">Kota domisili
+            <input class="field cv" type="text" value="Depok" style="height: 48px; padding: 0 14px; border: 1px solid #CBD5E1; border-radius: 10px; font: 400 16px Inter, sans-serif; color: #0F172A">
+          </label>
+          <label style="display: flex; gap: 10px; align-items: center; font-size: 15px; color: #334155; padding-top: 28px">
+            <input type="checkbox" checked style="width: 18px; height: 18px; accent-color: #2563EB">Bersedia ditempatkan di kota lain
+          </label>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div class="dock" style="position: sticky; bottom: 0; background: rgba(255,255,255,.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid #E2E8F0">
+    <div style="max-width: 1200px; margin: 0 auto; padding: 16px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+      <a href="Pelamar-Lowongan.dc.html" style="height: 50px; padding: 0 20px; border: 1px solid #CBD5E1; border-radius: 12px; background: #FFFFFF; color: #334155; font-size: 15px; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center">Kembali</a>
+      <button type="button" class="btn" style="height: 50px; padding: 0 26px; border: 0; border-radius: 12px; background: #2563EB; color: #FFFFFF; font: 600 15px Inter, sans-serif; cursor: pointer">Kirim lamaran</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
