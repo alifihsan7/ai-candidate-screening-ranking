@@ -91,14 +91,9 @@ export const CvExtractorDropzone: React.FC<CvExtractorDropzoneProps> = ({
   const [rawText, setRawText] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const simulateProgressSteps = async () => {
-    setProcessStep('1/4: Membaca struktur berkas dokumen CV...');
-    await new Promise((r) => setTimeout(r, 220));
-    setProcessStep('2/4: Mengurai blok teks, riwayat pendidikan & pengalaman...');
-    await new Promise((r) => setTimeout(r, 250));
-    setProcessStep('3/4: Ekstraksi entitas & isolasi PII anti-bias...');
-    await new Promise((r) => setTimeout(r, 200));
-    setProcessStep('4/4: Mempopulasikan draf formulir digital...');
+  // Pesan jujur: tidak ada tahap palsu; pembacaan dan pengisian berjalan di server
+  const simulateProgressSteps = () => {
+    setProcessStep('Membaca CV dan mengisi formulir. Biasanya 10–30 detik, jangan tutup halaman ini.');
   };
 
   const handleFileProcess = async (file: File) => {

@@ -1,0 +1,95 @@
+# Breakdown Rule Screening CV - TIG terhadap sistem
+
+Per 18 November 2026, sesuai yang berjalan di production.
+
+Status:
+- ✅ sesuai aturan
+- ⚠️ beda dari aturan; alasannya ditulis di baris itu
+- ➕ hal yang tidak diatur aturan; sistem mengambil keputusan sendiri
+
+Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Temuan audit awal ada di [AUDIT_RULE_SCREENING_CV_TIG.md](AUDIT_RULE_SCREENING_CV_TIG.md).
+
+## Bagian 1. Alur singkat
+
+| No | Aturan | Sistem sekarang | Status |
+| :-- | :--- | :--- | :--: |
+| 1.1 | Unggah CV opsional, format PDF atau Word | Lamaran bisa dikirim tanpa CV. PDF dan .docx diterima. Pemilih file masih menawarkan .doc, tetapi server menolaknya | ⚠️ |
+| 1.2a | CV dibaca dan formulir terisi otomatis: data diri, pendidikan, pengalaman, keahlian, bahasa | Docling membaca berkas dan memecah bagian. Data diri diambil kode di server. Pendidikan, pengalaman, proyek, keahlian, dan bahasa disusun Gemini dari bagian CV tanpa nama dan kontak; setiap nilai wajib ada di teks CV. Bila Gemini gagal, dipakai pembaca kode. Jev memeriksa apakah tiap entri pengalaman benar pekerjaan. Isian yang tidak terbaca dibiarkan kosong, tidak dikarang | ✅ |
+| 1.2b | CV scan atau gambar tidak dapat dibaca; kandidat mengisi manual | CV gambar tetap dibaca dengan OCR (Docling + Tesseract). Ini keputusan pemilik produk, 15 November 2026. Kandidat diberi catatan untuk memeriksa ejaan dan angka | ⚠️ disengaja |
+| 1.3 | Kandidat meninjau dan mengubah isian sebelum mengirim | Ada | ✅ |
+| 1.4a | AI menilai dari data formulir, bukan file CV | Jev hanya menerima data formulir yang sudah melewati daftar izin data pribadi | ✅ |
+| 1.4b | Hasil: skor 0–100 dan 4 subskor | Ada. Untuk lowongan program, 4 subskor adalah rincian opsi utama (lihat 7.6) | ✅ |
+| 1.4c | Ringkasan, kelebihan, dan kekurangan dari model AI | Hybrid. Jev memberi semua angka, lalu Gemini 3.8 Flash menulis teksnya dari temuan Jev. Tulisan diperiksa sebelum dipakai. Bila gagal atau tidak lolos, dipakai kalimat susunan kode | ✅ |
+| 1.5a | HR melihat skor dan penjelasan, serta bisa mengurutkan dan memfilter berdasarkan skor | Ada | ✅ |
+| 1.5b | HR dapat meminta penilaian ulang | Ada. Jev dipanggil lagi, bukan mengambil hasil lama | ✅ |
+| 1.5c | Status kandidat diubah manual oleh HR | Ada, dengan catatan dan riwayat siapa yang mengubah | ✅ |
+
+## Bagian 2. Kriteria dan bobot
+
+| No | Aturan | Sistem sekarang | Status |
+| :-- | :--- | :--- | :--: |
+| 2.1 | Bobot default: Keahlian 40%, Pengalaman 35%, Pendidikan 15%, Preferensi 10% | Sama | ✅ |
+| 2.2 | Isi yang dinilai pada tiap kriteria | Pertanyaan ke Jev mengikuti teks aturan | ✅ |
+| 2.3 | Fresh graduate pada posisi junior dinilai dari potensi dan proyek yang relevan | Centang "fresh graduate" di formulir dikirim ke Jev sebagai `lulusan_baru` | ✅ |
+| 2.4 | Bobot diatur admin per posisi, total wajib 100% | Ada. Ditolak bila total bukan 100% | ✅ |
+| 2.5 | Skor akhir ditentukan AI, bukan rumus; bisa sedikit berbeda bila dinilai ulang | Skor akhir adalah jawaban Jev untuk pertanyaan `skor_akhir`. Bobot disebut sebagai pedoman | ✅ |
+| 2.6 | — | Bila `SCORING_ENGINE` bukan `jev`, sistem memakai mesin rumus lama. Production memakai `jev` | ➕ |
+
+## Bagian 3. Persyaratan per posisi
+
+| No | Aturan | Sistem sekarang | Status |
+| :-- | :--- | :--- | :--: |
+| 3.1 | Pilihan pendidikan minimum: SMA/SMK, D3, S1, S2, semua jenjang | Ada, tetapi S1 ditulis "D4/S1" dan ada tambahan S3 | ⚠️ kecil |
+| 3.2 | IPK minimum, jurusan, tier kampus, pengalaman, kualifikasi, kompetensi kunci, lokasi, model kerja, rentang gaji, bobot | Semua dapat diatur di menu admin Lowongan | ✅ |
+| 3.3 | Semua persyaratan adalah bahan pertimbangan, bukan syarat gugur | Tidak ada penolakan otomatis | ✅ |
+
+## Bagian 4. Nama kampus dan tier kampus
+
+| No | Aturan | Sistem sekarang | Status |
+| :-- | :--- | :--- | :--: |
+| 4.1 | Nama kampus diambil dari riwayat pendidikan pelamar | Ada | ✅ |
+| 4.2 | Kampus dinilai hanya pada lowongan reguler yang daftar Tier 1–3-nya diisi | Sesuai. Di luar itu nama kampus tidak dikirim ke Jev | ✅ |
+| 4.3 | **HR** mengisi daftar tier di menu Lowongan > Target Pendidikan | Menunya ada, tetapi hanya akun admin yang bisa membukanya | ⚠️ |
+| 4.4 | Tier 1 tertinggi, lalu Tier 2, lalu Tier 3; kampus di luar daftar mendapat nilai dasar | Instruksi ke Jev mengikuti teks aturan | ✅ |
+| 4.5 | Daftar tier kosong = nama kampus tidak berpengaruh | Sesuai | ✅ |
+| 4.6 | Pencocokan nama atau singkatan kampus dilakukan AI, tanpa aturan tetap | Jev yang mencocokkan | ✅ |
+| 4.7 | Master daftar kampus beserta singkatan, tanpa tier, hanya untuk saran isian | Ada, tetapi baru berisi 45 kampus. Daftar resmi PDDIKTI belum diimpor | ⚠️ data |
+| 4.8 | Lowongan program tidak memakai tier kampus | Sesuai | ✅ |
+
+## Bagian 5. Data yang tidak digunakan
+
+| No | Aturan | Sistem sekarang | Status |
+| :-- | :--- | :--- | :--: |
+| 5.1 | Usia/tanggal lahir, jenis kelamin, agama, kontak, dan media sosial tidak dipakai | Tidak dikirim ke Jev maupun Gemini. Uji otomatis gagal bila ada yang terkirim. Tulisan Gemini yang menyinggung hal ini ditolak | ✅ |
+| 5.2 | — | Nama kampus yang memuat afiliasi agama (misalnya "Universitas Kristen …") ikut terkirim bila tier kampus dinilai, karena aturan meminta AI mencocokkan nama kampus | ➕ risiko dicatat |
+
+## Bagian 6. Kategori skor
+
+| No | Aturan | Sistem sekarang | Status |
+| :-- | :--- | :--- | :--: |
+| 6.1 | Tinggi ≥ 80, Sedang 50–79, Rendah < 50, Belum dinilai | Sama | ✅ |
+| 6.2 | Kategori hanya untuk warna dan filter; tidak ada penolakan otomatis atau nilai lulus | Sesuai | ✅ |
+| 6.3 | Tahapan: Seleksi → Asesmen → Interview → SPK, atau Ditolak | Sama | ✅ |
+
+## Bagian 7. Lowongan program / gabungan
+
+| No | Aturan | Sistem sekarang | Status |
+| :-- | :--- | :--- | :--: |
+| 7.1 | Kandidat dinilai terhadap semua opsi posisi sekaligus | Satu permintaan Jev per opsi, dijalankan paralel | ✅ |
+| 7.2 | Kandidat memilih prioritas: skor utama = skor prioritas 1; opsi lain tetap mendapat skor dan alasan singkat | Sesuai | ✅ |
+| 7.3 | Kandidat tidak memilih: 2 skor tertinggi menjadi prioritas 1 dan 2 | Sesuai. Penetapan sistem ditandai di dossier | ✅ |
+| 7.4 | Opsi yang tidak dinilai AI mendapat 85% dari skor utama (dibulatkan) | Sesuai | ✅ |
+| 7.5 | Penilaian memakai ringkasan persyaratan tanpa bobot | Sesuai | ✅ |
+| 7.6 | — (Bagian 1 meminta 4 subskor, Bagian 7 tidak memakai kriteria) | 4 subskor diminta sekali lagi untuk opsi utama, tanpa bobot, sebagai rincian untuk HR. Skor utama tidak berubah. Keputusan pemilik produk, 18 November 2026 | ➕ |
+| 7.7 | — | Kandidat hanya memilih 1 prioritas: prioritas 2 diisi sistem dari skor tertinggi berikutnya | ➕ |
+| 7.8 | — | Prioritas 1 gagal dinilai: lamaran tetap "Belum dinilai", karena 85% dari skor yang tidak ada tidak bisa dihitung | ➕ |
+
+## Yang masih bisa dikerjakan
+
+| Poin | Pekerjaan | Butuh keputusan? |
+| :-- | :--- | :--- |
+| 1.1 | Hapus .doc dari pemilih file | Tidak |
+| 4.3 | Beri akun HR akses mengisi tier kampus; bobot tetap hanya admin | Tidak |
+| 3.1 | Ubah "D4/S1" menjadi "S1" dan hapus S3 | Ya: lulusan D4 jadi tidak punya pilihan |
+| 4.7 | Impor daftar kampus resmi | Menunggu file daftar kampus |
+| 2.6 | Hapus mesin rumus lama | Ya: bergantung pada izin pengiriman data ke TypeSafe (K-06) |

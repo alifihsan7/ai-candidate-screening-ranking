@@ -1,0 +1,231 @@
+"""Uji pengisian formulir dari CV dengan AI generatif (nilai harus ada di teks CV)."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from datetime import date
+from typing import Any, Dict, List
+
+import httpx
+import pymupdf
+import pytest
+
+from src.ingestion.cv_parser import split_sections
+from src.ingestion.extractor import parse_cv_text_to_draft_form
+from src.ingestion.llm_extractor import extract_with_genai, grounded_sections
+from src.screening.genai_client import GenAiSettings
+from src.screening.pii_gate import build_cv_text_state
+
+NAME = "Sekar Ayu Pramesti"
+EMAIL = "sekar.pramesti@contoh.test"
+PHONE = "081234567890"
+TODAY = date(2026, 11, 18)
+
+CV_TEXT = f"""{NAME}
+Email: {EMAIL}
+HP: {PHONE}
+Tanggal lahir: 12 Mei 2001
+Agama: Islam
+
+Pengalaman Kerja
+Data Analyst, PT Lintas Data Nusantara
+Jan 2024 - Present
+Membuat dashboard penjualan dengan Power BI; Menulis query SQL untuk laporan bulanan
+
+Pendidikan
+Universitas Padjadjaran
+Sarjana Statistika, IPK 3,62, lulus 2023
+
+Keahlian
+SQL, Python, Power BI
+
+Sertifikat
+TOEFL ITP: 553
+
+Proyek
+Prediksi Churn Pelanggan - membangun model klasifikasi dengan Python dan scikit-learn
+"""
+
+GOOD_ANSWER: Dict[str, Any] = {
+    "pendidikan": [
+        {"kampus": "Universitas Padjadjaran", "jenjang": "D4/S1", "jurusan": "Statistika", "ipk": 3.62, "tahun_lulus": 2023}
+    ],
+    "pengalaman": [
+        {
+            "perusahaan": "PT Lintas Data Nusantara",
+            "jabatan": "Data Analyst",
+            "mulai": "Jan 2024",
+            "selesai": "Present",
+            "uraian": "Membuat dashboard penjualan dengan Power BI; Menulis query SQL untuk laporan bulanan",
+        }
+    ],
+    "proyek": [{"nama": "Prediksi Churn Pelanggan", "peran": "membangun model klasifikasi", "teknologi": ["Python", "scikit-learn"]}],
+    "keahlian": ["SQL", "Python", "Power BI"],
+    "bahasa": [{"jenis_tes": "TOEFL_ITP", "skor": 553}],
+}
+
+
+class FakeLlm:
+    def __init__(self, answer: Any = GOOD_ANSWER, status: int = 200) -> None:
+        self.answer = answer
+        self.status = status
+        self.requests: List[httpx.Request] = []
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        if self.status != 200:
+            return httpx.Response(self.status, json={"error": "x"})
+        content = self.answer if isinstance(self.answer, str) else json.dumps(self.answer)
+        return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+
+
+SETTINGS = GenAiSettings(base_url="http://router.test/v1", model="uji-gemini")
+
+
+def _extract(llm: FakeLlm, text: str = CV_TEXT) -> Dict[str, Any]:
+    draft = parse_cv_text_to_draft_form(text, application_id="", vacancy_id="VAC-BE-01")
+    return asyncio.run(
+        extract_with_genai(
+            split_sections(text), draft, SETTINGS, transport=httpx.MockTransport(llm.handler), today=TODAY
+        )
+    )
+
+
+def _state():
+    sections = split_sections(CV_TEXT)
+    from src.ingestion.llm_extractor import SECTION_MAP
+
+    return build_cv_text_state({SECTION_MAP[k]: v for k, v in sections.items() if k in SECTION_MAP}, remove_terms=NAME.split())
+
+
+def test_model_answer_fills_form_sections():
+    draft = _extract(FakeLlm())
+    assert draft["educations"] == [
+        {"institution_name": "Universitas Padjadjaran", "degree_level": "D4/S1", "major": "Statistika", "gpa": 3.62, "graduation_year": 2023}
+    ]
+    exp = draft["experiences"][0]
+    assert exp["company_name"] == "PT Lintas Data Nusantara" and exp["job_title"] == "Data Analyst"
+    assert exp["duration_months"] == 35  # Jan 2024 - Nov 2026
+    assert draft["portfolios"][0]["technologies_used"] == ["Python", "scikit-learn"]
+    assert draft["languages"] == [{"test_type": "TOEFL_ITP", "score": 553.0}]
+    assert {"SQL", "Python", "Power BI"} <= set(draft["skills"])
+    assert draft["_extracted_by"] == "genai"
+    assert draft["email_address"] == EMAIL  # data diri tetap dari pembaca kode
+    assert "educations.0.gpa" in draft["autofilled_fields"]
+
+
+def test_request_carries_no_personal_data():
+    llm = FakeLlm()
+    _extract(llm)
+    raw = llm.requests[0].content.decode()
+    for value in (NAME, "Sekar", EMAIL, PHONE, "12 Mei 2001", "Islam", "Agama"):
+        assert value not in raw, value
+    assert "PT Lintas Data Nusantara" in raw
+
+
+def test_values_not_in_cv_are_dropped():
+    fabricated = json.loads(json.dumps(GOOD_ANSWER))
+    fabricated["pendidikan"][0].update({"ipk": 3.9, "tahun_lulus": 2022, "jenjang": "Sarjana"})
+    fabricated["pengalaman"].append(
+        {"perusahaan": "PT Karangan Fiktif", "jabatan": "Lead Engineer", "mulai": "2019", "selesai": "2020", "uraian": "x"}
+    )
+    fabricated["pengalaman"][0]["uraian"] = "Memimpin tim 20 orang membangun data lake di AWS"
+    fabricated["keahlian"].append("Kubernetes")
+    fabricated["bahasa"] = [{"jenis_tes": "IELTS", "skor": 7.5}]
+
+    sections = grounded_sections(fabricated, _state(), TODAY)
+    edu = sections["educations"][0]
+    assert edu["gpa"] is None and edu["graduation_year"] is None and edu["degree_level"] == ""
+    assert [e["company_name"] for e in sections["experiences"]] == ["PT Lintas Data Nusantara"]
+    assert sections["experiences"][0]["job_scope_description"] == ""
+    assert "Kubernetes" not in sections["skills"]
+    assert "languages" not in sections
+
+
+def test_redacted_values_are_never_used():
+    answer = {"pengalaman": [{"perusahaan": "[dihapus]", "jabatan": "[dihapus]", "mulai": "", "selesai": "", "uraian": ""}]}
+    assert grounded_sections(answer, _state(), TODAY) == {}
+
+
+@pytest.mark.parametrize("llm", [FakeLlm(status=503), FakeLlm(answer="bukan json"), FakeLlm(answer={})])
+def test_failure_keeps_code_draft(llm):
+    code_draft = parse_cv_text_to_draft_form(CV_TEXT, application_id="", vacancy_id="VAC-BE-01")
+    draft = _extract(llm)
+    assert "_extracted_by" not in draft
+    assert draft["experiences"] == code_draft["experiences"]
+
+
+def test_cv_without_section_headings_sends_nothing():
+    llm = FakeLlm()
+    draft = _extract(llm, text=f"{NAME}\n{EMAIL}\nData Analyst di PT Lintas Data Nusantara sejak 2024")
+    assert llm.requests == [] and "_extracted_by" not in draft
+
+
+def _single_column_pdf(text: str) -> bytes:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    y = 50
+    for line in text.splitlines():
+        page.insert_text((50, y), line, fontsize=10)
+        y += 14
+    return doc.tobytes()
+
+
+def test_extract_endpoint_uses_genai_and_tells_applicant(monkeypatch):
+    from functools import partial
+
+    from starlette.testclient import TestClient
+
+    from src.api import routes
+    from src.api.main import app
+
+    llm = FakeLlm()
+    monkeypatch.setenv("NARRATOR_BASE_URL", "http://router.test/v1")
+    monkeypatch.setenv("NARRATOR_MODEL", "uji-gemini")
+    monkeypatch.setattr(
+        routes, "extract_with_genai", partial(extract_with_genai, transport=httpx.MockTransport(llm.handler), today=TODAY)
+    )
+    with TestClient(app) as api:
+        res = api.post(
+            "/api/v1/extract-draft?vacancy_id=VAC-BE-01",
+            files={"file": ("cv.pdf", _single_column_pdf(CV_TEXT), "application/pdf")},
+        )
+    assert res.status_code == 200, res.text
+    draft = res.json()["draft_form"]
+    assert draft["experiences"][0]["company_name"] == "PT Lintas Data Nusantara"
+    assert any("bantuan AI" in note for note in draft["autofill_notes"])
+    assert "_extracted_by" not in draft and "_education_sources" not in draft
+    assert len(llm.requests) == 1
+
+
+def test_switch_off_with_env(monkeypatch):
+    from src.ingestion.llm_extractor import cv_llm_enabled
+
+    monkeypatch.setenv("CV_EXTRACTOR_LLM", "0")
+    assert cv_llm_enabled() is False
+    monkeypatch.delenv("CV_EXTRACTOR_LLM")
+    assert cv_llm_enabled() is True
+
+
+def test_extractor_model_can_differ_from_narrator(monkeypatch):
+    from src.ingestion.llm_extractor import extractor_settings
+
+    monkeypatch.setenv("NARRATOR_BASE_URL", "http://router.test/v1")
+    monkeypatch.setenv("NARRATOR_MODEL", "model-ringkasan")
+    assert extractor_settings().model == "model-ringkasan"
+    monkeypatch.setenv("CV_EXTRACTOR_MODEL", "model-cepat")
+    assert extractor_settings().model == "model-cepat"
+    monkeypatch.setenv("CV_EXTRACTOR_LLM", "0")
+    assert extractor_settings() is None
+
+
+def test_all_caps_values_are_tidied():
+    answer = {"pengalaman": [{"perusahaan": "PT LINTAS DATA NUSANTARA", "jabatan": "DATA ANALYST", "mulai": "", "selesai": "", "uraian": ""}]}
+    text = CV_TEXT.replace("Data Analyst, PT Lintas Data Nusantara", "DATA ANALYST, PT LINTAS DATA NUSANTARA")
+    sections = split_sections(text)
+    from src.ingestion.llm_extractor import SECTION_MAP
+
+    state = build_cv_text_state({SECTION_MAP[k]: v for k, v in sections.items() if k in SECTION_MAP})
+    exp = grounded_sections(answer, state, TODAY)["experiences"][0]
+    assert exp["company_name"] == "PT Lintas Data Nusantara" and exp["job_title"] == "Data Analyst"

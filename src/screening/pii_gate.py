@@ -85,10 +85,29 @@ EXTRACTION_STATE_SCHEMA: Dict[str, Any] = {
     "pendidikan": [{"teks": str}],
 }
 
+# Potongan teks CV untuk pengekstrak AI generatif. Hanya bagian yang dibutuhkan
+# formulir; bagian kepala, profil, kontak, dan organisasi tidak ikut.
+CV_TEXT_STATE_SCHEMA: Dict[str, Any] = {
+    "pengalaman": str,
+    "pendidikan": str,
+    "keahlian": str,
+    "sertifikat": str,
+    "bahasa": str,
+    "proyek": str,
+}
+
 SCHEMAS: Dict[str, Dict[str, Any]] = {
     "penilaian": ALLOWED_STATE_SCHEMA,
     "ekstraksi": EXTRACTION_STATE_SCHEMA,
+    "teks_cv": CV_TEXT_STATE_SCHEMA,
 }
+
+# Baris yang menyebut data Rule Bagian 5 dibuang dari potongan teks CV
+_SENSITIVE_LINE = re.compile(
+    r"\b(?:lahir|tanggal\s+lahir|tempat\s*,?\s*tanggal\s+lahir|date\s+of\s+birth|birth|usia|umur|age"
+    r"|agama|religion|jenis\s+kelamin|gender|sex|status\s+(?:pernikahan|perkawinan)|marital|alamat|address)\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -202,6 +221,24 @@ def build_extraction_state(
         data["pengalaman"].append(item)
     assert_state_allowed(data, "ekstraksi")
     return JevState(data=data, _token=_GATE_TOKEN, schema="ekstraksi")
+
+
+def build_cv_text_state(sections: Mapping[str, str], *, remove_terms: Optional[List[str]] = None) -> JevState:
+    """Potongan teks CV per bagian, tanpa kontak, nama kandidat, dan baris data terlarang."""
+    terms = [t for t in (remove_terms or []) if len(t) >= 3]
+    data: Dict[str, Any] = {}
+    for key in CV_TEXT_STATE_SCHEMA:
+        raw = sections.get(key, "")
+        if not raw.strip():
+            continue
+        lines = [ln for ln in raw.splitlines() if not _SENSITIVE_LINE.search(ln)]
+        text = scrub_free_text("\n".join(lines))
+        for term in terms:
+            text = re.sub(rf"\b{re.escape(term)}\b", REDACTED, text, flags=re.IGNORECASE)
+        if text.strip():
+            data[key] = text
+    assert_state_allowed(data, "teks_cv")
+    return JevState(data=data, _token=_GATE_TOKEN, schema="teks_cv")
 
 
 def _check(value: Any, schema: Any, path: str) -> None:

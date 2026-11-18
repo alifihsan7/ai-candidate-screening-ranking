@@ -1,0 +1,118 @@
+"""
+Klien model AI generatif dengan format OpenAI chat completions.
+
+Dipakai penulis ringkasan dan pengekstrak CV. Penyedia diatur lewat environment
+supaya bisa berpindah tanpa ubah kode:
+
+    NARRATOR_BASE_URL   contoh http://127.0.0.1:20128/v1 (9router) atau
+                        https://generativelanguage.googleapis.com/v1beta/openai
+    NARRATOR_MODEL      contoh ag/gemini-3.8-flash atau gemini-3.8-flash
+    NARRATOR_API_KEY    kosong bila penyedia tidak memerlukan kunci
+    NARRATOR_TIMEOUT    detik, bawaan 60
+
+Fitur mati bila NARRATOR_BASE_URL atau NARRATOR_MODEL kosong.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from dataclasses import dataclass, replace
+from typing import Any, Dict, List, Optional
+
+import httpx
+
+
+class GenAiError(RuntimeError):
+    """Model tidak menghasilkan jawaban yang dapat dipakai."""
+
+
+@dataclass(frozen=True)
+class GenAiSettings:
+    base_url: str
+    model: str
+    api_key: str = ""
+    timeout: float = 60.0
+
+    @classmethod
+    def from_env(cls) -> Optional["GenAiSettings"]:
+        base_url = os.environ.get("NARRATOR_BASE_URL", "").strip().rstrip("/")
+        model = os.environ.get("NARRATOR_MODEL", "").strip()
+        if not base_url or not model:
+            return None
+        return cls(
+            base_url=base_url,
+            model=model,
+            api_key=os.environ.get("NARRATOR_API_KEY", "").strip(),
+            timeout=float(os.environ.get("NARRATOR_TIMEOUT", "60") or 60),
+        )
+
+    def with_timeout(self, timeout: float) -> "GenAiSettings":
+        return replace(self, timeout=min(self.timeout, timeout))
+
+
+def content_from_response(response: httpx.Response) -> str:
+    """Isi jawaban dari respons biasa atau dari aliran SSE (sebagian router selalu mengalirkan)."""
+    text = response.text
+    if text.lstrip().startswith("data:"):
+        parts: List[str] = []
+        for line in text.splitlines():
+            line = line.strip()
+            if not line.startswith("data:"):
+                continue
+            payload = line[5:].strip()
+            if not payload or payload == "[DONE]":
+                continue
+            chunk = json.loads(payload)
+            for choice in chunk.get("choices", []):
+                parts.append((choice.get("delta") or {}).get("content") or "")
+        return "".join(parts)
+    body = response.json()
+    return body["choices"][0]["message"]["content"] or ""
+
+
+def parse_json_object(content: str) -> Dict[str, Any]:
+    cleaned = content.strip()
+    fence = re.match(r"^```(?:json)?\s*(.*?)\s*```$", cleaned, re.DOTALL)
+    if fence:
+        cleaned = fence.group(1)
+    start, end = cleaned.find("{"), cleaned.rfind("}")
+    if start < 0 or end < start:
+        raise GenAiError("Jawaban bukan JSON")
+    try:
+        value = json.loads(cleaned[start : end + 1])
+    except ValueError as exc:
+        raise GenAiError("JSON tidak valid") from exc
+    if not isinstance(value, dict):
+        raise GenAiError("Jawaban bukan objek JSON")
+    return value
+
+
+class GenAiClient:
+    def __init__(self, settings: GenAiSettings, transport: Optional[httpx.AsyncBaseTransport] = None) -> None:
+        self.settings = settings
+        self._transport = transport
+
+    async def chat_json(self, system: str, user: str, *, temperature: float = 0.2) -> Dict[str, Any]:
+        headers = {"Content-Type": "application/json"}
+        if self.settings.api_key:
+            headers["Authorization"] = f"Bearer {self.settings.api_key}"
+        body = {
+            "model": self.settings.model,
+            "stream": False,
+            "temperature": temperature,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+        }
+        try:
+            async with httpx.AsyncClient(timeout=self.settings.timeout, transport=self._transport) as client:
+                response = await client.post(f"{self.settings.base_url}/chat/completions", json=body, headers=headers)
+            response.raise_for_status()
+            content = content_from_response(response)
+        except (httpx.HTTPError, ValueError, KeyError, IndexError) as exc:
+            raise GenAiError(type(exc).__name__) from exc
+        return parse_json_object(content)

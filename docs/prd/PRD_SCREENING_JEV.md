@@ -40,7 +40,7 @@ Model AI yang dipakai adalah **Jev** dari TypeSafe (`typesafe-sdk`).
 
 ## 4a. Pembacaan CV dan pengisian formulir
 
-Prinsip: kode membaca dan mengambil nilai; Jev memutuskan hal yang butuh pemahaman makna. Jev tidak menghasilkan teks, jadi tidak dipakai untuk "membaca" CV.
+Prinsip: kode membaca berkas dan memecah bagian; AI generatif menyusun isian dari bagian non-pribadi dan setiap nilainya wajib ada di teks CV; Jev memutuskan hal yang butuh pemahaman makna. Jev tidak menghasilkan teks, jadi tidak dipakai untuk "membaca" CV.
 
 | Langkah | Oleh | Cara |
 | :--- | :--- | :--- |
@@ -48,6 +48,7 @@ Prinsip: kode membaca dan mengambil nilai; Jev memutuskan hal yang butuh pemaham
 | CV gambar/scan | Kode (Docling + Tesseract, bahasa Inggris dan Indonesia) | OCR hanya bila halaman hampir tanpa teks tetapi berisi gambar. Berjalan di server; CV tidak dikirim ke pihak luar |
 | Cadangan | Kode (PyMuPDF, Tesseract langsung) | Bila Docling dimatikan (`CV_READER=basic`) atau gagal. Kurang baik untuk layout dua kolom |
 | Memecah bagian dan mengambil nilai | Kode | Kontak, nama, pendidikan (institusi, jenjang, jurusan, IPK, tahun), pengalaman (jabatan, perusahaan, rentang tanggal → durasi bulan, uraian), keahlian, sertifikat bahasa, gaji dan domisili bila ditulis |
+| Menyusun isian pendidikan, pengalaman, proyek, keahlian, bahasa | AI generatif (`CV_EXTRACTOR_MODEL`, bawaan sama dengan `NARRATOR_MODEL`), kode sebagai cadangan | Hanya bagian pengalaman, pendidikan, keahlian, sertifikat, bahasa, dan proyek yang dikirim. Bagian kepala, profil, kontak, dan organisasi tidak dikirim; kontak, nama kandidat, dan baris tanggal lahir, agama, jenis kelamin, status pernikahan, serta alamat dihapus. Model menjawab JSON isian formulir. Setiap nilai dicek ada di teks CV (G-02): teks harus muncul persis, uraian minimal 90% katanya ada, angka (IPK, tahun, skor tes) harus tertulis. Nilai yang tidak terbukti dikosongkan; entri tanpa nilai terbukti dibuang. Durasi dihitung kode dari tanggal yang disalin model. Bila model gagal atau CV tidak punya judul bagian, dipakai hasil kode. Kandidat diberi catatan bahwa isian dibantu AI |
 | Apakah entri pengalaman benar pekerjaan | Jev (`noul`) | Entri yang kemungkinan organisasi, proyek, atau pendidikan diberi catatan untuk kandidat; tidak dihapus otomatis |
 | Jenjang pendidikan | Jev (`choice`), kode sebagai cadangan | Jawaban Jev dipakai bila keyakinannya ≥ 0,6 |
 
@@ -126,6 +127,8 @@ Rule Bagian 5: usia/tanggal lahir, jenis kelamin, agama, kontak (email/HP), dan 
 | `NARRATOR_MODEL` | Nama model, misalnya `ag/gemini-3.8-flash` (9router) atau `gemini-3.8-flash` (API resmi) |
 | `NARRATOR_API_KEY` | Rahasia di `.env`; kosong bila penyedia tidak memerlukan kunci |
 | `NARRATOR_TIMEOUT` | Batas waktu dalam detik, bawaan 60 |
+| `CV_EXTRACTOR_MODEL` | Model untuk ekstraksi CV di penyedia yang sama. Kosong = sama dengan `NARRATOR_MODEL`. Production: `ag/gemini-3.8-flash-low` (sekitar 11–13 detik, versi bawaan sekitar 30 detik). Batas waktu ekstraksi 45 detik |
+| `CV_EXTRACTOR_LLM` | `0` mematikan ekstraksi CV dengan AI generatif; ringkasan tetap jalan |
 | Akun HR/admin | Dibuat dari terminal server: `python -m src.cli create-user --username <nama> --role admin`. Kata sandi diminta interaktif (minimal 10 karakter), di-hash dengan scrypt. Sesi berlaku 12 jam; 5 kali salah sandi dalam 15 menit mengunci sementara |
 | Worker | Satu worker uvicorn (model Docling dimuat per worker, sekitar 0,8 GB) |
 
@@ -136,7 +139,7 @@ Rule Bagian 5: usia/tanggal lahir, jenis kelamin, agama, kontak (email/HP), dan 
 | K-06 | Apakah data kandidat boleh dikirim ke TypeSafe, dan dengan perjanjian apa (UU PDP, transfer ke luar negeri) | **Terbuka.** Syarat untuk `SCORING_ENGINE=jev` di produksi |
 | K-07 | Penyimpanan permanen untuk lamaran, catatan penilaian, dan riwayat status | **Selesai**: PostgreSQL `candidate_screening`; data pribadi terenkripsi di tabel terpisah. Masa simpan data (R-21) belum ditetapkan |
 | K-08 | Autentikasi HR untuk dashboard dan kontak kandidat | **Selesai**: login HR/admin dengan sesi; dashboard, kontak, ubah status, dan penilaian ulang wajib login; setiap pembukaan kontak dicatat. Menu admin lowongan hanya untuk peran admin |
-| K-10 | Penyedia AI generatif untuk penulis ringkasan dan izin mengirim data kandidat (yang sudah disaring) ke sana | **Terbuka.** Sementara lewat 9router (akun Antigravity); disarankan API resmi berbayar sebelum dipakai untuk data pelamar sungguhan |
+| K-10 | Penyedia AI generatif untuk penulis ringkasan dan ekstraksi CV, serta izin mengirim data kandidat (yang sudah disaring) ke sana | **Terbuka.** Sementara lewat 9router (akun Antigravity); disarankan API resmi berbayar sebelum dipakai untuk data pelamar sungguhan |
 | K-09 | Skor kandidat setelah admin mengubah persyaratan atau bobot (aturan tidak mengatur) | Diterapkan: skor lama ditandai "usang" sampai dinilai ulang; admin dapat menilai ulang semua kandidat lowongan itu |
 
 K-01 sampai K-05 dari PRD sebelumnya ditutup: semuanya mengikuti aturan.
@@ -167,5 +170,6 @@ K-01 sampai K-05 dari PRD sebelumnya ditutup: semuanya mengikuti aturan.
 | Skor "usang" saat persyaratan berubah, nilai ulang semua kandidat satu lowongan | Selesai |
 | Peringatan kata bias di persyaratan (usia, gender, agama, status pernikahan, penampilan) | Selesai (peringatan, tidak menolak) |
 | Master daftar kampus: saran isian, kelola dan impor CSV oleh admin | Selesai (isi awal 45 kampus; daftar resmi PDDIKTI belum diimpor) |
+| Ekstraksi CV dengan AI generatif, cek nilai harus ada di CV, cadangan pembaca kode | Selesai (diuji dengan respons tiruan dan dicoba ke Gemini 3.8 Flash dengan CV sintetis) |
 | Ringkasan, kelebihan, kekurangan ditulis AI generatif dengan pengecekan dan cadangan kalimat kode | Selesai (diuji dengan respons tiruan dan dicoba ke Gemini 3.8 Flash dengan data sintetis) |
 | Kelola akun HR/admin lewat web | Belum (masih lewat terminal) |

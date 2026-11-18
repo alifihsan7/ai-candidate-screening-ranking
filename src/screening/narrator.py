@@ -13,31 +13,21 @@ JSON, panjang, pola kontak, kata yang menyinggung data terlarang (Rule
 Bagian 5), dan angka yang tidak ada di masukan. Bila gagal atau tidak lolos,
 dossier tetap memakai kalimat susunan kode.
 
-Penyedia diatur lewat environment dengan format OpenAI chat completions, supaya
-bisa berpindah (misalnya dari router lokal ke API resmi Gemini) tanpa ubah kode:
-
-    NARRATOR_BASE_URL   contoh http://127.0.0.1:20128/v1 atau
-                        https://generativelanguage.googleapis.com/v1beta/openai
-    NARRATOR_MODEL      contoh ag/gemini-3.8-flash atau gemini-3.8-flash
-    NARRATOR_API_KEY    kosong bila penyedia tidak memerlukan kunci
-    NARRATOR_TIMEOUT    detik, bawaan 60
-
-Fitur mati bila NARRATOR_BASE_URL atau NARRATOR_MODEL kosong.
+Penyedia diatur lewat environment `NARRATOR_*` (lihat `genai_client`).
 """
 
 from __future__ import annotations
 
 import json
 import logging
-import os
 import re
-from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional, Set
 
 import httpx
 from pydantic import BaseModel, Field, ValidationError
 
 from src.domain.schemas import CandidateScoreDossier, JobPositionRequirement
+from src.screening.genai_client import GenAiClient, GenAiError, GenAiSettings
 from src.screening.pii_gate import JevState, find_contact_patterns
 from src.screening.rubric import DIMENSIONS
 
@@ -74,25 +64,8 @@ class NarratorError(RuntimeError):
     """Penulis tidak menghasilkan teks yang dapat dipakai."""
 
 
-@dataclass(frozen=True)
-class NarratorSettings:
-    base_url: str
-    model: str
-    api_key: str = ""
-    timeout: float = 60.0
-
-    @classmethod
-    def from_env(cls) -> Optional["NarratorSettings"]:
-        base_url = os.environ.get("NARRATOR_BASE_URL", "").strip().rstrip("/")
-        model = os.environ.get("NARRATOR_MODEL", "").strip()
-        if not base_url or not model:
-            return None
-        return cls(
-            base_url=base_url,
-            model=model,
-            api_key=os.environ.get("NARRATOR_API_KEY", "").strip(),
-            timeout=float(os.environ.get("NARRATOR_TIMEOUT", "60") or 60),
-        )
+# Nama lama dipertahankan untuk pemanggil yang sudah ada
+NarratorSettings = GenAiSettings
 
 
 class Narrative(BaseModel):
@@ -223,69 +196,23 @@ def check_narrative(narrative: Narrative, facts: Dict[str, Any]) -> None:
 # Pemanggilan model
 # ----------------------------------------------------------------------------
 
-def _content_from_response(response: httpx.Response) -> str:
-    """Isi jawaban dari respons biasa atau dari aliran SSE (sebagian router selalu mengalirkan)."""
-    text = response.text
-    if text.lstrip().startswith("data:"):
-        parts: List[str] = []
-        for line in text.splitlines():
-            line = line.strip()
-            if not line.startswith("data:"):
-                continue
-            payload = line[5:].strip()
-            if not payload or payload == "[DONE]":
-                continue
-            chunk = json.loads(payload)
-            for choice in chunk.get("choices", []):
-                parts.append((choice.get("delta") or {}).get("content") or "")
-        return "".join(parts)
-    body = response.json()
-    return body["choices"][0]["message"]["content"] or ""
-
-
-def _parse_json(content: str) -> Dict[str, Any]:
-    cleaned = content.strip()
-    fence = re.match(r"^```(?:json)?\s*(.*?)\s*```$", cleaned, re.DOTALL)
-    if fence:
-        cleaned = fence.group(1)
-    start, end = cleaned.find("{"), cleaned.rfind("}")
-    if start < 0 or end < start:
-        raise NarratorError("Jawaban bukan JSON")
-    return json.loads(cleaned[start : end + 1])
-
-
 class Narrator:
-    def __init__(self, settings: NarratorSettings, transport: Optional[httpx.AsyncBaseTransport] = None) -> None:
+    def __init__(self, settings: GenAiSettings, transport: Optional[httpx.AsyncBaseTransport] = None) -> None:
         self.settings = settings
-        self._transport = transport
+        self._client = GenAiClient(settings, transport)
 
     @property
     def source_label(self) -> str:
         return self.settings.model
 
     async def write(self, facts: Dict[str, Any]) -> Narrative:
-        headers = {"Content-Type": "application/json"}
-        if self.settings.api_key:
-            headers["Authorization"] = f"Bearer {self.settings.api_key}"
-        body = {
-            "model": self.settings.model,
-            "stream": False,
-            "temperature": 0.2,
-            "response_format": {"type": "json_object"},
-            "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": json.dumps(facts, ensure_ascii=False)},
-            ],
-        }
         try:
-            async with httpx.AsyncClient(timeout=self.settings.timeout, transport=self._transport) as client:
-                response = await client.post(f"{self.settings.base_url}/chat/completions", json=body, headers=headers)
-            response.raise_for_status()
-            narrative = Narrative.model_validate(_parse_json(_content_from_response(response)))
-        except NarratorError:
-            raise
-        except (httpx.HTTPError, ValueError, KeyError, IndexError, ValidationError) as exc:
-            raise NarratorError(f"{type(exc).__name__}") from exc
+            raw = await self._client.chat_json(SYSTEM_PROMPT, json.dumps(facts, ensure_ascii=False))
+            narrative = Narrative.model_validate(raw)
+        except GenAiError as exc:
+            raise NarratorError(str(exc)) from exc
+        except ValidationError as exc:
+            raise NarratorError("ValidationError") from exc
         check_narrative(narrative, facts)
         return narrative
 

@@ -39,7 +39,9 @@ from src.ingestion.extractor import (
     has_readable_text,
     parse_cv_text_to_draft_form,
 )
+from src.ingestion.cv_parser import split_sections
 from src.ingestion.jev_checks import check_draft_with_jev
+from src.ingestion.llm_extractor import extract_with_genai, extractor_settings
 from src.ingestion.sanitizer import (
     sanitize_and_isolate_pii,
 )
@@ -110,6 +112,18 @@ def get_assessor() -> JevAssessor:
     return _assessor
 
 
+async def _with_genai_extraction(cv_text: str, draft: Dict[str, Any]) -> Dict[str, Any]:
+    """Isian bagian non-pribadi oleh AI generatif bila aktif; gagal = draf pembaca kode."""
+    settings = extractor_settings()
+    if settings is None:
+        return draft
+    try:
+        return await extract_with_genai(split_sections(cv_text), draft, settings)
+    except Exception:  # noqa: BLE001 - draf pembaca kode tetap dipakai
+        logger.exception("Ekstraksi CV dengan AI generatif gagal")
+        return draft
+
+
 async def _finish_draft(draft: Dict[str, Any], *, used_ocr: bool) -> Dict[str, Any]:
     """Pengecekan Jev (bila aktif), catatan untuk kandidat, lalu buang kolom internal."""
     if scoring_engine() == "jev" and (draft.get("experiences") or draft.get("_education_sources")):
@@ -122,6 +136,11 @@ async def _finish_draft(draft: Dict[str, Any], *, used_ocr: bool) -> Dict[str, A
         notes.insert(
             0,
             "CV ini berupa gambar dan dibaca dengan OCR. Periksa ejaan nama, angka, dan tanggal.",
+        )
+    if draft.pop("_extracted_by", None) == "genai":
+        notes.append(
+            "Pendidikan, pengalaman, proyek, keahlian, dan bahasa diisi dengan bantuan AI dari CV kamu. "
+            "Nama dan kontak tidak dikirim ke AI. Periksa kembali semua isian sebelum mengirim."
         )
     draft.pop("_education_sources", None)
     return draft
@@ -335,6 +354,7 @@ async def extract_cv_to_draft_form(
         application_id=app_id,
         vacancy_id=vacancy_id,
     )
+    draft_form = await _with_genai_extraction(result.text, draft_form)
     draft_form = await _finish_draft(draft_form, used_ocr=result.used_ocr)
 
     return {
@@ -357,6 +377,7 @@ async def extract_raw_text_to_draft_form(payload: ExtractTextPayload) -> Dict[st
         application_id=app_id,
         vacancy_id=vac_id,
     )
+    draft_form = await _with_genai_extraction(payload.raw_text, draft_form)
     draft_form = await _finish_draft(draft_form, used_ocr=False)
 
     return {
