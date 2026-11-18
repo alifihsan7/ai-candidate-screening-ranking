@@ -1,6 +1,6 @@
 # Serah terima, 18 November 2026
 
-Status di branch `claude/sleepy-goldberg-nghh76`, yang sudah ter-deploy di production (port 8000). Branch ini belum digabung ke `main`.
+Status di branch `redesign-ui` (commit terakhir fitur: `c009bad`), sudah ter-push ke origin dan ter-deploy di production (port 8000, publik lewat Cloudflare Tunnel di https://rekrutmen-tig.alifihsan.my.id). Branch ini belum digabung ke `main`.
 
 ## Yang sudah jalan
 
@@ -11,7 +11,10 @@ Status di branch `claude/sleepy-goldberg-nghh76`, yang sudah ter-deploy di produ
 | Penjelasan untuk HR | Ringkasan, kelebihan, dan kekurangan ditulis Gemini 3.8 Flash dari temuan Jev, lalu dicek: tanpa kontak, tanpa data Rule Bagian 5, dan setiap angka harus ada di data. Bila gagal, dipakai kalimat susunan kode |
 | Pembacaan CV | Docling (+ OCR Tesseract untuk CV gambar). Gemini menyusun isian dari bagian CV tanpa nama dan kontak, dan setiap nilai wajib ada di teks CV. Bila Gemini gagal, dipakai pembaca kode. Ada pengaman: selama 2 menit setelah Gemini timeout, ekstraksi langsung memakai pembaca kode |
 | Data pribadi | Hanya data dari daftar izin yang dikirim ke Jev/Gemini. Kontak dienkripsi di database, dan setiap pembukaan kontak oleh HR dicatat |
-| Login | Satu peran, HR (peran admin digabung, breakdown 2.4); akun dibuat lewat `python -m src.cli create-user` |
+| Login | Satu peran, HR (peran admin digabung, breakdown 2.4); login Recruiter pakai email, sandi minimal 8 karakter; akun dibuat lewat `python -m src.cli create-user`. Akun production memakai sandi sederhana, sebaiknya diganti yang kuat karena situs terbuka di internet |
+| Formulir lamaran | Di Detail Kandidat, tombol "Buka formulir" membuka pop up berisi formulir lengkap seperti dikirim pelamar. Kontak tampil langsung (dicatat jenis `kontak`); tanggal lahir, jenis kelamin, dan agama tersembunyi sampai dibuka (dicatat `sensitif`). Rute `GET /dossiers/{id}/form` dan `/form/sensitive`; breakdown 1.5e |
+| Jejak penalaran Jev | Panel di Detail Kandidat menampilkan jawaban Jev per kriteria (skor, keyakinan, sebaran). Rute `GET /dossiers/{id}/assessment`, logika di `src/screening/trace.py`; breakdown 1.5d |
+| Tampilan pelamar | Pelamar bisa membuka "Lihat detail" lowongan. Bobot dan tier kampus disembunyikan dari API publik (breakdown 1.7). Logo kembali ke portal masing-masing; formulir dikosongkan setelah lamaran terkirim |
 | Portal | Halaman depan (`/`) memilih portal pelamar (`/lamar`) atau Recruiter (`/recruiter`, `/recruiter/lowongan`); kedua portal tidak saling menautkan. Pelamar wajib punya akun untuk membaca CV dan mengirim lamaran; akunnya terpisah dari akun HR. Di "Lamaran Saya" pelamar hanya melihat posisi dan tahap, tanpa skor |
 | Kelola lowongan | Bobot wajib 100%, tier kampus, opsi program, buka/tutup, dan daftar kampus. Dibuka akun HR |
 | Tampilan | Bahasa umum, tanpa klaim keliru; sudah diaudit dengan panduan antislop |
@@ -28,6 +31,20 @@ Status di branch `claude/sleepy-goldberg-nghh76`, yang sudah ter-deploy di produ
 - **Akun pelamar**: nama di tabel `applicants` disimpan tanpa enkripsi (email hanya sidik HMAC, sandi di-hash). Sengaja dibiarkan dulu; enkripsi dengan `PII_ENCRYPTION_KEY` dikerjakan bersama cadangan database. Akun belum punya reset sandi, hapus akun, atau masa simpan.
 
 ## Sisa pekerjaan
+
+Belum dikerjakan, menunggu persetujuan pemilik:
+
+| Pekerjaan | Catatan |
+| :--- | :--- |
+| Cek manual pop up formulir, "Lihat detail" lowongan, dan halaman login di browser | Belum dilihat di production |
+| Verifikasi perbaikan nama "Hubungi Bandung" dengan CV nyata atau sintetis | Perbaikannya heuristik (`NOT_NAME_WORDS` di `src/ingestion/extractor.py`), belum diuji ke CV pemilik |
+| Hapus rute lama `/hr/contact/{id}` | Sudah tidak dipakai UI; masih ada tesnya di `tests/test_auth.py` |
+| Kolom "Deskripsi pekerjaan" teks bebas di lowongan | Perlu migrasi, form Recruiter, tampil di detail pelamar; tidak dikirim ke Jev |
+| Rapikan sebutan UU PDP di komentar dan docstring | Rule asli (`docs/spec/RULE_SCREENING_CV_TIG.md`) tidak membahasnya |
+| Tandai spek lama `docs/spec/01_TIG_RECRUITMENT_SPEC.md` usang, tambah rujukan Rule md di CLAUDE.md, audit ulang breakdown terhadap Rule asli | Spek lama dinyatakan tidak berlaku oleh pemilik |
+| Matikan `/docs` publik dan ganti sandi Recruiter dengan yang kuat | Situs sekarang terbuka di internet |
+
+Pekerjaan lama:
 
 | Pekerjaan | Butuh keputusan? |
 | :--- | :--- |
