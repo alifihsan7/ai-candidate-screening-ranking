@@ -27,6 +27,7 @@ from src.screening.pii_gate import build_jev_state
 from src.screening.rubric import (
     DIMENSIONS,
     PROGRAM_FACTORS,
+    build_program_detail_questions,
     build_program_option_questions,
     build_single_questions,
     campus_tier_applies,
@@ -99,10 +100,26 @@ def _score(record: AssessmentRecord, name: str) -> float:
     return normalized(answer)
 
 
+def _sub_scores(record: AssessmentRecord) -> SubScoreDetail:
+    subs = {name: round(_score(record, name), 1) for name in DIMENSIONS}
+    return SubScoreDetail(
+        score_skills=subs["skor_keahlian"],
+        score_experience=subs["skor_pengalaman"],
+        score_education=subs["skor_pendidikan"],
+        score_preference=subs["skor_preferensi"],
+    )
+
+
 def dossier_from_single_record(
     record: AssessmentRecord, requirement: JobPositionRequirement
 ) -> CandidateScoreDossier:
-    subs = {name: round(_score(record, name), 1) for name in DIMENSIONS}
+    sub_detail = _sub_scores(record)
+    subs = {
+        "skor_keahlian": sub_detail.score_skills,
+        "skor_pengalaman": sub_detail.score_experience,
+        "skor_pendidikan": sub_detail.score_education,
+        "skor_preferensi": sub_detail.score_preference,
+    }
     final_score = max(0, min(100, round_half_up(_score(record, "skor_akhir"))))
     band = CandidateScoreDossier.compute_visual_band(final_score)
 
@@ -148,12 +165,7 @@ def dossier_from_single_record(
         vacancy_id=requirement.vacancy_id,
         final_score=final_score,
         visual_band=band,
-        sub_scores=SubScoreDetail(
-            score_skills=subs["skor_keahlian"],
-            score_experience=subs["skor_pengalaman"],
-            score_education=subs["skor_pendidikan"],
-            score_preference=subs["skor_preferensi"],
-        ),
+        sub_scores=sub_detail,
         resolved_campus_tier=tier,
         executive_summary=summary,
         kelebihan=kelebihan,
@@ -325,12 +337,36 @@ async def assess_program(
     if fallback_count:
         summary += f" {fallback_count} opsi memakai skor 85% dari skor utama."
 
+    # Rincian 4 subskor untuk opsi utama (Rule Bagian 1). Hanya informasi:
+    # skor utama di atas tetap dari penilaian ringkasan persyaratan (Bagian 7).
+    primary_requirement = next(opt for opt in options if opt.vacancy_id == primary_id)
+    sub_scores: Optional[SubScoreDetail] = None
+    try:
+        detail = await assessor.run(
+            application_id=submission.application_id,
+            requirement=primary_requirement,
+            state=state,
+            questions=build_program_detail_questions(primary_requirement),
+            mode="rule_program_detail",
+            force=force,
+        )
+        sub_scores = _sub_scores(detail)
+    except (JevUnavailableError, IncompleteAnswerError) as exc:
+        logger.error(
+            "Rincian subskor Jev gagal untuk %s opsi %s: %s; penyebab: %s",
+            submission.application_id,
+            primary_id,
+            exc,
+            exc.__cause__,
+        )
+        summary += " Rincian subskor belum tersedia; minta penilaian ulang untuk mencoba lagi."
+
     return CandidateScoreDossier(
         application_id=submission.application_id,
         vacancy_id=primary_id,
         final_score=primary.score,
         visual_band=band,
-        sub_scores=None,
+        sub_scores=sub_scores,
         resolved_campus_tier=CampusTierLevel.NEUTRALIZED,
         executive_summary=summary,
         kelebihan=[f"{r.position_title} ({r.score}): {r.brief_rationale}" for r in ranked if not r.is_fallback_score][:3],

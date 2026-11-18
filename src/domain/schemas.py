@@ -271,7 +271,7 @@ class CandidateScoreDossier(BaseModel):
     )
     visual_band: VisualScoreBand = Field(..., description="Klasifikasi visual untuk filter dan antarmuka HR")
     sub_scores: Optional[SubScoreDetail] = Field(
-        default=None, description="None bila belum dinilai atau lowongan program (dinilai tanpa bobot kriteria)"
+        default=None, description="None bila belum dinilai. Pada lowongan program berisi rincian opsi utama, bukan dasar skor akhir"
     )
     resolved_campus_tier: CampusTierLevel = Field(default=CampusTierLevel.NEUTRALIZED)
     executive_summary: str = Field(default="", description="Ringkasan kecocokan kandidat")

@@ -32,6 +32,7 @@ from src.screening.pii_gate import (
 from src.screening.rubric import (
     MAX_SCORE_LEVELS,
     RUBRIC_VERSION,
+    build_program_detail_questions,
     build_program_option_questions,
     build_single_questions,
     normalized,
@@ -368,7 +369,8 @@ def test_campus_name_sent_only_when_tier_list_applies():
         fake_program,
         lambda a: assess_program(a, _clean_submission(), [program], applied_vacancy_id=program.vacancy_id),
     )
-    assert CAMPUS not in fake_program.requests[0].content.decode()
+    assert fake_program.requests
+    assert all(CAMPUS not in r.content.decode() for r in fake_program.requests)
 
 
 def test_final_score_comes_from_model_not_formula():
@@ -457,15 +459,45 @@ def test_program_option_not_scored_by_ai_gets_85_percent_of_primary():
         fake,
         lambda a: assess_program(a, _clean_submission(), [OPT_A, OPT_B, OPT_C], applied_vacancy_id="OPT-A"),
     )
-    assert len(fake.requests) == 3
+    assert len(fake.requests) == 4  # 3 opsi + rincian subskor opsi utama
     by_id = {o.vacancy_id: o for o in dossier.program_options}
     assert by_id["OPT-A"].score == 80 and not by_id["OPT-A"].is_fallback_score
     assert by_id["OPT-B"].is_fallback_score and by_id["OPT-B"].score == 68  # round(0.85 * 80)
     assert dossier.final_score == 80
-    assert dossier.sub_scores is None
     assert "Paling sesuai" in by_id["OPT-A"].brief_rationale
     questions = json.loads(fake.requests[0].content)["questions"]
     assert "bobot_kriteria_persen" not in json.dumps(questions)
+
+
+def test_program_primary_option_gets_four_subscores_without_weights():
+    fake = FakeJev(level_fraction=0.5)
+    dossier = _run(
+        fake,
+        lambda a: assess_program(
+            a, _clean_submission(), [OPT_A, OPT_B], priority_ids=["OPT-B"], applied_vacancy_id="OPT-A"
+        ),
+    )
+    assert dossier.vacancy_id == "OPT-B"
+    assert dossier.sub_scores is not None and dossier.sub_scores.score_skills == pytest.approx(50.0)
+    # Skor utama tetap dari skor_posisi opsi B, bukan dari subskor
+    assert dossier.final_score == next(o.score for o in dossier.program_options if o.vacancy_id == "OPT-B")
+
+    detail = [json.loads(r.content) for r in fake.requests if b"skor_keahlian" in r.content]
+    assert len(detail) == 1
+    assert set(detail[0]["questions"]) == {"skor_keahlian", "skor_pengalaman", "skor_pendidikan", "skor_preferensi"}
+    assert "Trainee Komersial" in json.dumps(detail[0]["questions"])
+    assert "bobot_kriteria_persen" not in json.dumps(detail[0]) and "daftar_tier_kampus" not in json.dumps(detail[0])
+
+
+def test_program_keeps_main_score_when_subscore_detail_fails():
+    fake = FakeJev(level_fraction=0.8, fail_when_contains="skor_keahlian")
+    dossier = _run(
+        fake,
+        lambda a: assess_program(a, _clean_submission(), [OPT_A, OPT_B], applied_vacancy_id="OPT-A"),
+    )
+    assert dossier.final_score == 80
+    assert dossier.sub_scores is None
+    assert "Rincian subskor belum tersedia" in dossier.executive_summary
 
 
 def test_program_unscored_when_primary_choice_fails():
@@ -502,7 +534,11 @@ def test_resolve_program_priorities():
 
 def test_score_questions_respect_typesafe_level_limit():
     """API TypeSafe menolak pertanyaan score dengan lebih dari 10 level (422)."""
-    for questions in (build_single_questions(TIERED), build_program_option_questions(OPT_A)):
+    for questions in (
+        build_single_questions(TIERED),
+        build_program_option_questions(OPT_A),
+        build_program_detail_questions(OPT_A),
+    ):
         for name, question in questions.items():
             dumped = question.model_dump()
             if dumped["type"] == "score":

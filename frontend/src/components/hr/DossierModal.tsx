@@ -52,6 +52,8 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
   const [nextStage, setNextStage] = useState<RecruitmentStage>(dossier.evaluation_stage);
   const [stageNote, setStageNote] = useState('');
   const [history, setHistory] = useState<StageHistoryEntry[]>([]);
+  const isProgram = (dossier.program_options?.length ?? 0) > 0;
+  const primaryTitle = dossier.program_options?.find((o) => o.vacancy_id === dossier.vacancy_id)?.position_title;
 
   useEffect(() => {
     let cancelled = false;
@@ -266,11 +268,11 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
           )}
         </div>
 
-        {/* Subskor 4 kriteria (lowongan reguler) */}
+        {/* Subskor 4 kriteria. Lowongan program: rincian opsi utama saja */}
         {dossier.sub_scores && (
           <div className="space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#13221C] font-mono">
-              Subskor 4 Kriteria
+              Subskor 4 Kriteria{isProgram && primaryTitle ? ` · ${primaryTitle}` : ''}
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {DIMENSIONS.map(({ key, label }) => {
@@ -292,7 +294,9 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
               })}
             </div>
             <p className="text-[11px] text-[#385145]">
-              Skor akhir ditentukan model AI dengan bobot kriteria sebagai pedoman, bukan dijumlahkan dari subskor.
+              {isProgram
+                ? 'Rincian untuk opsi utama. Skor utama tetap dari penilaian ringkasan persyaratan tiap opsi, bukan dari subskor ini.'
+                : 'Skor akhir ditentukan model AI dengan bobot kriteria sebagai pedoman, bukan dijumlahkan dari subskor.'}
             </p>
           </div>
         )}

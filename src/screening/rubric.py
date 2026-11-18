@@ -7,7 +7,9 @@ Pertanyaan Jev sesuai Rule Screening CV - TIG.
   sebagai dasar kelebihan dan kekurangan.
 - Lowongan program (Bagian 7): satu permintaan per opsi posisi, memakai
   ringkasan persyaratan (pendidikan, IPK, kompetensi kunci, kualifikasi,
-  jurusan) tanpa bobot kriteria.
+  jurusan) tanpa bobot kriteria. Setelah opsi utama ditentukan, satu
+  permintaan lagi meminta empat subskor opsi itu (Bagian 1) sebagai rincian
+  untuk HR; skor utama tidak berubah.
 
 Instruksi hanya berisi persyaratan dari konfigurasi lowongan; data kandidat
 hanya ada di `state`. Setiap perubahan isi pertanyaan wajib menaikkan
@@ -22,7 +24,7 @@ from src.domain.schemas import JobPositionRequirement
 
 from typesafe_sdk import Choice, Noul, Question, Score
 
-RUBRIC_VERSION = "rule-v2"
+RUBRIC_VERSION = "rule-v3"
 
 # Batas API TypeSafe: pertanyaan `score` paling banyak 10 level
 # (422 "List should have at most 10 items" pada rule-v1 dengan 11 level).
@@ -97,10 +99,9 @@ def _tier_lists(requirement: JobPositionRequirement) -> Dict[str, list]:
     return {label: getattr(tiers, attr) for label, attr in TIER_LABELS.items() if getattr(tiers, attr)}
 
 
-def build_single_questions(requirement: JobPositionRequirement) -> Dict[str, Question]:
+def _dimension_questions(requirement: JobPositionRequirement, *, with_tier: bool) -> Dict[str, Question]:
+    """Empat pertanyaan subskor (Rule Bagian 1), dipakai lowongan reguler dan rincian opsi utama program."""
     req = _requirements(requirement)
-    weights = requirement.weights
-    with_tier = campus_tier_applies(requirement)
 
     education_question = (
         "Bandingkan jenjang dan IPK kandidat dengan syarat minimum, dan nilai relevansi jurusannya."
@@ -119,7 +120,7 @@ def build_single_questions(requirement: JobPositionRequirement) -> Dict[str, Que
         )
         education_context["daftar_tier_kampus"] = _tier_lists(requirement)
 
-    questions: Dict[str, Question] = {
+    return {
         "skor_keahlian": Score(
             instructions={
                 "pertanyaan": (
@@ -160,6 +161,16 @@ def build_single_questions(requirement: JobPositionRequirement) -> Dict[str, Que
             },
             criteria=DIMENSION_LEVELS,
         ),
+    }
+
+
+def build_single_questions(requirement: JobPositionRequirement) -> Dict[str, Question]:
+    req = _requirements(requirement)
+    weights = requirement.weights
+    with_tier = campus_tier_applies(requirement)
+
+    questions: Dict[str, Question] = {
+        **_dimension_questions(requirement, with_tier=with_tier),
         "skor_akhir": Score(
             instructions={
                 "pertanyaan": (
@@ -231,6 +242,15 @@ def build_program_option_questions(requirement: JobPositionRequirement) -> Dict[
             criteria={key: label for key, label in PROGRAM_FACTORS.items()},
         ),
     }
+
+
+def build_program_detail_questions(requirement: JobPositionRequirement) -> Dict[str, Question]:
+    """Rincian 4 subskor untuk opsi utama lowongan program.
+
+    Hanya informasi untuk HR: skor utama tetap dari `build_program_option_questions`
+    (Rule Bagian 7), jadi bobot kriteria dan tier kampus tidak dipakai di sini.
+    """
+    return _dimension_questions(requirement, with_tier=False)
 
 
 def normalized(answer: Mapping[str, Any]) -> float:

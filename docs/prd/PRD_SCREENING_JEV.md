@@ -84,7 +84,7 @@ Hasil:
 - Kandidat tidak memilih: dua skor tertinggi menjadi prioritas 1 dan 2. Seri diputus urutan konfigurasi. Penetapan sistem ditandai di dossier.
 - Opsi yang tidak mendapat penilaian dari Jev (permintaan gagal atau jawaban tidak lengkap) mendapat round(0,85 × skor utama), ditandai fallback.
 - Bila skor utama sendiri tidak tersedia (pilihan prioritas pertama gagal, atau semua opsi gagal), lamaran "Belum dinilai". Aturan tidak mengatur kasus ini; 85% dari skor yang tidak ada tidak bisa dihitung.
-- Subskor 4 kriteria tidak ditampilkan untuk lowongan program, karena aturan menilai program tanpa kriteria berbobot.
+- Subskor 4 kriteria (Bagian 1) untuk opsi utama: setelah opsi utama ditentukan, satu permintaan Jev lagi berisi empat pertanyaan subskor memakai persyaratan lengkap opsi itu, tanpa bobot dan tanpa tier kampus. Subskor hanya rincian untuk HR; skor utama tetap dari `skor_posisi` (Bagian 7). Keputusan ini menyelesaikan pertentangan Bagian 1 (setiap hasil berisi 4 subskor) dan Bagian 7 (program dinilai dari ringkasan persyaratan tanpa bobot). Bila permintaan rincian gagal, skor utama tetap berlaku dan ringkasan menyebut rincian belum tersedia; HR dapat meminta penilaian ulang.
 
 ## 6. Data pribadi
 
@@ -98,7 +98,7 @@ Rule Bagian 5: usia/tanggal lahir, jenis kelamin, agama, kontak (email/HP), dan 
 
 ## 7. Catatan penilaian dan penilaian ulang
 
-- Setiap permintaan Jev disimpan sebagai catatan: waktu, nama model yang diminta dan yang menjawab, versi pertanyaan (`rule-v2`), salinan persyaratan lowongan, sidik data masukan, dan seluruh jawaban Jev. Catatan tidak menyimpan isi formulir.
+- Setiap permintaan Jev disimpan sebagai catatan: waktu, nama model yang diminta dan yang menjawab, versi pertanyaan (`rule-v3`), salinan persyaratan lowongan, sidik data masukan, dan seluruh jawaban Jev. Catatan tidak menyimpan isi formulir.
 - Masukan yang sama (data, persyaratan, model, versi pertanyaan) mengembalikan catatan tersimpan tanpa memanggil Jev lagi.
 - Penilaian ulang oleh HR selalu memanggil Jev lagi dan menambah catatan baru; catatan lama tetap ada. Aturan menyebut hasil penilaian ulang boleh sedikit berbeda.
 - Penilaian ulang dan perubahan skor tidak mengubah status kandidat.
