@@ -84,9 +84,9 @@ class MemoryAuthStore:
     def mark_login(self, user_id: int) -> None:
         return None
 
-    def log_contact_access(self, application_id: str, user_id: int) -> None:
+    def log_contact_access(self, application_id: str, user_id: int, kind: str = "kontak") -> None:
         with self._lock:
-            self.contact_log.append((application_id, user_id))
+            self.contact_log.append((application_id, user_id, kind))
 
 
 class PostgresAuthStore:
@@ -152,10 +152,11 @@ class PostgresAuthStore:
         with self._pool.connection() as conn:
             conn.execute("UPDATE users SET last_login_at = now() WHERE id = %s", (user_id,))
 
-    def log_contact_access(self, application_id: str, user_id: int) -> None:
+    def log_contact_access(self, application_id: str, user_id: int, kind: str = "kontak") -> None:
         with self._pool.connection() as conn:
             conn.execute(
-                "INSERT INTO contact_access_log (application_id, user_id) VALUES (%s, %s)", (application_id, user_id)
+                "INSERT INTO contact_access_log (application_id, user_id, kind) VALUES (%s, %s, %s)",
+                (application_id, user_id, kind),
             )
 
 

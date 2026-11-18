@@ -58,7 +58,7 @@ def login(req: LoginRequest, request: Request, response: Response) -> dict:
     if not user or not ok or not user.is_active:
         with _failures_lock:
             _failures.setdefault(key, []).append(time.monotonic())
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Username atau kata sandi salah.")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Email atau kata sandi salah.")
 
     with _failures_lock:
         _failures.pop(key, None)

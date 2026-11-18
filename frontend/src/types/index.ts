@@ -223,14 +223,6 @@ export interface QuarantinedPersonalInfo {
   social_media_links?: string[];
 }
 
-export interface HRContactInfo {
-  candidate_id: string;
-  full_name: string;
-  phone_number: string;
-  email_address: string;
-  social_media_links?: string[];
-}
-
 export interface ApplicantUser {
   display_name: string;
 }
@@ -268,4 +260,32 @@ export interface AssessmentTrace {
   rubric_version: string;
   mode: string;
   entries: TraceEntry[];
+}
+
+export interface FormContactData {
+  full_name: string;
+  phone_number: string;
+  email_address: string;
+  social_media_links: string[];
+}
+
+/** Formulir lamaran seperti yang dikirim pelamar, tanpa tanggal lahir, gender, dan agama. */
+export interface ApplicationFormView {
+  application_id: string;
+  vacancy_id: string;
+  is_fresh_graduate: boolean;
+  educations: EducationHistory[];
+  experiences: WorkExperience[];
+  portfolios: CandidateProjectPortfolio[];
+  skills: string[];
+  languages: LanguageCertification[];
+  preference: CandidatePreference;
+  priority_choice?: number | null;
+  contact: FormContactData | null;
+}
+
+export interface FormSensitiveData {
+  birth_date: string | null;
+  gender: string | null;
+  religion: string | null;
 }

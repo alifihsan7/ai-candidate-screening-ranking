@@ -1,23 +1,13 @@
-import React, { useState, useEffect } from 'react';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Check,
-  CheckCircle2,
-  Copy,
-  Lock,
-  Mail,
-  MessageCircle,
-  RefreshCw,
-  Unlock,
-} from 'lucide-react';
-import type { CandidateScoreDossier, HRContactInfo, RecruitmentStage, StageHistoryEntry } from '../../types';
+import React, { useState, useEffect, useRef } from 'react';
+import { AlertTriangle, ArrowLeft, Check, CheckCircle2, RefreshCw } from 'lucide-react';
+import type { CandidateScoreDossier, RecruitmentStage, StageHistoryEntry } from '../../types';
 import { getCampusTierMeta, getRecruitmentStageBadge } from '../../utils/formatters';
 import { CustomSelect } from '../ui/CustomSelect';
 import { FillBar, ScoreRing } from '../ui/motion';
 import { PageBand } from '../layout/PageBand';
+import { ApplicationFormPanel } from './ApplicationFormPanel';
 import { AssessmentTracePanel } from './AssessmentTracePanel';
-import { fetchQuarantinedContact, fetchStageHistory, reassessCandidate, updateCandidateStage } from '../../services/api';
+import { fetchStageHistory, reassessCandidate, updateCandidateStage } from '../../services/api';
 
 interface CandidateDetailPageProps {
   dossier: CandidateScoreDossier;
@@ -98,12 +88,11 @@ export const CandidateDetailPage: React.FC<CandidateDetailPageProps> = ({
     setStageNote('');
   };
 
-  const [isContactUnlocked, setIsContactUnlocked] = useState(false);
-  const [isLoadingContact, setIsLoadingContact] = useState(false);
-  const [contactData, setContactData] = useState<HRContactInfo | null>(null);
-  const [contactError, setContactError] = useState<string | null>(null);
-  const [copiedPhone, setCopiedPhone] = useState(false);
-  const [copiedEmail, setCopiedEmail] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const formRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (formOpen) formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [formOpen]);
 
   const tierMeta = getCampusTierMeta(dossier.resolved_campus_tier);
   const stageMeta = getRecruitmentStageBadge(dossier.evaluation_stage);
@@ -113,38 +102,8 @@ export const CandidateDetailPage: React.FC<CandidateDetailPageProps> = ({
   const engineLabel =
     dossier.scoring_engine === 'jev' ? 'Dinilai AI (Jev)' : 'Dinilai dengan pencocokan teks lama, bukan AI';
 
-  const handleUnlockContact = async () => {
-    if (contactData) {
-      setIsContactUnlocked(true);
-      return;
-    }
-    setIsLoadingContact(true);
-    setContactError(null);
-    try {
-      const data = await fetchQuarantinedContact(dossier.application_id);
-      setContactData(data);
-      setIsContactUnlocked(true);
-    } catch (err: unknown) {
-      setContactError(err instanceof Error ? err.message : 'Kontak kandidat gagal dibuka.');
-    } finally {
-      setIsLoadingContact(false);
-    }
-  };
-
-  const copyPhone = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedPhone(true);
-    setTimeout(() => setCopiedPhone(false), 2000);
-  };
-  const copyEmail = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedEmail(true);
-    setTimeout(() => setCopiedEmail(false), 2000);
-  };
-
   const rejected = dossier.evaluation_stage === 'Ditolak';
   const currentIdx = PIPELINE.indexOf(dossier.evaluation_stage);
-  const iconBtn = 'w-10 h-10 rounded-lg flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-100';
 
   return (
     <>
@@ -296,6 +255,13 @@ export const CandidateDetailPage: React.FC<CandidateDetailPageProps> = ({
             </div>
           </section>
 
+          {formOpen && (
+            <section id="formulir-lamaran" ref={formRef} className={`rv ${card}`} aria-labelledby="formulir-judul">
+              <h2 id="formulir-judul" className={cardTitle}>Formulir lamaran</h2>
+              <ApplicationFormPanel applicationId={dossier.application_id} />
+            </section>
+          )}
+
           {dossier.sub_scores && (
             <section className={`rv d4 ${card}`} aria-labelledby="rincian">
               <h2 id="rincian" className={cardTitle}>
@@ -426,81 +392,20 @@ export const CandidateDetailPage: React.FC<CandidateDetailPageProps> = ({
             )}
           </section>
 
-          <section className={`rv d4 ${card} !p-6 !gap-4`} aria-labelledby="kontak">
-            <div className="flex items-center gap-2.5">
-              <span aria-hidden="true" className="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-700">
-                {isContactUnlocked ? <Unlock className="w-4 h-4 text-emerald-700" /> : <Lock className="w-4 h-4" />}
-              </span>
-              <h2 id="kontak" className="m-0 font-display text-lg font-bold text-slate-900">Kontak kandidat</h2>
-            </div>
-
-            {isContactUnlocked && contactData ? (
-              <dl className="m-0 flex flex-col gap-3 text-[15px]">
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <dt className="text-[13px] text-slate-600">Nama lengkap</dt>
-                  <dd className="m-0 font-semibold text-slate-900">{contactData.full_name}</dd>
-                </div>
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <dt className="text-[13px] text-slate-600">Nomor HP / WhatsApp</dt>
-                  <dd className="m-0 flex items-center justify-between gap-2">
-                    <span className="font-semibold text-blue-700 font-mono break-all">{contactData.phone_number}</span>
-                    <span className="flex items-center">
-                      <button type="button" onClick={() => copyPhone(contactData.phone_number)} className={iconBtn} title="Salin nomor" aria-label="Salin nomor">
-                        {copiedPhone ? <Check aria-hidden="true" className="w-4 h-4 text-emerald-700" /> : <Copy aria-hidden="true" className="w-4 h-4" />}
-                      </button>
-                      {contactData.phone_number && (
-                        <a
-                          href={`https://wa.me/${contactData.phone_number.replace(/^0/, '62')}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className={`${iconBtn} !text-emerald-700`}
-                          title="Buka WhatsApp"
-                          aria-label="Buka WhatsApp"
-                        >
-                          <MessageCircle aria-hidden="true" className="w-4 h-4" />
-                        </a>
-                      )}
-                    </span>
-                  </dd>
-                </div>
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <dt className="text-[13px] text-slate-600">Email</dt>
-                  <dd className="m-0 flex items-center justify-between gap-2">
-                    <span className="text-slate-900 break-all">{contactData.email_address}</span>
-                    <span className="flex items-center">
-                      <button type="button" onClick={() => copyEmail(contactData.email_address)} className={iconBtn} title="Salin email" aria-label="Salin email">
-                        {copiedEmail ? <Check aria-hidden="true" className="w-4 h-4 text-emerald-700" /> : <Copy aria-hidden="true" className="w-4 h-4" />}
-                      </button>
-                      <a href={`mailto:${contactData.email_address}`} className={iconBtn} title="Kirim email" aria-label="Kirim email">
-                        <Mail aria-hidden="true" className="w-4 h-4" />
-                      </a>
-                    </span>
-                  </dd>
-                </div>
-              </dl>
-            ) : (
-              <div aria-hidden="true" className="flex flex-col gap-1.5 text-[15px] text-slate-700 blur-[5px] select-none">
-                <span>Nama Kandidat Contoh</span>
-                <span>nama@email.com</span>
-                <span>0812 0000 0000</span>
-              </div>
-            )}
-
+          <section className={`rv d4 ${card} !p-6 !gap-4`} aria-labelledby="formulir">
+            <h2 id="formulir" className="m-0 font-display text-lg font-bold text-slate-900">Formulir lamaran</h2>
             <p className="m-0 text-[13px] leading-normal text-slate-600">
-              Nama dan kontak disimpan terpisah dan tidak dipakai dalam penilaian. Setiap pembukaan kontak dicatat.
+              Isian lengkap seperti yang dikirim pelamar, termasuk nama dan kontak. Setiap pembukaan dicatat.
             </p>
-            {contactError && <p className="m-0 text-sm text-red-700">{contactError}</p>}
-
-            {isContactUnlocked ? (
-              <button type="button" onClick={() => setIsContactUnlocked(false)} className="btn btn-secondary w-full">
-                Sembunyikan
-              </button>
-            ) : (
-              <button type="button" onClick={handleUnlockContact} disabled={isLoadingContact} className="btn btn-secondary w-full">
-                <Unlock aria-hidden="true" className="w-4 h-4" />
-                <span>{isLoadingContact ? 'Membuka...' : 'Lihat Kontak'}</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setFormOpen((v) => !v)}
+              aria-expanded={formOpen}
+              aria-controls="formulir-lamaran"
+              className="btn btn-secondary w-full"
+            >
+              <span>{formOpen ? 'Tutup formulir' : 'Buka formulir'}</span>
+            </button>
           </section>
 
           <section className={`rv d5 ${card} !p-6 !gap-3`} aria-labelledby="penilaian">

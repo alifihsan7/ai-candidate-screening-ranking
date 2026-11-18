@@ -179,6 +179,10 @@ MIGRATIONS: List[str] = [
     ALTER TABLE applicants ADD COLUMN consent_version text;
     ALTER TABLE applicants ADD COLUMN consent_at timestamptz;
     """,
+    # 8: jenis data yang dibuka Recruiter pada catatan akses (kontak atau data sensitif)
+    """
+    ALTER TABLE contact_access_log ADD COLUMN kind text NOT NULL DEFAULT 'kontak';
+    """,
 ]
 
 

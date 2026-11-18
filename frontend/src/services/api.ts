@@ -6,10 +6,11 @@ import type {
   VacancyInput,
   VacancySaveResult,
   CandidateDigitalForm,
+  ApplicationFormView,
   AssessmentTrace,
+  FormSensitiveData,
   CandidateScoreDossier,
   JobPositionRequirement,
-  HRContactInfo,
   RecruitmentStage,
   StageHistoryEntry,
   SubmissionReceipt,
@@ -323,8 +324,15 @@ export async function fetchAssessmentTrace(candidateId: string): Promise<Assessm
   return await res.json();
 }
 
-export async function fetchQuarantinedContact(candidateId: string): Promise<HRContactInfo> {
-  const res = await fetch(`${API_BASE}/hr/contact/${encodeURIComponent(candidateId)}`);
-  if (!res.ok) await failure(res, `Data kontak kandidat ${candidateId} tidak dapat dibuka`);
+export async function fetchApplicationForm(candidateId: string): Promise<ApplicationFormView> {
+  const res = await fetch(`${API_BASE}/dossiers/${encodeURIComponent(candidateId)}/form`);
+  if (!res.ok) await failure(res, 'Gagal membuka formulir lamaran');
   return await res.json();
 }
+
+export async function fetchFormSensitive(candidateId: string): Promise<FormSensitiveData> {
+  const res = await fetch(`${API_BASE}/dossiers/${encodeURIComponent(candidateId)}/form/sensitive`);
+  if (!res.ok) await failure(res, 'Gagal membuka data sensitif');
+  return await res.json();
+}
+

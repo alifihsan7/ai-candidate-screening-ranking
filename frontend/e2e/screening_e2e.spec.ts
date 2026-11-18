@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
 // Akun uji dibuat sebelum e2e: python -m src.cli create-user --username <...> --password-stdin
-const HR_USER = process.env.E2E_HR_USER ?? 'hr.e2e';
+const HR_USER = process.env.E2E_HR_USER ?? 'hr.e2e@contoh.test';
 const HR_PASSWORD = process.env.E2E_HR_PASSWORD ?? 'sandi-e2e-panjang';
 
 const SAMPLE_CV = `Pengalaman Kerja:
@@ -35,7 +35,7 @@ async function registerApplicant(page: Page, email = `pelamar.${Date.now()}.${Ma
 async function loginHr(page: Page, user = HR_USER, password = HR_PASSWORD) {
   await page.goto('/recruiter');
   await expect(page.getByText('Masuk Halaman Recruiter')).toBeVisible();
-  await page.getByLabel('Username').fill(user);
+  await page.getByLabel('Email').fill(user);
   await page.getByLabel('Kata sandi', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Masuk' }).click();
   await expect(page.getByRole('heading', { name: 'Daftar Kandidat' })).toBeVisible();
@@ -139,7 +139,7 @@ test.describe('Rekrutmen TIG - E2E', () => {
     await page.getByRole('option', { name: 'Asesmen' }).click();
     await page.getByLabel('Catatan (opsional)').fill('Lolos seleksi berkas');
     await page.getByRole('button', { name: 'Simpan status' }).click();
-    await expect(page.getByText(/Seleksi → Asesmen oleh hr\.e2e — Lolos seleksi berkas/)).toBeVisible();
+    await expect(page.getByText(/Seleksi → Asesmen oleh hr\.e2e@contoh\.test\. Lolos seleksi berkas/)).toBeVisible();
 
     // HR dapat meminta penilaian ulang (Rule Bagian 1 poin 5)
     await page.getByRole('button', { name: 'Minta penilaian ulang' }).click();
@@ -147,13 +147,16 @@ test.describe('Rekrutmen TIG - E2E', () => {
 
     await expect(page.getByText(/^Kelebihan \(/)).toBeVisible();
 
-    const unlockContactBtn = page.getByRole('button', { name: 'Lihat Kontak' });
-    await expect(unlockContactBtn).toBeVisible();
-    await unlockContactBtn.click();
+    const openFormBtn = page.getByRole('button', { name: 'Buka formulir' });
+    await expect(openFormBtn).toBeVisible();
+    await openFormBtn.click();
 
     await expect(page.getByText('Nama lengkap', { exact: true })).toBeVisible();
     await expect(page.getByText('Nomor HP / WhatsApp')).toBeVisible();
     await expect(page.getByText('Email', { exact: true })).toBeVisible();
+    await expect(page.getByText('Tanggal lahir', { exact: true })).not.toBeVisible();
+    await page.getByRole('button', { name: 'Tampilkan data sensitif' }).click();
+    await expect(page.getByText('Tanggal lahir', { exact: true })).toBeVisible();
 
     // Muat ulang tetap di halaman detail kandidat yang sama
     const detailUrl = page.url();
@@ -230,10 +233,10 @@ test.describe('Rekrutmen TIG - E2E', () => {
 
   test('TC-06: HR login rejects wrong password, then logs in and out', async ({ page }) => {
     await page.goto('/recruiter');
-    await page.getByLabel('Username').fill(HR_USER);
+    await page.getByLabel('Email').fill(HR_USER);
     await page.getByLabel('Kata sandi', { exact: true }).fill('bukan-sandinya');
     await page.getByRole('button', { name: 'Masuk' }).click();
-    await expect(page.getByRole('alert')).toContainText('Username atau kata sandi salah');
+    await expect(page.getByRole('alert')).toContainText('Email atau kata sandi salah');
 
     await loginHr(page);
     // Breakdown 2.4: peran admin digabung ke HR, jadi HR melihat Kelola Lowongan
@@ -317,14 +320,17 @@ test.describe('Rekrutmen TIG - E2E', () => {
     await expect(page.getByRole('heading', { name: 'Daftar Kampus' })).toBeVisible();
   });
 
-  test('TC-PORTAL: front page is the only bridge between the applicant and Recruiter portals', async ({ page }) => {
+  test('TC-PORTAL: signed-in portals have no menu to the other portal; the logo stays in its own portal', async ({ page }) => {
     // Portal pelamar (beforeEach sudah masuk): tidak ada menu Recruiter
     await expect(page).toHaveURL(/\/lamar$/);
     await expect(page.getByText('Portal Pelamar')).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Menu Recruiter' })).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Ke halaman depan' }).click();
-    await expect(page).toHaveURL(/\/$/);
+    // Logo di portal pelamar tetap di portal pelamar
+    await page.getByRole('button', { name: 'Ke halaman pelamar' }).click();
+    await expect(page).toHaveURL(/\/lamar$/);
+
+    await page.goto('/');
     await page.getByRole('button', { name: /Masuk sebagai Recruiter/ }).click();
     await expect(page).toHaveURL(/\/recruiter$/);
     await expect(page.getByText('Masuk Halaman Recruiter')).toBeVisible();
