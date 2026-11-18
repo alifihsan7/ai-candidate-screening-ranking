@@ -558,7 +558,7 @@ export function App() {
 
   const recruiterPage = () => {
     if (!hrUser) {
-      return <HrLoginForm onLoggedIn={handleLoggedIn} onHome={() => navigate('home')} />;
+      return <HrLoginForm onLoggedIn={handleLoggedIn} onHome={() => navigate('home')} onSwitchToApplicant={() => navigate('applicant')} />;
     }
     if (activePortal === 'candidate') {
       const dossier = dossiers.find((d) => d.application_id === candidateId);
@@ -657,7 +657,7 @@ export function App() {
       </div>
     );
   } else if (activePortal === 'applicant' && !applicantUser) {
-    page = <ApplicantAuthForm onSignedIn={handleApplicantSignedIn} onCancel={() => navigate('home')} />;
+    page = <ApplicantAuthForm onSignedIn={handleApplicantSignedIn} onCancel={() => navigate('home')} onSwitchToRecruiter={() => navigate('hr')} />;
   } else if (activePortal === 'applicant') {
     page = applicantPage();
   } else {

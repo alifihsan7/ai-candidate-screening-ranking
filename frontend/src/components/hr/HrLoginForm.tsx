@@ -4,10 +4,12 @@ import type { AuthUser } from '../../types';
 import { login } from '../../services/api';
 import { PasswordInput } from '../ui/PasswordInput';
 import { Brand } from '../layout/Navbar';
+import { PortalSwitch } from '../ui/PortalSwitch';
 
 interface HrLoginFormProps {
   onLoggedIn: (user: AuthUser) => void;
   onHome: () => void;
+  onSwitchToApplicant: () => void;
 }
 
 const POINTS = [
@@ -16,7 +18,7 @@ const POINTS = [
   { icon: Lock, bg: 'bg-slate-600', text: 'Setiap pembukaan kontak kandidat dicatat' },
 ];
 
-export const HrLoginForm: React.FC<HrLoginFormProps> = ({ onLoggedIn, onHome }) => {
+export const HrLoginForm: React.FC<HrLoginFormProps> = ({ onLoggedIn, onHome, onSwitchToApplicant }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -73,6 +75,7 @@ export const HrLoginForm: React.FC<HrLoginFormProps> = ({ onLoggedIn, onHome }) 
         className="flex-[1_1_520px] px-4 py-10 sm:px-12 sm:py-14 flex justify-center items-start sm:items-center"
       >
         <div className="rv d2 w-full max-w-[440px] flex flex-col gap-6">
+          <PortalSwitch active="hr" onSelect={() => onSwitchToApplicant()} />
           <span aria-hidden="true" className="w-14 h-14 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-[0_10px_24px_-8px_rgba(15,23,42,.5)]">
             <Lock className="w-6 h-6" />
           </span>

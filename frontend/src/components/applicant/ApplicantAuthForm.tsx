@@ -4,12 +4,14 @@ import type { ApplicantUser } from '../../types';
 import { loginApplicant, registerApplicant } from '../../services/api';
 import { PasswordInput } from '../ui/PasswordInput';
 import { Brand } from '../layout/Navbar';
+import { PortalSwitch } from '../ui/PortalSwitch';
 import { PASSWORD_RULES, isValidEmail, passwordMeetsRules } from '../../utils/password';
 import { CONSENT_TEXT, CONSENT_VERSION } from '../../utils/consent';
 
 interface ApplicantAuthFormProps {
   onSignedIn: (user: ApplicantUser) => void;
   onCancel: () => void;
+  onSwitchToRecruiter: () => void;
 }
 
 type Field = 'name' | 'email' | 'password' | 'confirm' | 'consent';
@@ -35,7 +37,7 @@ const PERKS = [
   { icon: Lock, bg: 'bg-emerald-500', text: 'Nama dan kontak tidak dipakai dalam penilaian' },
 ];
 
-export const ApplicantAuthForm: React.FC<ApplicantAuthFormProps> = ({ onSignedIn, onCancel }) => {
+export const ApplicantAuthForm: React.FC<ApplicantAuthFormProps> = ({ onSignedIn, onCancel, onSwitchToRecruiter }) => {
   const [mode, setMode] = useState<'masuk' | 'daftar'>('masuk');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -140,6 +142,7 @@ export const ApplicantAuthForm: React.FC<ApplicantAuthFormProps> = ({ onSignedIn
         className="flex-[1_1_520px] px-4 py-10 sm:px-12 sm:py-14 flex justify-center items-start"
       >
         <div className="rv d2 w-full max-w-[480px] flex flex-col gap-6">
+          <PortalSwitch active="applicant" onSelect={() => onSwitchToRecruiter()} />
           <div className="flex flex-col gap-1.5">
             <h1 id="auth-title" className="m-0 font-display font-bold text-[28px] tracking-[-0.02em] text-slate-900">
               {registering ? 'Buat Akun Pelamar' : 'Masuk Akun Pelamar'}
