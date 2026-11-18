@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Edge menambah tombol mata sendiri di kolom sandi; sembunyikan agar tidak dobel dengan PasswordInput */
+input[type='password']::-ms-reveal,
+input[type='password']::-ms-clear {
+  display: none;
+}
+
 :root {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   color-scheme: light;
