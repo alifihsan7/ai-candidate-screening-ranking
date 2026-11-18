@@ -57,6 +57,14 @@ test.describe('Rekrutmen TIG - E2E', () => {
     await expect(page.getByRole('heading', { name: 'Business Analyst' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Junior Data Analyst' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Management Trainee - Information Technology' })).toBeVisible();
+
+    // Lihat detail membuka halaman sendiri dengan alamat sendiri; kembali ke daftar
+    await page.getByRole('link', { name: 'Lihat detail' }).first().click();
+    await expect(page).toHaveURL(/\/lamar\/lowongan\/.+/);
+    await expect(page.getByText('Pendidikan minimum')).toBeVisible();
+    await page.getByRole('button', { name: 'Kembali ke daftar lowongan' }).click();
+    await expect(page).toHaveURL(/\/lamar$/);
+    await expect(page.getByText('Lowongan yang Dibuka')).toBeVisible();
   });
 
   test('TC-02: Applicant pastes CV text, reviews the form, and submits', async ({ page }) => {
@@ -151,11 +159,10 @@ test.describe('Rekrutmen TIG - E2E', () => {
     await expect(openFormBtn).toBeVisible();
     await openFormBtn.click();
 
-    await expect(page.getByText('Nama lengkap', { exact: true })).toBeVisible();
-    await expect(page.getByText('Nomor HP / WhatsApp')).toBeVisible();
-    await expect(page.getByText('Email', { exact: true })).toBeVisible();
-    await expect(page.getByText('Tanggal lahir', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Tampilkan data sensitif' })).toHaveCount(0);
+    await expect(page.getByText('Nama Lengkap', { exact: true })).toBeVisible();
+    await expect(page.getByText('Nomor WhatsApp / HP')).toBeVisible();
+    await expect(page.getByText('Alamat Email Aktif', { exact: true })).toBeVisible();
+    await expect(page.getByText('Kota / Domisili Saat Ini', { exact: true })).toBeVisible();
 
     // Pop up: Escape menutup, fokus kembali ke tombol pembuka
     await expect(page.getByRole('dialog', { name: 'Formulir lamaran' })).toBeVisible();

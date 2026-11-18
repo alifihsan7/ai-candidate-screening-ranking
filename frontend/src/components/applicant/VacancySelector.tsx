@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Check, ChevronDown, MapPin } from 'lucide-react';
+import React from 'react';
+import { Check, MapPin } from 'lucide-react';
 import type { JobPositionRequirement } from '../../types';
 import { formatRupiah, formatDurationMonths } from '../../utils/formatters';
 
@@ -9,40 +9,21 @@ interface VacancySelectorProps {
   vacancies: JobPositionRequirement[];
   selectedVacancyId: string;
   onSelectVacancy: (vacancyId: string) => void;
+  onViewDetail: (vacancyId: string) => void;
 }
-
-const DetailList: React.FC<{ title: string; items: string[] }> = ({ title, items }) =>
-  items.length === 0 ? null : (
-    <div className="flex flex-col gap-1.5">
-      <h4 className="m-0 text-[13px] font-bold text-slate-800">{title}</h4>
-      <ul className="m-0 pl-5 list-disc flex flex-col gap-1 text-sm leading-normal text-slate-700">
-        {items.map((it) => (
-          <li key={it}>{it}</li>
-        ))}
-      </ul>
-    </div>
-  );
 
 export const VacancySelector: React.FC<VacancySelectorProps> = ({
   vacancies,
   selectedVacancyId,
   onSelectVacancy,
+  onViewDetail,
 }) => {
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const toggle = (id: string) =>
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-
   return (
     <div className="grid gap-5 grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))]">
       {vacancies.map((vac, i) => {
         const isSelected = vac.vacancy_id === selectedVacancyId;
         const shownSkills = vac.key_competencies.slice(0, 3);
         const moreSkills = vac.key_competencies.length - shownSkills.length;
-        const isOpen = expanded.has(vac.vacancy_id);
 
         return (
           <div
@@ -100,28 +81,18 @@ export const VacancySelector: React.FC<VacancySelectorProps> = ({
                 {moreSkills > 0 && ` · +${moreSkills}`}
               </span>
             </div>
-            {isOpen && (
-              <div id={`detail-${vac.vacancy_id}`} className="flex flex-col gap-3.5 pt-4 border-t border-slate-100">
-                <DetailList title="Kompetensi yang dicari" items={vac.key_competencies} />
-                <DetailList title="Kualifikasi" items={vac.key_qualifications ?? []} />
-                <DetailList title="Jurusan yang direkomendasikan" items={vac.recommended_majors} />
-              </div>
-            )}
-
             <div className="flex flex-wrap gap-2.5">
-              <button
-                type="button"
-                aria-expanded={isOpen}
-                aria-controls={`detail-${vac.vacancy_id}`}
+              <a
+                href={`/lamar/lowongan/${encodeURIComponent(vac.vacancy_id)}`}
                 onClick={(e) => {
+                  e.preventDefault();
                   e.stopPropagation();
-                  toggle(vac.vacancy_id);
+                  onViewDetail(vac.vacancy_id);
                 }}
                 className="btn btn-secondary"
               >
-                {isOpen ? 'Tutup detail' : 'Lihat detail'}
-                <ChevronDown aria-hidden="true" className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-              </button>
+                Lihat detail
+              </a>
               <button
                 type="button"
                 aria-pressed={isSelected}

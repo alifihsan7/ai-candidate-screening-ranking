@@ -33,6 +33,7 @@ import { SubmissionReceiptModal } from './components/applicant/SubmissionReceipt
 import { HrLeaderboardFilter } from './components/hr/HrLeaderboardFilter';
 import { LeaderboardTable } from './components/hr/LeaderboardTable';
 import { CandidateDetailPage } from './components/hr/CandidateDetailPage';
+import { VacancyDetail } from './components/applicant/VacancyDetail';
 import { Briefcase, CheckCircle2, AlertCircle, ArrowLeft, ArrowRight } from 'lucide-react';
 
 // Setiap portal punya alamat sendiri; pintu masuk ke keduanya hanya di halaman depan.
@@ -45,6 +46,7 @@ const PORTAL_PATHS: Record<Portal, string> = {
 };
 
 const CANDIDATE_PREFIX = `${PORTAL_PATHS.candidate}/`;
+const VACANCY_PREFIX = `${PORTAL_PATHS.applicant}/lowongan/`;
 
 /** ID lamaran dari alamat /recruiter/kandidat/<id>, atau null. */
 function candidateIdFromLocation(): string | null {
@@ -54,9 +56,18 @@ function candidateIdFromLocation(): string | null {
   return id && !id.includes('/') ? id : null;
 }
 
+/** ID lowongan dari alamat /lamar/lowongan/<id>, atau null. */
+function vacancyIdFromLocation(): string | null {
+  const path = window.location.pathname.replace(/\/+$/, '');
+  if (!path.startsWith(VACANCY_PREFIX)) return null;
+  const id = decodeURIComponent(path.slice(VACANCY_PREFIX.length));
+  return id && !id.includes('/') ? id : null;
+}
+
 function portalFromLocation(): Portal {
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
   if (candidateIdFromLocation()) return 'candidate';
+  if (vacancyIdFromLocation()) return 'applicant';
   if (path === PORTAL_PATHS.admin) return 'admin';
   if (path === PORTAL_PATHS.hr) return 'hr';
   // Tautan lama dari portal rekrutmen (/?vacancy=<ID>) tetap membuka portal pelamar
@@ -70,10 +81,19 @@ export function App() {
   // Detail kandidat punya alamat sendiri: /recruiter/kandidat/<id>
   const [candidateId, setCandidateId] = useState<string | null>(candidateIdFromLocation);
 
+  // Detail lowongan punya alamat sendiri: /lamar/lowongan/<id>
+  const [detailVacancyId, setDetailVacancyId] = useState<string | null>(vacancyIdFromLocation);
+
   const navigate = useCallback((portal: Portal, id?: string) => {
-    const target = portal === 'candidate' && id ? `${CANDIDATE_PREFIX}${encodeURIComponent(id)}` : PORTAL_PATHS[portal];
+    const target =
+      portal === 'candidate' && id
+        ? `${CANDIDATE_PREFIX}${encodeURIComponent(id)}`
+        : portal === 'applicant' && id
+          ? `${VACANCY_PREFIX}${encodeURIComponent(id)}`
+          : PORTAL_PATHS[portal];
     setActivePortal(portal);
     setCandidateId(portal === 'candidate' && id ? id : null);
+    setDetailVacancyId(portal === 'applicant' && id ? id : null);
     if (window.location.pathname !== target) {
       window.history.pushState(null, '', target);
       window.scrollTo(0, 0);
@@ -85,6 +105,7 @@ export function App() {
     const onPop = () => {
       setActivePortal(portalFromLocation());
       setCandidateId(candidateIdFromLocation());
+      setDetailVacancyId(vacancyIdFromLocation());
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -368,7 +389,10 @@ export function App() {
       applicantUser={applicantUser}
       onApplicantLogout={handleApplicantLogout}
       applicantView={applicantView}
-      onChangeApplicantView={setApplicantView}
+      onChangeApplicantView={(view) => {
+        setApplicantView(view);
+        if (detailVacancyId) navigate('applicant');
+      }}
       onSelectPortal={(portal) => {
         navigate(portal);
         if (portal === 'applicant') setApplicantView('apply');
@@ -467,6 +491,29 @@ export function App() {
         <MyApplications onSessionExpired={handleApplicantSessionExpired} onApply={() => setApplicantView('apply')} />
       );
     }
+    if (detailVacancyId) {
+      const vac = vacancies.find((v) => v.vacancy_id === detailVacancyId);
+      if (!vac) {
+        return bandPage(
+          heroTitle('Lowongan tidak ditemukan', 'Lowongan ini mungkin sudah ditutup.'),
+          <button type="button" onClick={() => navigate('applicant')} className="btn btn-primary">
+            Kembali ke daftar lowongan
+          </button>
+        );
+      }
+      return bandPage(
+        heroTitle(vac.position_title, 'Detail lowongan', null),
+        <VacancyDetail
+          vacancy={vac}
+          onBack={() => navigate('applicant')}
+          onApply={() => {
+            setSelectedVacancyId(vac.vacancy_id);
+            setApplicantStep('extract-cv');
+            navigate('applicant');
+          }}
+        />
+      );
+    }
     if (applicantStep === 'select-vacancy') {
       return bandPage(
         <div className="flex flex-col gap-7">
@@ -478,7 +525,12 @@ export function App() {
             </span>
           </div>
         </div>,
-        <VacancySelector vacancies={vacancies} selectedVacancyId={selectedVacancyId} onSelectVacancy={(id) => setSelectedVacancyId(id)} />,
+        <VacancySelector
+          vacancies={vacancies}
+          selectedVacancyId={selectedVacancyId}
+          onSelectVacancy={(id) => setSelectedVacancyId(id)}
+          onViewDetail={(id) => navigate('applicant', id)}
+        />,
         {
           after: (
             <div className="dock">
