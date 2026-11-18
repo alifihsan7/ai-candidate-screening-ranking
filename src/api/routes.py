@@ -176,9 +176,7 @@ def _missing_fields(draft: Dict[str, Any]) -> List[str]:
     return out
 
 
-# ============================================================================
-# REQUEST & RESPONSE MODELS
-# ============================================================================
+# Request & response models
 
 class ExtractTextPayload(BaseModel):
     raw_text: str = Field(..., min_length=10, description="Teks mentah CV pelamar")
@@ -242,7 +240,7 @@ def _legacy_program_dossier(
 ) -> CandidateScoreDossier:
     per_option = {opt.vacancy_id: evaluate_candidate(submission, opt) for opt in options}
     scored = {
-        vid: (d.final_score, f"Dinilai mesin legacy: {d.visual_band.value}.")
+        vid: (d.final_score, f"Dinilai dengan pencocokan teks lama: {d.visual_band.value}.")
         for vid, d in per_option.items()
         if d.final_score is not None
     }
@@ -334,9 +332,7 @@ async def resume_assessments(*, include_failed: bool) -> int:
     return count
 
 
-# ============================================================================
-# 1. PARADIGMA FORM-FIRST: EKSTRAKSI DOKUMEN MENJADI DRAF FORMULIR
-# ============================================================================
+# Paradigma form-first: ekstraksi dokumen menjadi draf formulir
 
 @router.post(
     "/extract-draft",
@@ -389,7 +385,7 @@ async def extract_cv_to_draft_form(
 
     return {
         "status": "success",
-        "message": "Dokumen CV berhasil diekstrak ke draf formulir digital. Silakan review dan perbaiki sebelum konfirmasi submit.",
+        "message": "CV sudah dibaca dan formulir terisi. Periksa semua isian sebelum mengirim.",
         "draft_form": draft_form
     }
 
@@ -412,14 +408,12 @@ async def extract_raw_text_to_draft_form(payload: ExtractTextPayload) -> Dict[st
 
     return {
         "status": "success",
-        "message": "Teks CV berhasil dikonversi ke draf formulir.",
+        "message": "Teks CV sudah dibaca dan formulir terisi. Periksa semua isian sebelum mengirim.",
         "draft_form": draft_form
     }
 
 
-# ============================================================================
-# 2. SUBMIT FORMULIR TERSTRUKTUR & PENILAIAN 4-DIMENSI DETERMINISTIK
-# ============================================================================
+# Submit formulir terstruktur & penilaian 4-dimensi deterministik
 
 @router.post(
     "/candidates/submit",
@@ -605,9 +599,7 @@ def get_stage_history(candidate_id: str, user: User = Depends(require_hr)) -> Li
     return dossier_repo.stage_history(candidate_id)
 
 
-# ============================================================================
-# 3. LOWONGAN & TELEMETRI EVALUASI
-# ============================================================================
+# Lowongan & telemetri evaluasi
 
 @router.get(
     "/campuses",
@@ -681,7 +673,7 @@ def list_dossiers(
 def get_dossier_detail(candidate_id: str, user: User = Depends(require_hr)) -> CandidateScoreDossier:
     dossier = dossier_repo.get_dossier(candidate_id)
     if not dossier:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dossier kandidat tidak ditemukan.")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Data kandidat tidak ditemukan.")
     return dossier
 
 

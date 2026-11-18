@@ -26,7 +26,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
   options,
   value,
   onChange,
-  placeholder = 'Pilih opsi...',
+  placeholder = 'Pilih...',
   disabled = false,
   className = '',
   hint,
@@ -38,7 +38,6 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
 
   const selectedOption = options.find((opt) => opt.value === value);
 
-  // Close on outside click
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
@@ -49,7 +48,6 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
 
-  // Keyboard navigation
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (disabled) return;
 
@@ -95,7 +93,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
       {label && (
         <label
           htmlFor={id}
-          className="block text-xs font-semibold uppercase tracking-wider text-[#13221C] mb-1.5"
+          className="block text-xs font-semibold text-[#13221C] mb-1.5"
         >
           {label}
         </label>
@@ -122,7 +120,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
             <span className="flex items-center gap-2">
               <span className="text-[#13221C] font-semibold">{selectedOption.label}</span>
               {selectedOption.badge && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#EBF6EF] text-[#124B2E] border border-[#BBE5CD] font-mono font-medium">
+                <span className="text-[11px] px-1.5 py-0.5 rounded bg-[#EBF6EF] text-[#124B2E] border border-[#BBE5CD] font-mono font-medium">
                   {selectedOption.badge}
                 </span>
               )}
@@ -176,7 +174,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                     <div className="flex items-center gap-2">
                       <span className="truncate">{option.label}</span>
                       {option.badge && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#EBF1EE] text-[#2D4439] border border-[#D5DFD9] font-mono">
+                        <span className="text-[11px] px-1.5 py-0.5 rounded bg-[#EBF1EE] text-[#2D4439] border border-[#D5DFD9] font-mono">
                           {option.badge}
                         </span>
                       )}

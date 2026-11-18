@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Plus, Sparkles } from 'lucide-react';
+import { X, Plus } from 'lucide-react';
 
 interface TagInputProps {
   id?: string;
@@ -20,7 +20,7 @@ export const TagInput: React.FC<TagInputProps> = ({
   tags,
   onChange,
   suggestions = [],
-  placeholder = 'Ketik skill lalu tekan Enter...',
+  placeholder = 'Ketik keahlian lalu tekan Enter',
   className = '',
   hint,
   required = false,
@@ -50,7 +50,6 @@ export const TagInput: React.FC<TagInputProps> = ({
     onChange(tags.filter((_, idx) => idx !== index));
   };
 
-  // Suggestions that aren't yet added
   const remainingSuggestions = suggestions.filter(
     (sug) => !tags.some((t) => t.toLowerCase() === sug.toLowerCase())
   );
@@ -61,7 +60,7 @@ export const TagInput: React.FC<TagInputProps> = ({
         <div className="flex items-center justify-between">
           <label
             htmlFor={id}
-            className="block text-xs font-semibold uppercase tracking-wider text-[#13221C]"
+            className="block text-xs font-semibold text-[#13221C]"
           >
             {label} {required && <span className="text-[#8C1819]">*</span>}
           </label>
@@ -71,7 +70,6 @@ export const TagInput: React.FC<TagInputProps> = ({
         </div>
       )}
 
-      {/* Main Tag Container */}
       <div className="min-h-[46px] p-1.5 rounded-lg border border-[#D5DFD9] bg-[#FCFDFC] hover:border-[#1B4938] focus-within:border-[#1B4938] focus-within:ring-2 focus-within:ring-[#1B4938]/15 transition-all flex flex-wrap items-center gap-1.5 shadow-tactile-sm">
         {tags.map((tag, idx) => (
           <span
@@ -97,19 +95,17 @@ export const TagInput: React.FC<TagInputProps> = ({
           onChange={(e) => setInputValue(e.target.value)}
           onKeyDown={handleKeyDown}
           onBlur={() => inputValue && addTag(inputValue)}
-          placeholder={tags.length === 0 ? placeholder : 'Tambah lagi...'}
+          placeholder={tags.length === 0 ? placeholder : 'Tambah lagi'}
           className="flex-1 min-w-[130px] bg-transparent text-sm text-[#13221C] placeholder-[#768F83] px-2 py-1 outline-none"
         />
       </div>
 
       {hint && <p className="text-xs text-[#385145]">{hint}</p>}
 
-      {/* Quick Suggestions from Position Requirements */}
       {remainingSuggestions.length > 0 && (
         <div className="pt-1">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#385145] mb-1.5">
-            <Sparkles className="w-3 h-3 text-[#8A4C05]" />
-            <span>Rekomendasi Kompetensi Lowongan (Klik untuk menambahkan):</span>
+            <span>Kompetensi yang dicari lowongan ini (klik untuk menambahkan):</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {remainingSuggestions.slice(0, 8).map((sug) => (

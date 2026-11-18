@@ -369,7 +369,7 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
         <section className={sectionClass}>
           <h2 className="text-sm font-bold text-[#13221C]">Target Pendidikan (tier kampus)</h2>
           {d.is_program_vacancy ? (
-            <p className="text-xs text-[#385145]">Lowongan program tidak memakai tier kampus (Rule Screening Bagian 4).</p>
+            <p className="text-xs text-[#385145]">Lowongan program tidak memakai tier kampus.</p>
           ) : (
             <>
               <p className="text-xs text-[#385145]">
@@ -408,7 +408,7 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#D5DFD9] pb-3">
         <div>
-          <h1 className="text-xl font-bold text-[#13221C]">Admin Lowongan</h1>
+          <h1 className="text-xl font-bold text-[#13221C]">Kelola Lowongan</h1>
           <p className="text-xs text-[#385145]">Persyaratan, bobot kriteria, dan tier kampus per posisi.</p>
         </div>
         <button
@@ -455,11 +455,11 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
 
       <div className="overflow-x-auto rounded-xl border border-[#D5DFD9] bg-[#FCFDFC]">
         <table className="w-full text-left text-sm">
-          <thead className="bg-[#EBF1EE] text-[11px] font-mono uppercase tracking-wider text-[#2D4439]">
+          <thead className="bg-[#EBF1EE] text-xs font-semibold text-[#2D4439]">
             <tr>
               <th className="py-3 px-4">Posisi</th>
               <th className="py-3 px-4">Jenis</th>
-              <th className="py-3 px-4">Bobot (K/P/Pd/Pr)</th>
+              <th className="py-3 px-4" title="Keahlian / Pengalaman / Pendidikan / Preferensi">Bobot</th>
               <th className="py-3 px-4">Kandidat</th>
               <th className="py-3 px-4">Status</th>
               <th className="py-3 px-4 text-right">Aksi</th>

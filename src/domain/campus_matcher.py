@@ -1,7 +1,6 @@
 """
 TIG Recruitment Screening - Campus Tier Resolver & Semantic Matcher
-Kode Referensi RFC: SPEC-TIG-2026-RECRUIT-01
-Doktrin: Anti-Slop, Pure Deterministic, High Performance, Zero External Dependencies
+Spesifikasi: docs/spec/01_TIG_RECRUITMENT_SPEC.md
 """
 
 from __future__ import annotations

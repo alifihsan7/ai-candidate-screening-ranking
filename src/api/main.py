@@ -1,7 +1,6 @@
 """
 TIG Recruitment Screening - Main FastAPI Application Server
-Kode Referensi RFC: SPEC-TIG-2026-RECRUIT-01
-Doktrin: Anti-Slop, High Performance, Form-First, Anti-Bias Privacy Gate
+Spesifikasi: docs/spec/01_TIG_RECRUITMENT_SPEC.md
 """
 
 from __future__ import annotations
@@ -29,8 +28,8 @@ if not _app_log.handlers:
     _app_log.propagate = False
 
 app = FastAPI(
-    title="Universal Candidate Screening & Ranking Engine",
-    description="Engine Penilaian & Peringkat Kandidat Terpadu (Form-First, 4-Dimensi, Anti-Bias)",
+    title="Rekrutmen TIG: Screening Kandidat",
+    description="API lamaran kerja, pembacaan CV, dan penilaian kandidat sesuai Rule Screening CV TIG.",
     version="1.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
@@ -102,9 +101,7 @@ def health_check():
     return {
         "status": "healthy",
         "service": "ai-candidate-screening-ranking",
-        "version": "1.0.0",
-        "compliance": "SPEC-CSR-2026-RECRUIT-01",
-        "architecture": "Form-First / 4-Dimension Deterministic Scoring / Anti-Bias Isolation"
+        "version": "1.0.0"
     }
 
 
@@ -126,7 +123,7 @@ else:
     @app.get("/", tags=["Root"])
     def root():
         return {
-            "message": "AI Candidate Screening & Ranking Engine is active.",
+            "message": "Layanan screening kandidat aktif.",
             "documentation": "/docs",
             "health": "/health",
             "api_prefix": "/api/v1"

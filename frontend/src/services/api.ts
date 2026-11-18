@@ -48,111 +48,19 @@ export async function fetchMe(): Promise<AuthUser | null> {
   return (await res.json()).user;
 }
 
-// Default mock vacancies matching repository.py
-export const FALLBACK_VACANCIES: JobPositionRequirement[] = [
-  {
-    vacancy_id: 'VAC-BE-01',
-    position_title: 'Backend Developer',
-    required_education_level: 'D4/S1',
-    minimum_gpa: 3.0,
-    recommended_majors: ['Teknik Informatika', 'Ilmu Komputer', 'Sistem Informasi'],
-    required_experience_months: 24,
-    key_competencies: ['Golang', 'Go', 'Python', 'PostgreSQL', 'Docker', 'REST API', 'Git'],
-    key_qualifications: ['Clean Architecture', 'Microservices', 'Redis', 'Unit Testing'],
-    work_location: 'Jakarta Selatan',
-    work_model: 'HYBRID',
-    salary_bracket_min: 8000000,
-    salary_bracket_max: 15000000,
-    weights: { weight_skills: 0.4, weight_experience: 0.35, weight_education: 0.15, weight_preference: 0.1 },
-  },
-  {
-    vacancy_id: 'VAC-BA-02',
-    position_title: 'Business Analyst',
-    required_education_level: 'D4/S1',
-    minimum_gpa: 3.0,
-    recommended_majors: ['Sistem Informasi', 'Teknik Industri', 'Manajemen Bisnis', 'Ilmu Komputer'],
-    required_experience_months: 36,
-    key_competencies: ['BPMN', 'BRD', 'UAT', 'Agile', 'Scrum', 'SQL', 'Product Requirement'],
-    key_qualifications: ['Software Development Lifecycle', 'Jira', 'User Story', 'Flowchart'],
-    work_location: 'Bandung',
-    work_model: 'WFO',
-    salary_bracket_min: 9000000,
-    salary_bracket_max: 16000000,
-    weights: { weight_skills: 0.4, weight_experience: 0.35, weight_education: 0.15, weight_preference: 0.1 },
-  },
-  {
-    vacancy_id: 'VAC-JDA-03',
-    position_title: 'Junior Data Analyst',
-    required_education_level: 'D4/S1',
-    minimum_gpa: 3.2,
-    recommended_majors: ['Sains Data', 'Statistika', 'Matematika', 'Teknik Informatika'],
-    required_experience_months: 0,
-    key_competencies: ['Python', 'SQL', 'Tableau', 'Pandas', 'Excel', 'Data Visualization'],
-    key_qualifications: ['Statistics', 'Exploratory Data Analysis', 'Problem Solving'],
-    work_location: 'Jakarta',
-    work_model: 'HYBRID',
-    salary_bracket_min: 6000000,
-    salary_bracket_max: 9500000,
-    weights: { weight_skills: 0.4, weight_experience: 0.35, weight_education: 0.15, weight_preference: 0.1 },
-  },
-  {
-    vacancy_id: 'VAC-MT-IT-04',
-    position_title: 'Management Trainee - Information Technology',
-    is_program_vacancy: true,
-    required_education_level: 'D4/S1',
-    minimum_gpa: 3.25,
-    recommended_majors: ['Teknik Informatika', 'Ilmu Komputer', 'Sistem Informasi'],
-    required_experience_months: 0,
-    key_competencies: ['Python', 'SQL', 'Problem Solving', 'Leadership', 'Communication'],
-    key_qualifications: ['TOEFL 500+', 'Analytical Thinking'],
-    work_location: 'Jakarta',
-    work_model: 'WFO',
-    salary_bracket_min: 8000000,
-    salary_bracket_max: 12000000,
-    weights: { weight_skills: 0.4, weight_experience: 0.35, weight_education: 0.15, weight_preference: 0.1 },
-  },
-  {
-    vacancy_id: 'VAC-MT-BIZ-05',
-    position_title: 'Management Trainee - Commercial Strategy',
-    is_program_vacancy: true,
-    required_education_level: 'D4/S1',
-    minimum_gpa: 3.25,
-    recommended_majors: ['Manajemen', 'Ekonomi', 'Teknik Industri', 'Komunikasi'],
-    required_experience_months: 0,
-    key_competencies: ['Market Research', 'Financial Modeling', 'Negotiation', 'Leadership'],
-    key_qualifications: ['TOEFL 500+', 'Strategic Thinking'],
-    work_location: 'Jakarta',
-    work_model: 'WFO',
-    salary_bracket_min: 8000000,
-    salary_bracket_max: 12000000,
-    weights: { weight_skills: 0.4, weight_experience: 0.35, weight_education: 0.15, weight_preference: 0.1 },
-  },
-];
 
 
 export async function fetchVacancies(): Promise<JobPositionRequirement[]> {
-  try {
-    const res = await fetch(`${API_BASE}/vacancies`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    return Array.isArray(data) && data.length > 0 ? data : FALLBACK_VACANCIES;
-  } catch (err) {
-    console.warn('Using fallback vacancies due to API error:', err);
-    return FALLBACK_VACANCIES;
-  }
+  const res = await fetch(`${API_BASE}/vacancies`);
+  if (!res.ok) throw new ApiError(`Lowongan gagal dimuat (HTTP ${res.status}).`, res.status);
+  const data = await res.json();
+  return Array.isArray(data) ? data : [];
 }
 
 export async function fetchVacancy(vacancyId: string): Promise<JobPositionRequirement> {
-  try {
-    const res = await fetch(`${API_BASE}/vacancies/${vacancyId}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    console.warn(`Falling back for vacancy ${vacancyId}:`, err);
-    const found = FALLBACK_VACANCIES.find((v) => v.vacancy_id === vacancyId);
-    if (found) return found;
-    throw err;
-  }
+  const res = await fetch(`${API_BASE}/vacancies/${vacancyId}`);
+  if (!res.ok) throw new ApiError(`Lowongan ${vacancyId} tidak ditemukan.`, res.status);
+  return await res.json();
 }
 
 export async function extractDraftFromFile(

@@ -28,15 +28,14 @@ export const VacancySelector: React.FC<VacancySelectorProps> = ({
         <div>
           <h2 className="text-lg font-bold text-[#13221C] flex items-center gap-2">
             <Briefcase className="w-5 h-5 text-[#1B4938]" />
-            <span>Pilihan Lowongan Kerja Aktif</span>
+            <span>Lowongan yang Dibuka</span>
           </h2>
           <p className="text-xs text-[#385145] mt-0.5">
-            Simulasi portal rekrutmen. Pemilihan lowongan bukan bagian dari Rule Screening; di produksi
-            kandidat datang lewat tautan lowongan (<code>?vacancy=ID</code>) dan langsung ke unggah CV.
+            Pilih posisi yang ingin kamu lamar.
           </p>
         </div>
-        <span className="text-xs font-mono px-2.5 py-1 rounded bg-[#EBF1EE] border border-[#D5DFD9] text-[#2D4439] font-medium self-start sm:self-auto">
-          {vacancies.length} Formasi Terbuka
+        <span className="text-xs px-2.5 py-1 rounded bg-[#EBF1EE] border border-[#D5DFD9] text-[#2D4439] font-medium self-start sm:self-auto">
+          {vacancies.length} lowongan
         </span>
       </div>
 
@@ -55,30 +54,27 @@ export const VacancySelector: React.FC<VacancySelectorProps> = ({
               }`}
             >
               <div>
-                {/* Header Row: ID & Work Model Badge */}
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-[#EBF1EE] text-[#2D4439] border border-[#D5DFD9]">
                     {vac.vacancy_id}
                   </span>
                   <div className="flex items-center gap-1.5">
                     {vac.is_program_vacancy && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-mono font-medium px-2 py-0.5 rounded bg-[#FEF6E8] text-[#7A3E02] border border-[#F8D8A7]">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-mono font-medium px-2 py-0.5 rounded bg-[#FEF6E8] text-[#7A3E02] border border-[#F8D8A7]">
                         <Layers className="w-2.5 h-2.5" />
                         Program Multi
                       </span>
                     )}
-                    <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-[#F5F8F6] text-[#385145] border border-[#E2E9E5]">
+                    <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#F5F8F6] text-[#385145] border border-[#E2E9E5]">
                       {vac.work_model}
                     </span>
                   </div>
                 </div>
 
-                {/* Job Title */}
                 <h3 className="text-base font-bold text-[#13221C] group-hover:text-[#1B4938] transition-colors line-clamp-1 mb-2">
                   {vac.position_title}
                 </h3>
 
-                {/* Location & Salary Range */}
                 <div className="space-y-1.5 text-xs mb-3 font-mono">
                   <div className="flex items-center gap-1.5 text-[#385145]">
                     <MapPin className="w-3.5 h-3.5 text-[#2D4439] flex-shrink-0" />
@@ -92,7 +88,6 @@ export const VacancySelector: React.FC<VacancySelectorProps> = ({
                   </div>
                 </div>
 
-                {/* Requirements Pills */}
                 <div className="grid grid-cols-2 gap-2 text-[11px] text-[#2D4439] bg-[#F5F8F6] p-2 rounded-lg border border-[#E2E9E5] mb-3 font-medium">
                   <div className="flex items-center gap-1.5">
                     <GraduationCap className="w-3.5 h-3.5 text-[#1B4938] flex-shrink-0" />
@@ -104,22 +99,21 @@ export const VacancySelector: React.FC<VacancySelectorProps> = ({
                   </div>
                 </div>
 
-                {/* Key Competencies Badges */}
                 <div className="space-y-1">
-                  <span className="text-[10px] uppercase tracking-wider font-semibold text-[#385145]">
+                  <span className="text-[11px] font-semibold text-[#385145]">
                     Kompetensi Kunci:
                   </span>
                   <div className="flex flex-wrap gap-1">
                     {vac.key_competencies.slice(0, 4).map((comp) => (
                       <span
                         key={comp}
-                        className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#EBF1EE] text-[#2D4439] border border-[#D5DFD9]"
+                        className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#EBF1EE] text-[#2D4439] border border-[#D5DFD9]"
                       >
                         {comp}
                       </span>
                     ))}
                     {vac.key_competencies.length > 4 && (
-                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#F5F8F6] text-[#385145] border border-[#E2E9E5]">
+                      <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-[#F5F8F6] text-[#385145] border border-[#E2E9E5]">
                         +{vac.key_competencies.length - 4}
                       </span>
                     )}
@@ -127,7 +121,6 @@ export const VacancySelector: React.FC<VacancySelectorProps> = ({
                 </div>
               </div>
 
-              {/* Selection Status indicator */}
               <div className="mt-4 pt-2.5 border-t border-[#E2E9E5] flex items-center justify-between">
                 <span className="text-xs font-medium">
                   {isSelected ? (
@@ -140,7 +133,7 @@ export const VacancySelector: React.FC<VacancySelectorProps> = ({
                     </span>
                   )}
                 </span>
-                <span className="text-[10px] font-mono text-[#385145]">
+                <span className="text-[11px] font-mono text-[#385145]">
                   Bobot Skills 40%
                 </span>
               </div>

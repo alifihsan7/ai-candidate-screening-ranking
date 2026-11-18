@@ -74,9 +74,7 @@ class Narrative(BaseModel):
     kekurangan: List[str] = Field(default_factory=list, max_length=5)
 
 
-# ----------------------------------------------------------------------------
 # Masukan untuk model
-# ----------------------------------------------------------------------------
 
 def _sub_scores(dossier: CandidateScoreDossier) -> Optional[Dict[str, int]]:
     if not dossier.sub_scores:
@@ -129,9 +127,7 @@ def build_facts(
     return facts
 
 
-# ----------------------------------------------------------------------------
 # Pengecekan keluaran
-# ----------------------------------------------------------------------------
 
 def _numbers_in(value: Any) -> Iterable[float]:
     if isinstance(value, bool):
@@ -192,9 +188,7 @@ def check_narrative(narrative: Narrative, facts: Dict[str, Any]) -> None:
                 raise NarratorError(f"Angka tidak ada di data: {number:g}")
 
 
-# ----------------------------------------------------------------------------
 # Pemanggilan model
-# ----------------------------------------------------------------------------
 
 class Narrator:
     def __init__(self, settings: GenAiSettings, transport: Optional[httpx.AsyncBaseTransport] = None) -> None:

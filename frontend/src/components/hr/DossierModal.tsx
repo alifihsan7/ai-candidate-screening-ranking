@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   X,
-  ShieldCheck,
   CheckCircle2,
   AlertTriangle,
   Lock,
@@ -29,6 +28,7 @@ interface DossierModalProps {
   dossier: CandidateScoreDossier;
   onClose: () => void;
   onUpdated: (dossier: CandidateScoreDossier) => void;
+  positionTitle?: string;
 }
 
 const STAGE_OPTIONS: { value: RecruitmentStage; label: string }[] = [
@@ -46,7 +46,7 @@ const DIMENSIONS = [
   { key: 'score_preference', label: '4. Preferensi & Kondisi Kerja' },
 ] as const;
 
-export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, onUpdated }) => {
+export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, onUpdated, positionTitle }) => {
   const [hrBusy, setHrBusy] = useState(false);
   const [hrError, setHrError] = useState<string | null>(null);
   const [nextStage, setNextStage] = useState<RecruitmentStage>(dossier.evaluation_stage);
@@ -91,7 +91,6 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
   const [copiedPhone, setCopiedPhone] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
 
-  // Close on Escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -107,8 +106,8 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
   const isScored = dossier.final_score !== null;
   const engineLabel =
     dossier.scoring_engine === 'jev'
-      ? 'Dinilai model AI Jev (TypeSafe)'
-      : 'Dinilai mesin legacy (pencocokan teks, belum sesuai Rule Screening)';
+      ? 'Dinilai AI (Jev)'
+      : 'Dinilai dengan pencocokan teks lama, bukan AI';
 
   const handleUnlockContact = async () => {
     if (contactData) {
@@ -123,7 +122,7 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
       setContactData(data);
       setIsContactUnlocked(true);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Gagal mengakses data kontak terisolasi.';
+      const msg = err instanceof Error ? err.message : 'Kontak kandidat gagal dibuka.';
       setContactError(msg);
     } finally {
       setIsLoadingContact(false);
@@ -143,9 +142,13 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-md overflow-y-auto animate-in fade-in duration-150">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="candidate-detail-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 overflow-y-auto"
+    >
       <div className="relative w-full max-w-4xl my-auto rounded-2xl border border-[#D5DFD9] bg-[#FCFDFC] p-6 shadow-tactile-lg text-[#13221C] space-y-6 max-h-[92vh] overflow-y-auto">
-        {/* Header Modal Bar */}
         <div className="flex items-start justify-between gap-4 border-b border-[#D5DFD9] pb-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -155,34 +158,27 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
               <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${stageMeta.badgeClass}`}>
                 {stageMeta.label}
               </span>
-              <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${bandMeta.bg} ${bandMeta.text} ${bandMeta.border}`}>
-                <span className={`w-1.5 h-1.5 rounded-full ${bandMeta.dot}`} />
-                <span>Band: {dossier.visual_band}</span>
-              </span>
             </div>
-            <h2 className="text-xl font-bold text-[#13221C] pt-1">
-              Dossier Penilaian Kualifikasi: {dossier.vacancy_id}
+            <h2 id="candidate-detail-title" className="text-xl font-bold text-[#13221C] pt-1">
+              Detail Kandidat: {positionTitle ?? dossier.vacancy_id}
             </h2>
-            <p className="text-xs text-[#385145] font-mono">{engineLabel}</p>
+            <p className="text-xs text-[#385145]">{engineLabel}</p>
           </div>
 
           <button
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-lg text-[#385145] hover:text-[#13221C] hover:bg-[#EBF1EE] transition-colors"
-            aria-label="Tutup Dossier"
+            aria-label="Tutup detail kandidat"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Aggregate Score & Quick Summary Banner */}
         <div className="p-4 rounded-xl border border-[#D5DFD9] bg-[#F5F8F6] flex flex-col md:flex-row items-center justify-between gap-4 shadow-tactile-sm">
           <div className="flex items-center gap-4">
             <div className={`p-4 rounded-xl border ${bandMeta.bg} ${bandMeta.border} text-center min-w-[110px] shadow-tactile-sm`}>
-              <span className="text-[10px] font-mono uppercase tracking-wider text-[#385145] block mb-0.5">
-                Skor Agregat
-              </span>
+              <span className="text-[11px] text-[#385145] block mb-0.5">Skor</span>
               <span className="text-3xl font-extrabold font-mono text-[#13221C] tabular-nums">
                 {dossier.final_score ?? '—'}
               </span>
@@ -190,15 +186,12 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
             </div>
 
             <div className="space-y-1">
-              <span className="text-xs font-bold text-[#13221C]">
-                Status Klasifikasi:
-              </span>
               <div className="flex flex-wrap items-center gap-2">
-                <span className={`text-xs font-mono font-semibold px-2 py-0.5 rounded border ${bandMeta.border} ${bandMeta.text}`}>
+                <span className={`text-xs font-semibold px-2 py-0.5 rounded border ${bandMeta.border} ${bandMeta.text}`}>
                   Kategori {dossier.visual_band}
                 </span>
-                <span className={`text-xs font-mono px-2 py-0.5 rounded border ${tierMeta.badgeClass}`}>
-                  {tierMeta.label}
+                <span className={`text-xs px-2 py-0.5 rounded border ${tierMeta.badgeClass}`} title={tierMeta.desc}>
+                  Tier kampus: {tierMeta.label}
                 </span>
               </div>
               <p className="text-xs text-[#385145] max-w-lg leading-relaxed pt-1">
@@ -207,15 +200,14 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
               {dossier.final_score !== null && (
                 <p className="text-[11px] text-[#385145] max-w-lg">
                   {dossier.narrative_source
-                    ? `Ringkasan, kelebihan, dan kekurangan ditulis AI (${dossier.narrative_source}) dari hasil penilaian Jev. Angka tetap dari Jev.`
-                    : 'Ringkasan, kelebihan, dan kekurangan disusun sistem dari hasil penilaian Jev.'}
+                    ? `Penjelasan ditulis AI (${dossier.narrative_source}) dari hasil penilaian. Semua angka berasal dari Jev.`
+                    : 'Penjelasan disusun sistem dari hasil penilaian Jev.'}
                 </p>
               )}
             </div>
           </div>
         </div>
 
-        {/* Aksi HR: status manual dan penilaian ulang (Rule Bagian 1 poin 5, Bagian 6) */}
         <div className="p-4 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-end gap-3">
             <div className="sm:w-56">
@@ -275,11 +267,10 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
           )}
         </div>
 
-        {/* Subskor 4 kriteria. Lowongan program: rincian opsi utama saja */}
         {dossier.sub_scores && (
           <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#13221C] font-mono">
-              Subskor 4 Kriteria{isProgram && primaryTitle ? ` · ${primaryTitle}` : ''}
+            <h3 className="text-sm font-bold text-[#13221C]">
+              Skor per kriteria{isProgram && primaryTitle ? `: ${primaryTitle}` : ''}
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {DIMENSIONS.map(({ key, label }) => {
@@ -308,11 +299,10 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
           </div>
         )}
 
-        {/* Skor semua opsi posisi (lowongan program, Rule Bagian 7) */}
         {(dossier.program_options?.length ?? 0) > 0 && (
           <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#13221C] font-mono">
-              Skor Semua Opsi Posisi Program
+            <h3 className="text-sm font-bold text-[#13221C]">
+              Skor tiap posisi di program ini
             </h3>
             <ul className="divide-y divide-[#E2E9E5] rounded-xl border border-[#D5DFD9]">
               {dossier.program_options!.map((opt) => (
@@ -322,7 +312,7 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
                       {opt.priority_level ? `Prioritas ${opt.priority_level}: ` : ''}
                       {opt.position_title}
                       {opt.is_auto_priority && (
-                        <span className="ml-2 text-[10px] font-mono text-[#385145]">(ditetapkan sistem)</span>
+                        <span className="ml-2 text-[11px] font-normal text-[#385145]">(dipilih sistem)</span>
                       )}
                     </p>
                     <p className="text-[#385145]">{opt.brief_rationale}</p>
@@ -330,7 +320,9 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
                   <span className="font-mono font-bold text-[#13221C] tabular-nums">
                     {opt.score}
                     {opt.is_fallback_score && (
-                      <span className="ml-1 text-[10px] font-normal text-[#7A3E02]">85%</span>
+                      <span className="ml-1 text-[11px] font-normal text-[#7A3E02]" title="Posisi ini gagal dinilai AI; skornya 85% dari skor posisi utama">
+                        (85%)
+                      </span>
                     )}
                   </span>
                 </li>
@@ -341,8 +333,8 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
 
         {dossier.is_stale && (
           <p className="p-4 rounded-xl border border-[#F8D8A7] bg-[#FEF6E8] text-xs text-[#7A3E02]">
-            Skor ini usang: persyaratan atau bobot lowongan berubah setelah kandidat dinilai. Minta penilaian ulang
-            untuk skor dengan persyaratan terbaru.
+            Persyaratan atau bobot lowongan sudah diubah setelah kandidat ini dinilai. Klik &ldquo;Minta penilaian
+            ulang&rdquo; supaya skornya memakai persyaratan terbaru.
           </p>
         )}
 
@@ -358,13 +350,11 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
           </p>
         ) : null}
 
-        {/* Dual Qualitative Comparison Grid: Strengths vs Gaps */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Kelebihan (Strengths) */}
           <div className="p-4 rounded-xl border border-[#BBE5CD] bg-[#EBF6EF] space-y-3 shadow-tactile-sm">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#124B2E] flex items-center gap-2">
+            <h4 className="text-sm font-bold text-[#124B2E] flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#1B6C47]" />
-              <span>Keunggulan &amp; Kekuatan Utama ({dossier.kelebihan.length})</span>
+              <span>Kelebihan ({dossier.kelebihan.length})</span>
             </h4>
             <ul className="space-y-2 text-xs text-[#13221C]">
               {dossier.kelebihan.map((item, idx) => (
@@ -376,11 +366,10 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
             </ul>
           </div>
 
-          {/* Catatan Kesenjangan (Gaps / Weaknesses) */}
           <div className="p-4 rounded-xl border border-[#F8D8A7] bg-[#FEF6E8] space-y-3 shadow-tactile-sm">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#7A3E02] flex items-center gap-2">
+            <h4 className="text-sm font-bold text-[#7A3E02] flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-[#8A4C05]" />
-              <span>Catatan Kesenjangan / Kualifikasi ({dossier.kekurangan.length})</span>
+              <span>Kekurangan ({dossier.kekurangan.length})</span>
             </h4>
             <ul className="space-y-2 text-xs text-[#13221C]">
               {dossier.kekurangan.map((item, idx) => (
@@ -393,7 +382,6 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
           </div>
         </div>
 
-        {/* PROTECTED PII DRAWER / SECTION (ANTI-BIAS GATE) */}
         <div className="p-4 rounded-xl border border-[#D5DFD9] bg-[#F5F8F6] space-y-3 shadow-tactile-sm">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
@@ -406,13 +394,10 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
               </div>
               <div>
                 <h4 className="text-xs font-bold text-[#13221C] flex items-center gap-1.5">
-                  <span>Informasi Kontak Pribadi Pelamar</span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[#EBF1EE] text-[#2D4439] border border-[#D5DFD9]">
-                    Akses Terisolasi HR
-                  </span>
+                  <span>Kontak kandidat</span>
                 </h4>
                 <p className="text-[11px] text-[#385145]">
-                  Data dikarantina agar proses evaluasi AI murni objektif tanpa bias nama, gender, atau kontak.
+                  Nama dan kontak disimpan terpisah dan tidak dipakai dalam penilaian. Setiap pembukaan kontak dicatat.
                 </p>
               </div>
             </div>
@@ -424,7 +409,7 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
                   onClick={() => setIsContactUnlocked(false)}
                   className="px-3 py-1.5 rounded-lg bg-[#EBF1EE] hover:bg-[#D5DFD9] text-[#2D4439] text-xs font-semibold border border-[#D5DFD9] transition-colors"
                 >
-                  Kunci Kembali
+                  Sembunyikan
                 </button>
               ) : (
                 <button
@@ -435,7 +420,7 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
                 >
                   <Unlock className="w-3.5 h-3.5" />
                   <span>
-                    {isLoadingContact ? 'Membuka Akses...' : 'Buka Data Kontak HR'}
+                    {isLoadingContact ? 'Membuka...' : 'Lihat Kontak'}
                   </span>
                 </button>
               )}
@@ -446,24 +431,19 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
             <p className="text-xs text-[#8C1819] pt-1">{contactError}</p>
           )}
 
-          {/* Unlocked Contact Details */}
           {isContactUnlocked && contactData && (
-            <div className="pt-3 border-t border-[#D5DFD9] grid grid-cols-1 md:grid-cols-3 gap-3 animate-in fade-in duration-150 text-xs font-mono">
+            <div className="pt-3 border-t border-[#D5DFD9] grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
               <div className="p-3 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] shadow-tactile-sm">
-                <span className="text-[#385145] text-[10px] block mb-1">
-                  NAMA LENGKAP PELAMAR:
-                </span>
+                <span className="text-[#385145] text-[11px] block mb-1">Nama lengkap</span>
                 <span className="text-[#13221C] font-bold font-sans text-sm block">
                   {contactData.full_name}
                 </span>
               </div>
 
               <div className="p-3 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] space-y-1.5 shadow-tactile-sm">
-                <span className="text-[#385145] text-[10px] block">
-                  WHATSAPP / NO. TELEPON:
-                </span>
+                <span className="text-[#385145] text-[11px] block">Nomor HP / WhatsApp</span>
                 <div className="flex items-center justify-between">
-                  <span className="text-[#1B4938] font-bold">
+                  <span className="text-[#1B4938] font-bold font-mono">
                     {contactData.phone_number}
                   </span>
                   <div className="flex items-center gap-1">
@@ -471,7 +451,7 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
                       type="button"
                       onClick={() => copyPhone(contactData.phone_number)}
                       className="p-1 rounded hover:bg-[#EBF1EE] text-[#385145] hover:text-[#13221C]"
-                      title="Salin Nomor"
+                      title="Salin nomor" aria-label="Salin nomor"
                     >
                       {copiedPhone ? (
                         <Check className="w-3.5 h-3.5 text-[#1B6C47]" />
@@ -485,7 +465,7 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
                         target="_blank"
                         rel="noreferrer"
                         className="p-1 rounded hover:bg-[#EBF1EE] text-[#1B6C47] hover:text-[#124B2E]"
-                        title="Chat WhatsApp"
+                        title="Buka WhatsApp" aria-label="Buka WhatsApp"
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
                       </a>
@@ -495,9 +475,7 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
               </div>
 
               <div className="p-3 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] space-y-1.5 shadow-tactile-sm">
-                <span className="text-[#385145] text-[10px] block">
-                  ALAMAT EMAIL:
-                </span>
+                <span className="text-[#385145] text-[11px] block">Email</span>
                 <div className="flex items-center justify-between">
                   <span className="text-[#13221C] truncate mr-2">
                     {contactData.email_address}
@@ -507,7 +485,7 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
                       type="button"
                       onClick={() => copyEmail(contactData.email_address)}
                       className="p-1 rounded hover:bg-[#EBF1EE] text-[#385145] hover:text-[#13221C]"
-                      title="Salin Email"
+                      title="Salin email" aria-label="Salin email"
                     >
                       {copiedEmail ? (
                         <Check className="w-3.5 h-3.5 text-[#1B6C47]" />
@@ -518,7 +496,7 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
                     <a
                       href={`mailto:${contactData.email_address}`}
                       className="p-1 rounded hover:bg-[#EBF1EE] text-[#1B4938] hover:text-[#265B46]"
-                      title="Kirim Email"
+                      title="Kirim email" aria-label="Kirim email"
                     >
                       <Mail className="w-3.5 h-3.5" />
                     </a>
@@ -529,19 +507,14 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
           )}
         </div>
 
-        {/* Footer Modal Actions */}
-        <div className="pt-2 flex items-center justify-between border-t border-[#D5DFD9]">
-          <div className="flex items-center gap-2 text-xs text-[#385145]">
-            <ShieldCheck className="w-4 h-4 text-[#1B6C47]" />
-            <span>Kandidat telah lolos verifikasi PII karantina</span>
-          </div>
+        <div className="pt-2 flex items-center justify-end border-t border-[#D5DFD9]">
 
           <button
             type="button"
             onClick={onClose}
             className="px-5 py-2 rounded-lg bg-[#EBF1EE] hover:bg-[#D5DFD9] text-[#2D4439] hover:text-[#13221C] text-xs font-semibold transition-colors border border-[#D5DFD9]"
           >
-            Tutup Dossier
+            Tutup
           </button>
         </div>
       </div>

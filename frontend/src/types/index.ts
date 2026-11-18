@@ -73,7 +73,7 @@ export interface CandidatePreference {
 export interface CandidateDigitalForm {
   application_id: string;
   vacancy_id: string;
-  // PII fields (sent to submit endpoint which performs deterministic quarantine)
+  // Data diri: server menyimpannya terpisah dan tidak memakainya untuk menilai
   full_name: string;
   email_address: string;
   phone_number: string;

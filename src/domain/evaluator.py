@@ -1,7 +1,6 @@
 """
 TIG Recruitment Screening - 4-Dimension Scoring Evaluator Engine
-Kode Referensi RFC: SPEC-TIG-2026-RECRUIT-01
-Doktrin: Anti-Slop, Pure Mathematical Precision, Zero Auto-Reject, Privacy Isolation
+Spesifikasi: docs/spec/01_TIG_RECRUITMENT_SPEC.md
 """
 
 from __future__ import annotations
@@ -39,9 +38,7 @@ except ImportError:
     HAS_TYPESAFE_SDK = False
 
 
-# ============================================================================
-# 1. HIERARKI PENDIDIKAN & RUMPUN JURUSAN KANONIKAL
-# ============================================================================
+# Hierarki pendidikan & rumpun jurusan kanonikal
 
 EDUCATION_DEGREE_RANK: dict[EducationLevel, int] = {
     EducationLevel.SMA_SMK: 1,
@@ -85,9 +82,7 @@ JABODETABEK_REGIONS: set[str] = {
 }
 
 
-# ============================================================================
-# 2. SUB-DIMENSION COMPUTATION LOGIC
-# ============================================================================
+# Sub-dimension computation logic
 
 def compute_skills_score(
     candidate_skills: List[str],
@@ -433,9 +428,7 @@ def compute_preference_score(
     return max(0.0, min(100.0, s4_total))
 
 
-# ============================================================================
-# 3. SYNTHESIS OF EXECUTIVE DOSSIER (STRENGTHS & GAPS)
-# ============================================================================
+# Synthesis of executive dossier (strengths & gaps)
 
 def synthesize_dossier_text(
     sub_scores: SubScoreDetail,
@@ -506,9 +499,7 @@ def synthesize_dossier_text(
     return summary, kelebihan, kekurangan
 
 
-# ============================================================================
-# 4. PUBLIC EVALUATION ENGINE APIS
-# ============================================================================
+# Public evaluation engine APIS
 
 def evaluate_candidate(
     submission: CandidateFormSubmission,
@@ -716,9 +707,7 @@ class CandidateEvaluator:
         return evaluate_multi_position_program(candidate, options, evaluate_all_ai)
 
 
-# ============================================================================
-# 5. PRIVACY ISOLATION & PII QUARANTINE GATE
-# ============================================================================
+# Privacy isolation & PII quarantine gate
 
 def quarantine_pii(submission_data: Dict[str, Any]) -> Tuple[QuarantinedPersonalInfo, Dict[str, Any]]:
     """

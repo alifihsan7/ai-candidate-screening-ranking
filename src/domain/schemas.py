@@ -10,9 +10,7 @@ from typing import Any, List, Optional
 from pydantic import BaseModel, Field, model_validator
 
 
-# ============================================================================
-# 1. ENUMERASI STATUS & KLASIFIKASI SISTEM
-# ============================================================================
+# Enumerasi status & klasifikasi sistem
 
 class WorkModel(str, Enum):
     WFO = "WFO"
@@ -60,9 +58,7 @@ class LanguageTestType(str, Enum):
     OTHER = "OTHER"
 
 
-# ============================================================================
-# 2. MODEL FORMULIR DATA TERSTRUKTUR KANDIDAT (FORM-FIRST GROUND TRUTH)
-# ============================================================================
+# Model formulir data terstruktur kandidat
 
 class LanguageCertification(BaseModel):
     test_type: LanguageTestType = Field(..., description="Jenis tes kecakapan bahasa terstandarisasi")
@@ -195,9 +191,7 @@ class CandidateFormSubmission(BaseModel):
     priority_choice: Optional[int] = Field(default=None, ge=1, le=2, description="Pilihan prioritas untuk lowongan program")
 
 
-# ============================================================================
-# 3. MODEL PERSYARATAN LOWONGAN KERJA (JOB REQUIREMENTS)
-# ============================================================================
+# Model persyaratan lowongan kerja
 
 class DimensionWeights(BaseModel):
     weight_skills: float = Field(default=0.40, ge=0.0, le=1.0)
@@ -252,9 +246,7 @@ class JobPositionRequirement(BaseModel):
         return self
 
 
-# ============================================================================
-# 4. MODEL KELUARAN EVALUASI & SINTESIS SKOR (SCORE DOSSIER)
-# ============================================================================
+# Model keluaran evaluasi & sintesis skor
 
 class SubScoreDetail(BaseModel):
     score_skills: float = Field(..., ge=0.0, le=100.0, description="Keahlian & Kompetensi (Sub-skor 1)")
@@ -364,9 +356,7 @@ class MultiPositionProgramDossier(BaseModel):
 CandidateScoreDossier.model_rebuild()
 
 
-# ============================================================================
-# 5. ALIAS KANONIKAL TIPE DATA INTI (COMPLIANCE MAPPING)
-# ============================================================================
+# Alias kanonikal tipe data inti
 CandidateForm = CandidateFormSubmission
 JobRequirements = JobPositionRequirement
 ScoreDossier = CandidateScoreDossier

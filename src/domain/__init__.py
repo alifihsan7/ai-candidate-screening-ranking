@@ -1,7 +1,6 @@
 """
 TIG Recruitment Screening & Ranking - Domain Layer
-RFC Reference: SPEC-TIG-2026-RECRUIT-01
-Doktrin: Anti-Slop, High-Performance, Deterministic Scoring, Zero Auto-Reject
+Spesifikasi: docs/spec/01_TIG_RECRUITMENT_SPEC.md
 """
 
 from .schemas import (

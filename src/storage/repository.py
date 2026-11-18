@@ -1,7 +1,6 @@
 """
 TIG Recruitment Screening - Vacancy & Candidate Storage Repository
-Kode Referensi RFC: SPEC-TIG-2026-RECRUIT-01
-Doktrin: Clean Architecture, Thread-Safe In-Memory / Local Cache, Clear Separation of PII
+Spesifikasi: docs/spec/01_TIG_RECRUITMENT_SPEC.md
 """
 
 from __future__ import annotations

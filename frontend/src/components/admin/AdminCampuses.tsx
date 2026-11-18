@@ -93,7 +93,7 @@ export const AdminCampuses: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#D5DFD9] pb-3">
         <div>
-          <h1 className="text-xl font-bold text-[#13221C]">Master Kampus</h1>
+          <h1 className="text-xl font-bold text-[#13221C]">Daftar Kampus</h1>
           <p className="text-xs text-[#385145]">
             Daftar kampus dan singkatannya untuk saran isian formulir. Daftar ini tidak memuat tier (Rule Screening
             Bagian 4); tier diatur per lowongan.
@@ -201,7 +201,7 @@ export const AdminCampuses: React.FC = () => {
         </div>
         <div className="overflow-x-auto rounded-xl border border-[#D5DFD9] bg-[#FCFDFC]">
           <table className="w-full text-left text-sm">
-            <thead className="bg-[#EBF1EE] text-[11px] font-mono uppercase tracking-wider text-[#2D4439]">
+            <thead className="bg-[#EBF1EE] text-[11px] font-mono text-[#2D4439]">
               <tr>
                 <th className="py-3 px-4">Nama</th>
                 <th className="py-3 px-4">Singkatan</th>

@@ -16,9 +16,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Dict, List, Optional, Tuple
 
-# ---------------------------------------------------------------------------
 # Bagian CV
-# ---------------------------------------------------------------------------
 
 SECTION_KEYWORDS: Dict[str, Tuple[str, ...]] = {
     "about": ("about me", "about", "profile", "personal profile", "summary", "professional summary",
@@ -135,9 +133,7 @@ def split_sections(text: str) -> Dict[str, str]:
     return {k: "\n".join(v) for k, v in sections.items() if v}
 
 
-# ---------------------------------------------------------------------------
 # Tanggal dan durasi
-# ---------------------------------------------------------------------------
 
 MONTHS = {
     "jan": 1, "januari": 1, "january": 1,
@@ -208,9 +204,7 @@ def _explicit_duration(text: str) -> Optional[int]:
     return (int(years.group(1)) * 12 if years else 0) + (int(months.group(1)) if months else 0)
 
 
-# ---------------------------------------------------------------------------
 # Pengalaman kerja
-# ---------------------------------------------------------------------------
 
 COMPANY_MARKERS = re.compile(
     r"\b(?:pt|cv|tbk|inc|ltd|llc|corp|corporation|company|co|group|bank|persero|perum|"
@@ -428,9 +422,7 @@ def _parse_duration_line_experiences(text: str) -> List[ExperienceEntry]:
     return [e for e in entries if e.job_title]
 
 
-# ---------------------------------------------------------------------------
 # Pendidikan
-# ---------------------------------------------------------------------------
 
 INSTITUTION_RE = re.compile(
     r"(?P<name>\b(?:universitas|university|institut|institute|politeknik|polytechnic|state\s+polytechnic|"
@@ -549,9 +541,7 @@ def parse_education(section_text: str) -> List[EducationEntry]:
     return entries
 
 
-# ---------------------------------------------------------------------------
 # Keahlian
-# ---------------------------------------------------------------------------
 
 SKILL_LABELS = re.compile(
     r"(?:programming\s+langu\w*|bahasa\s+pemrograman|frameworks?(?:\s+(?:and|&)\s+libraries)?|libraries|"

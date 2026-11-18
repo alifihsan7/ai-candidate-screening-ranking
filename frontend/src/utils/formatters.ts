@@ -76,33 +76,33 @@ export const getCampusTierMeta = (
   switch (tier) {
     case 'TIER_1':
       return {
-        label: 'Tier 1 (Top Target)',
+        label: 'Tier 1',
         badgeClass: 'bg-[#E6F4EA] text-[#0E432B] border-[#A5D6B6]',
-        desc: 'Perguruan Tinggi Klaster Unggulan Nasional',
+        desc: 'Kampus ada di daftar Tier 1 lowongan ini',
       };
     case 'TIER_2':
       return {
-        label: 'Tier 2 (Mitra)',
+        label: 'Tier 2',
         badgeClass: 'bg-[#EBF1EE] text-[#2D4439] border-[#D5DFD9]',
-        desc: 'Perguruan Tinggi Akreditasi Unggul',
+        desc: 'Kampus ada di daftar Tier 2 lowongan ini',
       };
     case 'TIER_3':
       return {
-        label: 'Tier 3 (Reguler)',
+        label: 'Tier 3',
         badgeClass: 'bg-[#F5F8F6] text-[#385145] border-[#E2E9E5]',
-        desc: 'Perguruan Tinggi Terakreditasi Baik Sekali',
+        desc: 'Kampus ada di daftar Tier 3 lowongan ini',
       };
     case 'NEUTRALIZED':
       return {
-        label: 'Netral (Non-Bias)',
+        label: 'Tidak dinilai',
         badgeClass: 'bg-[#EBF6EF] text-[#124B2E] border-[#BBE5CD]',
-        desc: 'Lowongan ini menerapkan evaluasi bebas pembobotan kampus',
+        desc: 'Lowongan ini tidak memakai tier kampus',
       };
     default:
       return {
-        label: 'Unlisted',
+        label: 'Di luar daftar',
         badgeClass: 'bg-[#F5F8F6] text-[#385145] border-[#D5DFD9]',
-        desc: 'Institusi di luar daftar tier utama',
+        desc: 'Kampus tidak ada di daftar tier lowongan ini',
       };
   }
 };
@@ -112,15 +112,15 @@ export const getRecruitmentStageBadge = (
 ): { label: string; badgeClass: string } => {
   switch (stage) {
     case 'Seleksi':
-      return { label: 'Tahap 1: Seleksi Berkas', badgeClass: 'bg-[#EBF6EF] text-[#124B2E] border-[#BBE5CD]' };
+      return { label: 'Seleksi', badgeClass: 'bg-[#EBF6EF] text-[#124B2E] border-[#BBE5CD]' };
     case 'Asesmen':
-      return { label: 'Tahap 2: Asesmen Kompetensi', badgeClass: 'bg-[#FEF6E8] text-[#7A3E02] border-[#F8D8A7]' };
+      return { label: 'Asesmen', badgeClass: 'bg-[#FEF6E8] text-[#7A3E02] border-[#F8D8A7]' };
     case 'Interview':
-      return { label: 'Tahap 3: Wawancara Panel', badgeClass: 'bg-[#E6F4EA] text-[#0E432B] border-[#A5D6B6]' };
+      return { label: 'Interview', badgeClass: 'bg-[#E6F4EA] text-[#0E432B] border-[#A5D6B6]' };
     case 'SPK':
-      return { label: 'Tahap 4: Penawaran Kontrak (SPK)', badgeClass: 'bg-[#EBF6EF] text-[#124B2E] border-[#BBE5CD]' };
+      return { label: 'SPK', badgeClass: 'bg-[#EBF6EF] text-[#124B2E] border-[#BBE5CD]' };
     case 'Ditolak':
-      return { label: 'Tidak Lolos Kualifikasi', badgeClass: 'bg-[#FCEBEB] text-[#8C1819] border-[#F6C1C1]' };
+      return { label: 'Ditolak', badgeClass: 'bg-[#FCEBEB] text-[#8C1819] border-[#F6C1C1]' };
     default:
       return { label: stage, badgeClass: 'bg-[#EBF1EE] text-[#2D4439] border-[#D5DFD9]' };
   }

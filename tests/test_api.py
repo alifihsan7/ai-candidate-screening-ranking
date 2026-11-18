@@ -20,7 +20,6 @@ def test_health_check_endpoint():
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "healthy"
-    assert "SPEC-CSR-2026-RECRUIT-01" in data["compliance"]
 
 
 def test_list_and_get_vacancies():

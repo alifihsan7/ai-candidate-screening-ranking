@@ -32,7 +32,7 @@ export const HrLoginForm: React.FC<HrLoginFormProps> = ({ onLoggedIn }) => {
       <div className="space-y-1">
         <h1 className="text-lg font-bold text-[#13221C] flex items-center gap-2">
           <Lock className="w-5 h-5 text-[#1B4938]" />
-          <span>Masuk Dashboard HR</span>
+          <span>Masuk Halaman HR</span>
         </h1>
         <p className="text-xs text-[#385145]">
           Daftar kandidat, skor, dan data kontak hanya untuk akun HR dan admin.

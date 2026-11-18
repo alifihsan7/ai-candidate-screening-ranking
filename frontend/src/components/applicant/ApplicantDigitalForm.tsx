@@ -12,7 +12,6 @@ import {
   Trash2,
   CheckCircle2,
   ArrowLeft,
-  Sparkles,
   Layers,
 } from 'lucide-react';
 import type {
@@ -66,7 +65,6 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
   const [form, setForm] = useState<CandidateDigitalForm>(initialData);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  // Multi-position program state
   const isProgram = Boolean(vacancy.is_program_vacancy);
   // Rule Bagian 7: kandidat dinilai terhadap semua opsi posisi program dan
   // boleh (tidak wajib) memilih urutan prioritas.
@@ -78,7 +76,6 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
   const [priority1, setPriority1] = useState<string>('');
   const [priority2, setPriority2] = useState<string>('');
 
-  // Field change helpers
   const updateField = <K extends keyof CandidateDigitalForm>(
     key: K,
     value: CandidateDigitalForm[K]
@@ -93,7 +90,6 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
     }
   };
 
-  // Education Helpers
   const addEducation = () => {
     const newEdu: EducationHistory = {
       institution_name: '',
@@ -117,7 +113,6 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
     updateField('educations', form.educations.filter((_, idx) => idx !== index));
   };
 
-  // Experience Helpers
   const addExperience = () => {
     const newExp: WorkExperience = {
       company_name: '',
@@ -139,7 +134,6 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
     updateField('experiences', form.experiences.filter((_, idx) => idx !== index));
   };
 
-  // Portfolio Helpers
   const addPortfolio = () => {
     const newPort: CandidateProjectPortfolio = {
       project_name: '',
@@ -161,7 +155,6 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
     updateField('portfolios', form.portfolios.filter((_, idx) => idx !== index));
   };
 
-  // Language Helpers
   const addLanguage = () => {
     const newLang: LanguageCertification = {
       test_type: 'TOEFL_ITP',
@@ -182,7 +175,6 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
     updateField('languages', form.languages.filter((_, idx) => idx !== index));
   };
 
-  // Form Validation
   const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {};
 
@@ -255,7 +247,6 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#D5DFD9] pb-4">
         <div>
           <button
@@ -264,22 +255,19 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
             className="inline-flex items-center gap-1.5 text-xs text-[#385145] hover:text-[#13221C] mb-1.5 transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Kembali ke Ekstraksi Berkas</span>
+            <span>Kembali ke Unggah CV</span>
           </button>
           <h2 className="text-xl font-bold text-[#13221C] flex items-center gap-2">
-            <span>Draf Formulir Digital Kandidat</span>
-            <span className="text-xs font-mono px-2 py-0.5 rounded bg-[#EBF6EF] text-[#1B4938] border border-[#BBE5CD]">
-              {form.application_id || 'Draf'}
-            </span>
+            <span>Formulir Lamaran</span>
           </h2>
           <p className="text-xs text-[#385145] mt-0.5">
-            Form-First Ground Truth: Tinjau dan perbaiki data hasil ekstraksi sebelum melakukan konfirmasi evaluasi.
+            Periksa dan lengkapi isian di bawah. Yang dinilai adalah isi formulir ini, bukan berkas CV.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-xs font-mono text-[#385145]">Melamar Formasi:</span>
-          <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded bg-[#EBF1EE] text-[#124B2E] border border-[#D5DFD9]">
+          <span className="text-xs text-[#385145]">Melamar:</span>
+          <span className="text-xs font-semibold px-2.5 py-1 rounded bg-[#EBF1EE] text-[#124B2E] border border-[#D5DFD9]">
             {vacancy.position_title}
           </span>
         </div>
@@ -302,7 +290,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
       {(form.autofilled_fields?.length ?? 0) > 0 && (
         <p className="text-xs text-[#385145]">
           Sebagian kolom diisi otomatis dari CV. Kolom yang kosong tidak ditemukan di CV dan perlu
-          Anda isi sendiri.
+          kamu isi sendiri.
         </p>
       )}
 
@@ -317,43 +305,39 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
         </div>
       )}
 
-      {/* Anti-Bias PII Isolation Gate Notice */}
-      <div className="p-4 rounded-xl bg-[#EBF6EF] border border-[#BBE5CD] shadow-tactile flex items-start gap-3.5">
+      <div className="p-4 rounded-xl bg-[#EBF6EF] border border-[#BBE5CD] flex items-start gap-3.5">
         <div className="w-9 h-9 rounded-lg bg-[#EBF1EE] border border-[#BBE5CD] flex items-center justify-center flex-shrink-0 text-[#124B2E]">
           <ShieldAlert className="w-5 h-5 text-[#1B4938]" />
         </div>
         <div className="space-y-1 text-xs">
-          <h4 className="font-bold text-[#124B2E]">
-            Karantina Data Pribadi (Anti-Bias PII Quarantine Gate)
-          </h4>
+          <h4 className="font-bold text-[#124B2E]">Data pribadi tidak ikut dinilai</h4>
           <p className="text-[#2D4439] leading-relaxed">
-            Sesuai standar etika rekrutmen (<span className="font-mono text-[#1B4938]">SPEC-CSR-2026-RECRUIT-01</span>), data identitas diri (Nama, No HP, Email, Agama, Gender, Tanggal Lahir) akan secara otomatis dipisahkan dan dikarantina dalam brankas terisolasi. Model AI penilaian hanya akan menerima parameter kualifikasi murni untuk menjamin keputusan bebas bias.
+            Nama, nomor HP, dan email disimpan terpisah dan hanya bisa dibuka HR. Penilaian AI hanya memakai
+            pendidikan, pengalaman, keahlian, kemampuan bahasa, dan preferensi kerja. Usia, jenis kelamin,
+            agama, dan media sosial tidak dipakai.
           </p>
         </div>
       </div>
 
-      {/* SECTION 1: DATA IDENTITAS & KONTAK (QUARANTINED) */}
       <div className="p-5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-4">
         <div className="flex items-center justify-between border-b border-[#E2E9E5] pb-2.5">
           <h3 className="text-sm font-bold text-[#13221C] flex items-center gap-2">
             <User className="w-4 h-4 text-[#1B4938]" />
-            <span>1. Data Identitas Diri &amp; Kontak (Akan Dikarantina)</span>
+            <span>1. Data Diri &amp; Kontak</span>
           </h3>
-          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#FEF6E8] text-[#7A3E02] border border-[#F8D8A7]">
-            HR Eyes Only
-          </span>
+          <span className="text-[11px] text-[#7A3E02]">Hanya dilihat HR</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#2D4439] mb-1.5">
+            <label className="block text-xs font-semibold text-[#2D4439] mb-1.5">
               Nama Lengkap <span className="text-[#8C1819]">*</span>
             </label>
             <input
               type="text"
               value={form.full_name}
               onChange={(e) => updateField('full_name', e.target.value)}
-              placeholder="Contoh: Rizky Pratama"
+              placeholder="Nama lengkap sesuai KTP"
               className="w-full px-3.5 py-2 rounded-lg bg-[#F5F8F6] border border-[#D5DFD9] text-sm text-[#13221C] placeholder-[#768F83] focus:border-[#1B4938] focus:ring-1 focus:ring-[#1B4938] outline-none"
             />
             {errors.full_name && (
@@ -362,14 +346,14 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#2D4439] mb-1.5">
+            <label className="block text-xs font-semibold text-[#2D4439] mb-1.5">
               Alamat Email Aktif <span className="text-[#8C1819]">*</span>
             </label>
             <input
               type="email"
               value={form.email_address}
               onChange={(e) => updateField('email_address', e.target.value)}
-              placeholder="Contoh: rizky@example.com"
+              placeholder="nama@email.com"
               className="w-full px-3.5 py-2 rounded-lg bg-[#F5F8F6] border border-[#D5DFD9] text-sm text-[#13221C] placeholder-[#768F83] focus:border-[#1B4938] focus:ring-1 focus:ring-[#1B4938] outline-none font-mono"
             />
             {errors.email_address && (
@@ -378,14 +362,14 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#2D4439] mb-1.5">
+            <label className="block text-xs font-semibold text-[#2D4439] mb-1.5">
               Nomor WhatsApp / HP <span className="text-[#8C1819]">*</span>
             </label>
             <input
               type="tel"
               value={form.phone_number}
               onChange={(e) => updateField('phone_number', e.target.value)}
-              placeholder="Contoh: 081234567890"
+              placeholder="08xxxxxxxxxx"
               className="w-full px-3.5 py-2 rounded-lg bg-[#F5F8F6] border border-[#D5DFD9] text-sm text-[#13221C] placeholder-[#768F83] focus:border-[#1B4938] focus:ring-1 focus:ring-[#1B4938] outline-none font-mono"
             />
             {errors.phone_number && (
@@ -394,7 +378,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#2D4439] mb-1.5">
+            <label className="block text-xs font-semibold text-[#2D4439] mb-1.5">
               Kota / Domisili Saat Ini <span className="text-[#8C1819]">*</span>
             </label>
             <input
@@ -406,7 +390,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
                   current_domicile: e.target.value,
                 })
               }
-              placeholder="Contoh: Jakarta Selatan"
+              placeholder="Kota tempat tinggal sekarang"
               className="w-full px-3.5 py-2 rounded-lg bg-[#F5F8F6] border border-[#D5DFD9] text-sm text-[#13221C] placeholder-[#768F83] focus:border-[#1B4938] focus:ring-1 focus:ring-[#1B4938] outline-none"
             />
             {errors.domicile && (
@@ -416,16 +400,15 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
         </div>
       </div>
 
-      {/* SECTION 2: RIWAYAT PENDIDIKAN */}
       <div className="p-5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-4">
         <div className="flex items-center justify-between border-b border-[#E2E9E5] pb-2.5">
           <div>
             <h3 className="text-sm font-bold text-[#13221C] flex items-center gap-2">
               <GraduationCap className="w-4 h-4 text-[#1B4938]" />
-              <span>2. Riwayat Pendidikan Formal</span>
+              <span>2. Riwayat Pendidikan</span>
             </h3>
             <p className="text-[11px] text-[#385145]">
-              Bobot Dimensi: 15%. Engine melakukan pencocokan klaster kampus (Tier 1/2/3) dan validasi ambang IPK.
+              Isi mulai dari pendidikan terakhir.
             </p>
           </div>
           <button
@@ -463,7 +446,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
               <div className="lg:col-span-2">
                 <label
                   htmlFor={`edu-inst-${idx}`}
-                  className="block text-xs font-semibold uppercase tracking-wider text-[#2D4439] mb-1"
+                  className="block text-xs font-semibold text-[#2D4439] mb-1"
                 >
                   Nama Perguruan Tinggi / Sekolah <span className="text-[#8C1819]">*</span>
                 </label>
@@ -471,7 +454,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
                   id={`edu-inst-${idx}`}
                   value={edu.institution_name}
                   onChange={(val) => updateEducation(idx, { institution_name: val })}
-                  placeholder="Contoh: Universitas Indonesia / ITB"
+                  placeholder="Nama kampus atau sekolah"
                   className="w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] placeholder-[#768F83] focus:border-[#1B4938] outline-none"
                 />
                 <p className="mt-1 text-[11px] text-[#385145]">
@@ -490,20 +473,20 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#2D4439] mb-1">
+                <label className="block text-xs font-semibold text-[#2D4439] mb-1">
                   Program Studi / Jurusan
                 </label>
                 <input
                   type="text"
                   value={edu.major}
                   onChange={(e) => updateEducation(idx, { major: e.target.value })}
-                  placeholder="Contoh: Teknik Informatika"
+                  placeholder="Nama jurusan"
                   className="w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] placeholder-[#768F83] focus:border-[#1B4938] outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#2D4439] mb-1">
+                <label className="block text-xs font-semibold text-[#2D4439] mb-1">
                   IPK (Skala 4.00) <span className="text-[#8C1819]">*</span>
                 </label>
                 <input
@@ -522,7 +505,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#2D4439] mb-1">
+                <label className="block text-xs font-semibold text-[#2D4439] mb-1">
                   Tahun Kelulusan
                 </label>
                 <input
@@ -544,13 +527,12 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
         ))}
       </div>
 
-      {/* SECTION 3: PENGALAMAN KERJA & PORTOFOLIO */}
       <div className="p-5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E2E9E5] pb-2.5">
           <div>
             <h3 className="text-sm font-bold text-[#13221C] flex items-center gap-2">
               <Briefcase className="w-4 h-4 text-[#1B4938]" />
-              <span>3. Pengalaman Kerja &amp; Portofolio Proyek</span>
+              <span>3. Pengalaman Kerja &amp; Proyek</span>
             </h3>
             <p className="text-[11px] text-[#385145]">
               Bobot Dimensi: 35%. Evaluasi relevansi lingkup pekerjaan dan akumulasi durasi bulan.
@@ -565,7 +547,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
                 onChange={(e) => updateField('is_fresh_graduate', e.target.checked)}
                 className="rounded border-[#D5DFD9] bg-[#EBF1EE] text-[#1B4938] focus:ring-[#1B4938]"
               />
-              <span>Tandai sebagai Fresh Graduate</span>
+              <span>Saya lulusan baru (fresh graduate)</span>
             </label>
 
             <button
@@ -579,7 +561,6 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
           </div>
         </div>
 
-        {/* Experience List */}
         {form.experiences.length === 0 ? (
           <div className="p-4 rounded-lg bg-[#EBF1EE] border border-dashed border-[#D5DFD9] text-center text-xs text-[#768F83]">
             Belum ada pengalaman kerja terdaftar. Jika Anda Fresh Graduate, tambahkan portofolio proyek di bawah.
@@ -606,7 +587,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#2D4439] mb-1">
+                  <label className="block text-xs font-semibold text-[#2D4439] mb-1">
                     Nama Perusahaan / Organisasi
                   </label>
                   <input
@@ -615,13 +596,13 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
                     onChange={(e) =>
                       updateExperience(idx, { company_name: e.target.value })
                     }
-                    placeholder="Contoh: PT Solusi Cloud"
+                    placeholder="Nama perusahaan"
                     className="w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] placeholder-[#768F83] focus:border-[#1B4938] outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#2D4439] mb-1">
+                  <label className="block text-xs font-semibold text-[#2D4439] mb-1">
                     Posisi / Jabatan
                   </label>
                   <input
@@ -630,13 +611,13 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
                     onChange={(e) =>
                       updateExperience(idx, { job_title: e.target.value })
                     }
-                    placeholder="Contoh: Backend Engineer"
+                    placeholder="Jabatan"
                     className="w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] placeholder-[#768F83] focus:border-[#1B4938] outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#2D4439] mb-1">
+                  <label className="block text-xs font-semibold text-[#2D4439] mb-1">
                     Durasi Pengalaman (Bulan)
                   </label>
                   <input
@@ -656,7 +637,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#2D4439] mb-1">
+                <label className="block text-xs font-semibold text-[#2D4439] mb-1">
                   Uraian Tanggung Jawab &amp; Pencapaian Kerja
                 </label>
                 <textarea
@@ -665,7 +646,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
                   onChange={(e) =>
                     updateExperience(idx, { job_scope_description: e.target.value })
                   }
-                  placeholder="Deskripsikan teknologi yang digunakan, skala sistem, dan hasil kerja spesifik..."
+                  placeholder="Tugas, tanggung jawab, dan hasil kerja"
                   className="w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] placeholder-[#768F83] focus:border-[#1B4938] outline-none"
                 />
               </div>
@@ -673,12 +654,11 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
           ))
         )}
 
-        {/* Portofolio Proyek (Important for Fresh Grads) */}
         <div className="pt-3 border-t border-[#D5DFD9]">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-bold text-[#2D4439] flex items-center gap-1.5">
               <FolderGit2 className="w-3.5 h-3.5 text-[#1B6C47]" />
-              <span>Portofolio Proyek Terpilih (Direkomendasikan untuk Fresh Graduate):</span>
+              <span>Proyek (dianjurkan untuk lulusan baru)</span>
             </span>
             <button
               type="button"
@@ -709,14 +689,14 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                 <input
                   type="text"
-                  placeholder="Nama Proyek (contoh: Real-Time Payment Gateway)"
+                  placeholder="Nama proyek"
                   value={port.project_name}
                   onChange={(e) => updatePortfolio(idx, { project_name: e.target.value })}
                   className="px-3 py-1.5 rounded-md bg-[#FCFDFC] border border-[#D5DFD9] text-xs text-[#13221C] outline-none"
                 />
                 <input
                   type="url"
-                  placeholder="URL Repositori / Demo (Opsional)"
+                  placeholder="Tautan proyek (opsional)"
                   value={port.project_url || ''}
                   onChange={(e) => updatePortfolio(idx, { project_url: e.target.value })}
                   className="px-3 py-1.5 rounded-md bg-[#FCFDFC] border border-[#D5DFD9] text-xs text-[#13221C] font-mono outline-none"
@@ -725,7 +705,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
 
               <textarea
                 rows={2}
-                placeholder="Peran & ringkasan hasil proyek..."
+                placeholder="Peran kamu dan hasil proyek"
                 value={port.role_description}
                 onChange={(e) => updatePortfolio(idx, { role_description: e.target.value })}
                 className="w-full px-3 py-1.5 rounded-md bg-[#FCFDFC] border border-[#D5DFD9] text-xs text-[#13221C] outline-none"
@@ -735,20 +715,19 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
         </div>
       </div>
 
-      {/* SECTION 4: KEAHLIAN & TECH STACK */}
       <div className="p-5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-4">
         <div className="border-b border-[#E2E9E5] pb-2.5">
           <h3 className="text-sm font-bold text-[#13221C] flex items-center gap-2">
             <Cpu className="w-4 h-4 text-[#1B4938]" />
-            <span>4. Keahlian &amp; Tech Stack Terverifikasi</span>
+            <span>4. Keahlian</span>
           </h3>
           <p className="text-[11px] text-[#385145]">
-            Bobot Dimensi: 40% (Tertinggi). Sistem mencocokkan penguasaan stack terhadap persyaratan kompetensi formasi.
+            Keahlian teknis, alat kerja, atau kemampuan lain yang kamu kuasai.
           </p>
         </div>
 
         <TagInput
-          label="Daftar Keahlian / Tech Stack Anda"
+          label="Keahlian"
           tags={form.skills}
           onChange={(newTags) => updateField('skills', newTags)}
           suggestions={vacancy.key_competencies}
@@ -757,16 +736,15 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
         {errors.skills && <p className="text-xs text-[#8C1819]">{errors.skills}</p>}
       </div>
 
-      {/* SECTION 5: SERTIFIKASI BAHASA ASING */}
       <div className="p-5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-4">
         <div className="flex items-center justify-between border-b border-[#E2E9E5] pb-2.5">
           <div>
             <h3 className="text-sm font-bold text-[#13221C] flex items-center gap-2">
               <Languages className="w-4 h-4 text-[#1B4938]" />
-              <span>5. Sertifikasi Kecakapan Bahasa Asing</span>
+              <span>5. Sertifikat Bahasa</span>
             </h3>
             <p className="text-[11px] text-[#385145]">
-              Terstandarisasi TOEFL ITP / iBT, IELTS, atau TOEIC sebagai nilai tambah kualifikasi.
+              TOEFL, IELTS, atau TOEIC, kalau ada.
             </p>
           </div>
           <button
@@ -791,7 +769,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
             >
               <div className="flex-1">
                 <CustomSelect
-                  label="Jenis Uji Kecakapan"
+                  label="Jenis Tes"
                   options={LANGUAGE_TYPE_OPTIONS}
                   value={String(lang.test_type)}
                   onChange={(val) => updateLanguage(idx, { test_type: val })}
@@ -799,7 +777,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
               </div>
 
               <div className="w-full md:w-36">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#2D4439] mb-1.5">
+                <label className="block text-xs font-semibold text-[#2D4439] mb-1.5">
                   Skor Perolehan
                 </label>
                 <input
@@ -814,7 +792,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
               </div>
 
               <div className="w-full md:w-36">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#2D4439] mb-1.5">
+                <label className="block text-xs font-semibold text-[#2D4439] mb-1.5">
                   Tahun Tes
                 </label>
                 <input
@@ -843,44 +821,40 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
         )}
       </div>
 
-      {/* SECTION 6: PREFERENSI KERJA & KOMPENSASI */}
       <div className="p-5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-4">
         <div className="border-b border-[#E2E9E5] pb-2.5">
           <h3 className="text-sm font-bold text-[#13221C] flex items-center gap-2">
             <DollarSign className="w-4 h-4 text-[#1B4938]" />
-            <span>6. Preferensi Kerja &amp; Ekspektasi Kompensasi</span>
+            <span>6. Gaji &amp; Penempatan</span>
           </h3>
-          <p className="text-[11px] text-[#385145]">
-            Bobot Dimensi: 10%. Penilaian keselarasan anggaran gaji posisi dan fleksibilitas penempatan.
-          </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <CurrencyInput
-              label="Ekspektasi Gaji Pokok Bulanan (IDR)"
+              label="Gaji yang Diharapkan per Bulan (Rp)"
               value={form.preference.expected_salary ?? 0}
               onChange={(val) =>
                 updateField('preference', { ...form.preference, expected_salary: val })
               }
               min={1000000}
               max={100000000}
-              hint={`Rentang anggaran formasi ${vacancy.position_title}: Rp ${vacancy.salary_bracket_min.toLocaleString('id-ID')} - Rp ${vacancy.salary_bracket_max.toLocaleString('id-ID')}`}
+              hint={`Kisaran gaji posisi ini: Rp ${vacancy.salary_bracket_min.toLocaleString('id-ID')} - Rp ${vacancy.salary_bracket_max.toLocaleString('id-ID')}`}
               required
             />
           </div>
 
           <div className="flex flex-col justify-center space-y-2 pt-2 md:pt-0">
-            <label className="text-xs font-semibold uppercase tracking-wider text-[#2D4439]">
-              Kesiapan Relokasi &amp; Fleksibilitas Penugasan
+            <label className="text-xs font-semibold text-[#2D4439]">
+              Penempatan
             </label>
             <div className="p-3.5 rounded-lg border border-[#D5DFD9] bg-[#F5F8F6] flex items-center justify-between">
               <div>
                 <span className="text-xs font-medium text-[#2D4439] block">
-                  Bersedia Relokasi / Penempatan Kerja
+                  Bersedia ditempatkan
                 </span>
                 <span className="text-[11px] text-[#385145]">
-                  Siap ditempatkan di lokasi operasional ({vacancy.work_location})
+                  Lokasi kerja: {vacancy.work_location}
                 </span>
               </div>
               <input
@@ -899,7 +873,6 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
         </div>
       </div>
 
-      {/* SECTION 7: PROGRAM MULTI-POSISI (KHUSUS LOWONGAN PROGRAM) */}
       {isProgram && (
         <div className="p-5 rounded-xl border border-[#F8D8A7] bg-[#FEF6E8] space-y-4">
           <div className="border-b border-[#F8D8A7] pb-2.5">
@@ -908,18 +881,18 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
               <span>7. Urutan Prioritas Posisi Program (Opsional)</span>
             </h3>
             <p className="text-[11px] text-[#7A3E02]">
-              Anda dinilai terhadap semua {programOptions.length} opsi posisi dalam program ini. Bila Anda
-              memilih urutan prioritas, skor utama diambil dari pilihan pertama. Bila tidak, sistem menetapkan
-              dua posisi dengan skor tertinggi sebagai prioritas 1 dan 2.
+              Kamu dinilai untuk semua {programOptions.length} posisi di program ini. Kalau kamu memilih urutan
+              prioritas, pilihan pertama jadi posisi utama. Kalau tidak memilih, sistem memakai dua posisi yang
+              paling cocok.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <CustomSelect
               label="Prioritas 1"
-              placeholder="Tidak memilih (ditetapkan sistem)"
+              placeholder="Tidak memilih"
               options={[
-                { value: '', label: 'Tidak memilih (ditetapkan sistem)' },
+                { value: '', label: 'Tidak memilih' },
                 ...programOptions.map((v) => ({ value: v.vacancy_id, label: v.position_title })),
               ]}
               value={priority1}
@@ -930,10 +903,10 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
             />
             <CustomSelect
               label="Prioritas 2"
-              placeholder="Tidak memilih (ditetapkan sistem)"
+              placeholder="Tidak memilih"
               disabled={!priority1}
               options={[
-                { value: '', label: 'Tidak memilih (ditetapkan sistem)' },
+                { value: '', label: 'Tidak memilih' },
                 ...programOptions
                   .filter((v) => v.vacancy_id !== priority1)
                   .map((v) => ({ value: v.vacancy_id, label: v.position_title })),
@@ -945,13 +918,12 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
         </div>
       )}
 
-      {/* SUBMISSION ACTION BAR */}
-      <div className="sticky bottom-4 z-30 p-4 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC]/95 backdrop-blur-md shadow-tactile-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs text-[#2D4439]">
+      <div className="sticky bottom-4 z-30 p-4 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] shadow-tactile-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="hidden sm:flex items-center gap-2 text-xs text-[#2D4439]">
           <CheckCircle2 className="w-4 h-4 text-[#1B6C47] flex-shrink-0" />
           <span>
-            Data siap dikirim. Setelah konfirmasi, sistem akan menerbitkan nomor tanda terima dan status awal{' '}
-            <strong className="text-[#13221C] font-mono">SELEKSI</strong>.
+            Setelah dikirim, kamu mendapat nomor lamaran. Status awal lamaran adalah{' '}
+            <strong className="text-[#13221C]">Seleksi</strong>.
           </span>
         </div>
 
@@ -968,17 +940,16 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
           <button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#1B4938] hover:bg-[#265B46] disabled:bg-[#EBF1EE] text-white text-xs font-bold transition-all shadow-tactile hover:shadow-glow-primary disabled:text-[#768F83] disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#1B4938] hover:bg-[#265B46] disabled:bg-[#EBF1EE] text-white text-xs font-bold transition-all shadow-tactile disabled:text-[#768F83] disabled:cursor-not-allowed"
           >
             {isSubmitting ? (
               <>
                 <div className="w-3.5 h-3.5 border-2 border-white/20 border-t-white rounded-full animate-spin" />
-                <span>Memproses &amp; Karantina PII...</span>
+                <span>Mengirim...</span>
               </>
             ) : (
               <>
-                <Sparkles className="w-4 h-4 text-[#124B2E]" />
-                <span>Konfirmasi &amp; Kirim Lamaran</span>
+                <span>Kirim Lamaran</span>
               </>
             )}
           </button>

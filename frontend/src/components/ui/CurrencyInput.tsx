@@ -52,7 +52,7 @@ export const CurrencyInput: React.FC<CurrencyInputProps> = ({
         <div className="flex items-center justify-between">
           <label
             htmlFor={id}
-            className="block text-xs font-semibold uppercase tracking-wider text-[#13221C]"
+            className="block text-xs font-semibold text-[#13221C]"
           >
             {label} {required && <span className="text-[#8C1819]">*</span>}
           </label>

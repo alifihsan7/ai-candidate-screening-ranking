@@ -37,27 +37,25 @@ import {
 } from 'lucide-react';
 
 export function App() {
-  // Navigation & View State
   const [activePortal, setActivePortal] = useState<'applicant' | 'hr' | 'admin'>('applicant');
   const [adminTab, setAdminTab] = useState<'lowongan' | 'kampus'>('lowongan');
   const [applicantStep, setApplicantStep] = useState<
     'select-vacancy' | 'extract-cv' | 'digital-form'
   >('select-vacancy');
 
-  // Vacancies
   const [vacancies, setVacancies] = useState<JobPositionRequirement[]>([]);
   const [selectedVacancyId, setSelectedVacancyId] = useState<string>('VAC-BE-01');
   const [isLoadingVacancies, setIsLoadingVacancies] = useState(true);
+  const [vacancyLoadError, setVacancyLoadError] = useState<string | null>(null);
   const [openedFromPortal, setOpenedFromPortal] = useState(false);
 
-  // Applicant Form State
   const [draftForm, setDraftForm] = useState<CandidateDigitalForm | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionReceipt, setSubmissionReceipt] = useState<SubmissionReceipt | null>(
     null
   );
 
-  // HR Leaderboard State (hanya dimuat setelah HR masuk)
+  // Data HR hanya dimuat setelah HR masuk
   const [hrUser, setHrUser] = useState<AuthUser | null>(null);
   const [dossiers, setDossiers] = useState<CandidateScoreDossier[]>([]);
   const [hrVacancyFilter, setHrVacancyFilter] = useState<string>('ALL');
@@ -68,7 +66,6 @@ export function App() {
     null
   );
 
-  // Toast Feedback
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
@@ -78,13 +75,20 @@ export function App() {
     setTimeout(() => setToast(null), 3500);
   };
 
-  // Initial Data Fetching
   useEffect(() => {
     const loadInitialData = async () => {
       setIsLoadingVacancies(true);
       try {
-        const [vacList, me] = await Promise.all([fetchVacancies(), fetchMe()]);
+        const [vacResult, me] = await Promise.all([
+          fetchVacancies().then(
+            (list) => ({ list, error: null as string | null }),
+            (err: unknown) => ({ list: [], error: err instanceof Error ? err.message : 'Lowongan gagal dimuat.' })
+          ),
+          fetchMe(),
+        ]);
+        const vacList = vacResult.list;
         setVacancies(vacList);
+        setVacancyLoadError(vacResult.error);
         // Rule Screening Bagian 1 dimulai dari unggah CV; lowongan sudah dipilih
         // di portal rekrutmen dan dibawa lewat tautan ?vacancy=<ID>.
         const linkedId = new URLSearchParams(window.location.search).get('vacancy');
@@ -109,7 +113,6 @@ export function App() {
     loadInitialData();
   }, []);
 
-  // Current Selected Vacancy
   const activeVacancy = useMemo(() => {
     return (
       vacancies.find((v) => v.vacancy_id === selectedVacancyId) ||
@@ -129,14 +132,12 @@ export function App() {
     );
   }, [vacancies, selectedVacancyId]);
 
-  // Handler: When CV extraction succeeds
   const handleCvExtracted = (extractedForm: CandidateDigitalForm) => {
     setDraftForm(extractedForm);
     setApplicantStep('digital-form');
-    showToast('CV berhasil diekstrak ke draf digital!');
+    showToast('CV sudah dibaca. Periksa isian formulir sebelum dikirim.');
   };
 
-  // Handler: Skip to blank form
   const handleSkipToBlankForm = () => {
     const blankDraft: CandidateDigitalForm = {
       application_id: '',
@@ -168,7 +169,6 @@ export function App() {
     setApplicantStep('digital-form');
   };
 
-  // Handler: Submit Single Position Form
   const handleSubmitSingle = async (formData: CandidateDigitalForm) => {
     setIsSubmitting(true);
     try {
@@ -184,7 +184,6 @@ export function App() {
     }
   };
 
-  // Handler: Submit Multi Position Program Form
   const handleSubmitMulti = async (formData: CandidateDigitalForm, priorityIds: string[]) => {
     setIsSubmitting(true);
     try {
@@ -243,7 +242,7 @@ export function App() {
     return () => window.clearInterval(timer);
   }, [hrUser, activePortal, hasRunningAssessment]);
 
-  // HR: perbarui satu dossier di daftar setelah ubah status / nilai ulang
+  // Perbarui satu kandidat di daftar setelah ubah status atau nilai ulang
   const handleDossierUpdated = (updated: CandidateScoreDossier) => {
     setDossiers((prev) =>
       prev.map((d) => (d.application_id === updated.application_id ? updated : d))
@@ -251,7 +250,6 @@ export function App() {
     setActiveDossierDetail(updated);
   };
 
-  // Filtered Dossiers for Leaderboard
   const filteredDossiers = useMemo(() => {
     return dossiers.filter((d) => {
       // Lowongan: lamaran program tetap muncul di lowongan yang dilamar dan di setiap opsinya
@@ -263,15 +261,12 @@ export function App() {
       ) {
         return false;
       }
-      // Visual Band Filter
       if (selectedBand !== 'Semua' && d.visual_band !== selectedBand) {
         return false;
       }
-      // Min Score Threshold
       if (minScore > 0 && (d.final_score === null || d.final_score < minScore)) {
         return false;
       }
-      // Search Query
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matchId = d.application_id.toLowerCase().includes(q);
@@ -288,7 +283,6 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[#F2F5F3] text-[#13221C] flex flex-col font-sans selection:bg-[#1B4938]/15 selection:text-[#13221C]">
-      {/* Global Anti-Slop Navbar */}
       <Navbar
         activePortal={activePortal}
         onSelectPortal={(portal) => {
@@ -300,7 +294,6 @@ export function App() {
         onLogout={handleLogout}
       />
 
-      {/* Toast Notification Pill */}
       {toast && (
         <div className="fixed top-20 right-6 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
           <div
@@ -320,20 +313,26 @@ export function App() {
         </div>
       )}
 
-      {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {isLoadingVacancies ? (
           <div className="flex flex-col items-center justify-center p-16 space-y-3">
             <div className="w-8 h-8 border-2 border-[#1B4938]/20 border-t-[#1B4938] rounded-full animate-spin" />
-            <p className="text-xs font-mono text-[#385145]">Memuat konfigurasi formasi lowongan...</p>
+            <p className="text-xs text-[#385145]">Memuat lowongan...</p>
+          </div>
+        ) : activePortal === 'applicant' && vacancies.length === 0 ? (
+          <div className="p-10 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] text-center space-y-2">
+            <h2 className="text-sm font-bold text-[#13221C]">
+              {vacancyLoadError ? 'Lowongan gagal dimuat' : 'Belum ada lowongan yang dibuka'}
+            </h2>
+            <p className="text-xs text-[#385145]">
+              {vacancyLoadError
+                ? `${vacancyLoadError} Muat ulang halaman ini beberapa saat lagi.`
+                : 'Lowongan baru akan tampil di sini setelah dibuka oleh admin.'}
+            </p>
           </div>
         ) : activePortal === 'applicant' ? (
-          /* ========================================================
-             PORTAL PELAMAR (FORM-FIRST PARADIGM)
-             ======================================================== */
           <div className="space-y-6">
-            {/* Applicant Flow Stepper */}
-            <div className="p-2.5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] flex items-center justify-between overflow-x-auto text-xs font-mono shadow-tactile-sm">
+            <nav aria-label="Langkah melamar" className="p-2.5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] flex flex-wrap items-center gap-1 sm:justify-between text-xs">
               {!openedFromPortal && (
                 <>
                   <button
@@ -346,10 +345,10 @@ export function App() {
                     }`}
                   >
                     <Briefcase className="w-4 h-4" />
-                    <span>Portal Lowongan (simulasi)</span>
+                    <span>Pilih Lowongan</span>
                   </button>
 
-                  <ArrowRight className="w-4 h-4 text-[#768F83] flex-shrink-0 mx-2" />
+                  <ArrowRight aria-hidden="true" className="hidden sm:block w-4 h-4 text-[#768F83] flex-shrink-0 mx-2" />
                 </>
               )}
 
@@ -366,7 +365,7 @@ export function App() {
                 <span>1. Unggah CV (opsional)</span>
               </button>
 
-              <ArrowRight className="w-4 h-4 text-[#768F83] flex-shrink-0 mx-2" />
+              <ArrowRight aria-hidden="true" className="hidden sm:block w-4 h-4 text-[#768F83] flex-shrink-0 mx-2" />
 
               <button
                 type="button"
@@ -381,9 +380,8 @@ export function App() {
                 <FileCheck2 className="w-4 h-4" />
                 <span>2. Tinjau &amp; Kirim Formulir</span>
               </button>
-            </div>
+            </nav>
 
-            {/* Step 1: Select Vacancy */}
             {applicantStep === 'select-vacancy' && (
               <div className="space-y-6">
                 <VacancySelector
@@ -396,7 +394,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => setApplicantStep('extract-cv')}
-                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#1B4938] hover:bg-[#265B46] text-white text-xs font-bold transition-all shadow-tactile hover:shadow-glow-primary"
+                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#1B4938] hover:bg-[#265B46] text-white text-xs font-bold transition-all shadow-tactile"
                   >
                     <span>Lanjut ke Unggah CV ({activeVacancy.position_title})</span>
                     <ArrowRight className="w-4 h-4" />
@@ -405,15 +403,12 @@ export function App() {
               </div>
             )}
 
-            {/* Step 2: Upload / Extract CV */}
             {applicantStep === 'extract-cv' && (
               <div className="space-y-6">
                 <div className="p-3.5 rounded-xl border border-[#BBE5CD] bg-[#EBF6EF] flex items-center justify-between text-xs shadow-tactile-sm">
                   <div className="flex items-center gap-2">
-                    <span className="text-[#385145]">Target Lowongan:</span>
-                    <span className="font-bold text-[#124B2E]">
-                      {activeVacancy.position_title} ({activeVacancy.vacancy_id})
-                    </span>
+                    <span className="text-[#385145]">Lowongan:</span>
+                    <span className="font-bold text-[#124B2E]">{activeVacancy.position_title}</span>
                   </div>
                   {!openedFromPortal && (
                     <button
@@ -434,7 +429,6 @@ export function App() {
               </div>
             )}
 
-            {/* Step 3: Review and Edit Form-First Digital Application */}
             {applicantStep === 'digital-form' && draftForm && (
               <ApplicantDigitalForm
                 initialData={draftForm}
@@ -463,7 +457,7 @@ export function App() {
                     adminTab === tab ? 'bg-[#1B4938] text-white' : 'text-[#2D4439]'
                   }`}
                 >
-                  {tab === 'lowongan' ? 'Lowongan' : 'Master Kampus'}
+                  {tab === 'lowongan' ? 'Lowongan' : 'Daftar Kampus'}
                 </button>
               ))}
             </div>
@@ -479,18 +473,15 @@ export function App() {
             )}
           </div>
         ) : (
-          /* ========================================================
-             DASHBOARD HR EVALUASI & LEADERBOARD RANKING
-             ======================================================== */
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#D5DFD9] pb-3">
               <div>
                 <h1 className="text-xl font-bold text-[#13221C] flex items-center gap-2.5">
                   <ShieldCheck className="w-6 h-6 text-[#1B4938]" />
-                  <span>Leaderboard Hasil Evaluasi &amp; Screening HR</span>
+                  <span>Daftar Kandidat</span>
                 </h1>
                 <p className="text-xs text-[#385145] mt-0.5">
-                  Kandidat diurutkan berdasarkan skor penilaian. Tidak ada penolakan otomatis; status diubah HR secara manual.
+                  Diurutkan dari skor tertinggi. Tidak ada penolakan otomatis; status kandidat diubah oleh HR.
                 </p>
               </div>
 
@@ -500,12 +491,11 @@ export function App() {
                   onClick={() => setActivePortal('applicant')}
                   className="px-3.5 py-1.5 rounded-lg bg-[#1B4938] hover:bg-[#265B46] text-white text-xs font-semibold shadow-tactile transition-colors"
                 >
-                  + Tambah Pelamar Baru
+                  Buka Halaman Lamaran
                 </button>
               </div>
             </div>
 
-            {/* Filter Bar & Telemetry */}
             <HrLeaderboardFilter
               vacancies={vacancies}
               selectedVacancyId={hrVacancyFilter}
@@ -519,47 +509,38 @@ export function App() {
               dossiers={dossiers}
             />
 
-            {/* High Density Table */}
             <LeaderboardTable
               dossiers={filteredDossiers}
               onOpenDossier={(dos) => setActiveDossierDetail(dos)}
+              positionTitles={Object.fromEntries(vacancies.map((v) => [v.vacancy_id, v.position_title]))}
             />
           </div>
         )}
       </main>
 
-      {/* Submission Receipt Modal */}
       {submissionReceipt && (
         <SubmissionReceiptModal
-          dossier={submissionReceipt}
+          receipt={submissionReceipt}
+          positionTitle={
+            vacancies.find((v) => v.vacancy_id === submissionReceipt.vacancy_id)?.position_title ??
+            submissionReceipt.vacancy_id
+          }
           onClose={() => setSubmissionReceipt(null)}
-          onGoToHrDashboard={() => {
-            setSubmissionReceipt(null);
-            setActivePortal('hr');
-          }}
         />
       )}
 
-      {/* Deep Dossier Evaluation Modal */}
       {activeDossierDetail && (
         <DossierModal
           dossier={activeDossierDetail}
           onClose={() => setActiveDossierDetail(null)}
           onUpdated={handleDossierUpdated}
+          positionTitle={vacancies.find((v) => v.vacancy_id === activeDossierDetail.vacancy_id)?.position_title}
         />
       )}
 
-      {/* Clean Tactile Footer */}
       <footer className="mt-auto border-t border-[#D5DFD9] py-4 bg-[#FCFDFC]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#385145] font-mono">
-          <div className="flex items-center gap-2">
-            <span>Candidate Screening &amp; Ranking Platform</span>
-            <span>•</span>
-            <span>RFC SPEC-CSR-2026-RECRUIT-01</span>
-          </div>
-          <div>
-            Universal 4-Dimension Deterministic Scoring &amp; Anti-Bias Pipeline
-          </div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-xs text-[#385145]">
+          Rekrutmen TIG. Usia, jenis kelamin, agama, kontak, dan media sosial tidak dipakai dalam penilaian.
         </div>
       </footer>
     </div>

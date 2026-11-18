@@ -89,9 +89,7 @@ def describe_failure(exc: BaseException) -> str:
     return f"Jev menolak atau gagal memproses permintaan ({name})."
 
 
-# ----------------------------------------------------------------------------
 # Lowongan reguler
-# ----------------------------------------------------------------------------
 
 def _score(record: AssessmentRecord, name: str) -> float:
     answer = record.answers.get(name)
@@ -207,9 +205,7 @@ async def assess_single(
         )
 
 
-# ----------------------------------------------------------------------------
 # Lowongan program / multi-posisi (Rule Bagian 7)
-# ----------------------------------------------------------------------------
 
 def _option_result(record: AssessmentRecord) -> Tuple[int, str]:
     score = max(0, min(100, round_half_up(_score(record, "skor_posisi"))))

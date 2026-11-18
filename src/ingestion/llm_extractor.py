@@ -97,9 +97,7 @@ def extractor_settings() -> Optional[GenAiSettings]:
     return replace(settings, model=model) if model else settings
 
 
-# ----------------------------------------------------------------------------
 # Pengecekan: nilai harus ada di teks CV
-# ----------------------------------------------------------------------------
 
 def _norm(text: str) -> str:
     text = unicodedata.normalize("NFKC", text or "").lower()
@@ -293,9 +291,7 @@ def grounded_sections(
     return out
 
 
-# ----------------------------------------------------------------------------
 # Penggabungan dengan draf pembaca kode
-# ----------------------------------------------------------------------------
 
 def _filled_paths(section: str, entries: Any) -> List[str]:
     if section != "educations":
