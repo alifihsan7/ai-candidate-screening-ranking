@@ -32,8 +32,8 @@ import { ApplicantDigitalForm } from './components/applicant/ApplicantDigitalFor
 import { SubmissionReceiptModal } from './components/applicant/SubmissionReceiptModal';
 import { HrLeaderboardFilter } from './components/hr/HrLeaderboardFilter';
 import { LeaderboardTable } from './components/hr/LeaderboardTable';
-import { DossierModal } from './components/hr/DossierModal';
-import { Briefcase, CheckCircle2, AlertCircle, ArrowLeft, ArrowRight, ShieldCheck } from 'lucide-react';
+import { CandidateDetailPage } from './components/hr/CandidateDetailPage';
+import { Briefcase, CheckCircle2, AlertCircle, ArrowLeft, ArrowRight } from 'lucide-react';
 
 // Setiap portal punya alamat sendiri; pintu masuk ke keduanya hanya di halaman depan.
 const PORTAL_PATHS: Record<Portal, string> = {
@@ -44,8 +44,19 @@ const PORTAL_PATHS: Record<Portal, string> = {
   candidate: '/recruiter/kandidat',
 };
 
+const CANDIDATE_PREFIX = `${PORTAL_PATHS.candidate}/`;
+
+/** ID lamaran dari alamat /recruiter/kandidat/<id>, atau null. */
+function candidateIdFromLocation(): string | null {
+  const path = window.location.pathname.replace(/\/+$/, '');
+  if (!path.startsWith(CANDIDATE_PREFIX)) return null;
+  const id = decodeURIComponent(path.slice(CANDIDATE_PREFIX.length));
+  return id && !id.includes('/') ? id : null;
+}
+
 function portalFromLocation(): Portal {
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
+  if (candidateIdFromLocation()) return 'candidate';
   if (path === PORTAL_PATHS.admin) return 'admin';
   if (path === PORTAL_PATHS.hr) return 'hr';
   // Tautan lama dari portal rekrutmen (/?vacancy=<ID>) tetap membuka portal pelamar
@@ -56,16 +67,25 @@ function portalFromLocation(): Portal {
 export function App() {
   const [activePortal, setActivePortal] = useState<Portal>(portalFromLocation);
 
-  const navigate = useCallback((portal: Portal) => {
+  // Detail kandidat punya alamat sendiri: /recruiter/kandidat/<id>
+  const [candidateId, setCandidateId] = useState<string | null>(candidateIdFromLocation);
+
+  const navigate = useCallback((portal: Portal, id?: string) => {
+    const target = portal === 'candidate' && id ? `${CANDIDATE_PREFIX}${encodeURIComponent(id)}` : PORTAL_PATHS[portal];
     setActivePortal(portal);
-    if (window.location.pathname !== PORTAL_PATHS[portal]) {
-      window.history.pushState(null, '', PORTAL_PATHS[portal]);
+    setCandidateId(portal === 'candidate' && id ? id : null);
+    if (window.location.pathname !== target) {
+      window.history.pushState(null, '', target);
+      window.scrollTo(0, 0);
     }
   }, []);
 
   // Tombol kembali/maju browser
   useEffect(() => {
-    const onPop = () => setActivePortal(portalFromLocation());
+    const onPop = () => {
+      setActivePortal(portalFromLocation());
+      setCandidateId(candidateIdFromLocation());
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
@@ -95,9 +115,6 @@ export function App() {
   const [selectedBand, setSelectedBand] = useState<string>('Semua');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [minScore, setMinScore] = useState<number>(0);
-  const [activeDossierDetail, setActiveDossierDetail] = useState<CandidateScoreDossier | null>(
-    null
-  );
 
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
@@ -279,20 +296,16 @@ export function App() {
     await logout();
     setHrUser(null);
     setDossiers([]);
-    setActiveDossierDetail(null);
   };
 
   // HR: selama ada penilaian yang masih berjalan, muat ulang daftar tiap 5 detik
   const hasRunningAssessment = dossiers.some((d) => d.assessment_status === 'menunggu');
   useEffect(() => {
-    if (!hrUser || activePortal !== 'hr' || !hasRunningAssessment) return;
+    if (!hrUser || (activePortal !== 'hr' && activePortal !== 'candidate') || !hasRunningAssessment) return;
     const timer = window.setInterval(async () => {
       try {
         const fresh = await fetchDossiers();
         setDossiers(fresh);
-        setActiveDossierDetail((open) =>
-          open ? fresh.find((d) => d.application_id === open.application_id) ?? open : open
-        );
       } catch {
         // galat sementara diabaikan; percobaan berikutnya 5 detik lagi
       }
@@ -305,7 +318,6 @@ export function App() {
     setDossiers((prev) =>
       prev.map((d) => (d.application_id === updated.application_id ? updated : d))
     );
-    setActiveDossierDetail(updated);
   };
 
   const filteredDossiers = useMemo(() => {
@@ -546,19 +558,50 @@ export function App() {
 
   const recruiterPage = () => {
     if (!hrUser) {
-      return bandPage(null, <HrLoginForm onLoggedIn={handleLoggedIn} />, { overlap: 'mt-8' });
+      return <HrLoginForm onLoggedIn={handleLoggedIn} onHome={() => navigate('home')} />;
+    }
+    if (activePortal === 'candidate') {
+      const dossier = dossiers.find((d) => d.application_id === candidateId);
+      if (!dossier) {
+        return bandPage(
+          heroTitle('Kandidat tidak ditemukan', 'Nomor lamaran ini tidak ada di daftar kandidat.'),
+          <div className="rv d3 card card-raised p-8 flex flex-col items-start gap-4">
+            <p className="m-0 font-mono text-[15px] text-slate-700">{candidateId}</p>
+            <button type="button" onClick={() => navigate('hr')} className="btn btn-primary">
+              <ArrowLeft aria-hidden="true" className="w-4 h-4" />
+              <span>Kembali ke Daftar Kandidat</span>
+            </button>
+          </div>
+        );
+      }
+      return (
+        <CandidateDetailPage
+          key={dossier.application_id}
+          dossier={dossier}
+          header={navbar}
+          onBack={() => navigate('hr')}
+          onUpdated={handleDossierUpdated}
+          positionTitle={vacancies.find((v) => v.vacancy_id === dossier.vacancy_id)?.position_title}
+        />
+      );
     }
     if (activePortal === 'admin') {
       return bandPage(
-        null,
+        <div role="tablist" aria-label="Menu kelola lowongan" className="rv d1 seg-nav self-start w-full sm:w-fit">
+          {(['lowongan', 'kampus'] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={adminTab === tab}
+              onClick={() => setAdminTab(tab)}
+              className="flex-1 sm:flex-none"
+            >
+              {tab === 'lowongan' ? 'Lowongan' : 'Daftar Kampus'}
+            </button>
+          ))}
+        </div>,
         <div className="flex flex-col gap-5">
-          <div role="tablist" aria-label="Menu kelola lowongan" className="inline-flex self-start gap-1 p-1 rounded-xl bg-white border border-slate-200 shadow-tactile-sm">
-            {(['lowongan', 'kampus'] as const).map((tab) => (
-              <button key={tab} type="button" role="tab" aria-selected={adminTab === tab} onClick={() => setAdminTab(tab)} className="pill !border-0">
-                {tab === 'lowongan' ? 'Lowongan' : 'Daftar Kampus'}
-              </button>
-            ))}
-          </div>
           {adminTab === 'lowongan' ? (
             <AdminVacancies
               onVacanciesChanged={async () => {
@@ -574,11 +617,9 @@ export function App() {
     }
     return bandPage(
       heroTitle(
-        <span className="inline-flex items-center gap-3">
-          <ShieldCheck aria-hidden="true" className="w-9 h-9 text-blue-300" />
-          <span>Daftar Kandidat</span>
-        </span>,
-        'Diurutkan dari skor tertinggi. Tidak ada penolakan otomatis; status kandidat diubah oleh Recruiter.'
+        'Daftar Kandidat',
+        'Diurutkan dari skor tertinggi. Tidak ada penolakan otomatis; status kandidat diubah oleh Recruiter.',
+        <span className="text-slate-400">Halo, {hrUser.display_name}</span>
       ),
       <div className="flex flex-col gap-6">
         <HrLeaderboardFilter
@@ -595,7 +636,7 @@ export function App() {
         />
         <LeaderboardTable
           dossiers={filteredDossiers}
-          onOpenDossier={(dos) => setActiveDossierDetail(dos)}
+          onOpenDossier={(dos) => navigate('candidate', dos.application_id)}
           positionTitles={Object.fromEntries(vacancies.map((v) => [v.vacancy_id, v.position_title]))}
         />
       </div>
@@ -659,17 +700,9 @@ export function App() {
         />
       )}
 
-      {activeDossierDetail && (
-        <DossierModal
-          dossier={activeDossierDetail}
-          onClose={() => setActiveDossierDetail(null)}
-          onUpdated={handleDossierUpdated}
-          positionTitle={vacancies.find((v) => v.vacancy_id === activeDossierDetail.vacancy_id)?.position_title}
-        />
-      )}
 
       <footer className="mt-auto bg-white border-t border-slate-200">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 flex flex-wrap justify-between gap-3 text-sm text-slate-600">
+        <div className={`${tone === 'recruiter' ? 'max-w-[1280px]' : 'max-w-[1200px]'} mx-auto px-4 sm:px-6 py-6 flex flex-wrap justify-between gap-3 text-sm text-slate-600`}>
           <span>Rekrutmen TIG.</span>
           <span>Usia, jenis kelamin, agama, kontak, dan media sosial tidak dipakai dalam penilaian.</span>
         </div>

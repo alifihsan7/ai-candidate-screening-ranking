@@ -127,7 +127,9 @@ test.describe('Rekrutmen TIG - E2E', () => {
     await expect(viewDossierBtn).toBeVisible();
     await viewDossierBtn.click();
 
+    // Detail kandidat adalah halaman penuh dengan alamat sendiri
     await expect(page.getByRole('heading', { name: /Detail Kandidat:/ })).toBeVisible();
+    await expect(page).toHaveURL(/\/recruiter\/kandidat\/APP-[A-Z0-9]+$/);
     await expect(
       page.getByText(/Skor per kriteria|Skor tiap posisi di program ini|Penilaian AI sedang berjalan/).first()
     ).toBeVisible();
@@ -153,8 +155,21 @@ test.describe('Rekrutmen TIG - E2E', () => {
     await expect(page.getByText('Nomor HP / WhatsApp')).toBeVisible();
     await expect(page.getByText('Email', { exact: true })).toBeVisible();
 
-    await page.getByLabel('Tutup detail kandidat').click();
+    // Muat ulang tetap di halaman detail kandidat yang sama
+    const detailUrl = page.url();
+    await page.reload();
+    await expect(page.getByRole('heading', { name: /Detail Kandidat:/ })).toBeVisible();
+    await expect(page).toHaveURL(detailUrl);
+
+    await page.getByRole('button', { name: 'Kembali ke Daftar Kandidat' }).click();
+    await expect(page).toHaveURL(/\/recruiter$/);
     await expect(page.getByRole('heading', { name: /Detail Kandidat:/ })).not.toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Daftar Kandidat' })).toBeVisible();
+
+    // Tombol kembali browser membuka lagi detail kandidat
+    await page.goBack();
+    await expect(page).toHaveURL(detailUrl);
+    await expect(page.getByRole('heading', { name: /Detail Kandidat:/ })).toBeVisible();
   });
 
   test('TC-04: Program vacancy scored against all options with system-assigned priorities', async ({ page }) => {

@@ -1,12 +1,8 @@
 import React from 'react';
-import {
-  Filter,
-  Search,
-  SlidersHorizontal,
-  TrendingUp,
-} from 'lucide-react';
+import { Search, SlidersHorizontal } from 'lucide-react';
 import type { JobPositionRequirement, CandidateScoreDossier } from '../../types';
 import { CustomSelect } from '../ui/CustomSelect';
+import { CountUp } from '../ui/motion';
 
 interface HrLeaderboardFilterProps {
   vacancies: JobPositionRequirement[];
@@ -38,13 +34,32 @@ export const HrLeaderboardFilter: React.FC<HrLeaderboardFilterProps> = ({
   const countMed = dossiers.filter((d) => d.visual_band === 'Sedang').length;
   const countLow = dossiers.filter((d) => d.visual_band === 'Rendah').length;
   const countUnscored = dossiers.filter((d) => d.final_score === null).length;
-  const scoredValues = dossiers
-    .map((d) => d.final_score)
-    .filter((v): v is number => v !== null);
+  const countRunning = dossiers.filter((d) => d.final_score === null && d.assessment_status === 'menunggu').length;
+  const countInterview = dossiers.filter((d) => d.evaluation_stage === 'Interview').length;
+  const countSpk = dossiers.filter((d) => d.evaluation_stage === 'SPK').length;
+  const scoredValues = dossiers.map((d) => d.final_score).filter((v): v is number => v !== null);
   const avgScore =
-    scoredValues.length > 0
-      ? Math.round(scoredValues.reduce((acc, v) => acc + v, 0) / scoredValues.length)
-      : 0;
+    scoredValues.length > 0 ? Math.round(scoredValues.reduce((acc, v) => acc + v, 0) / scoredValues.length) : 0;
+  const pct = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
+
+  const kpis = [
+    { label: 'Jumlah kandidat', value: total, note: `${scoredValues.length} sudah dinilai`, dot: '#2563EB' },
+    { label: 'Tinggi (≥80)', value: countHigh, note: `${pct(countHigh)}% dari semua kandidat`, dot: '#10B981' },
+    { label: 'Tahap Interview', value: countInterview, note: `${countSpk} di tahap SPK`, dot: '#8B5CF6' },
+    {
+      label: 'Belum dinilai',
+      value: countUnscored,
+      note: countRunning > 0 ? `${countRunning} sedang dinilai AI` : 'Tidak ada penilaian berjalan',
+      dot: '#94A3B8',
+    },
+  ];
+
+  const segments = [
+    { label: 'Tinggi', count: countHigh, color: '#10B981', delay: 0.3 },
+    { label: 'Sedang', count: countMed, color: '#F59E0B', delay: 0.45 },
+    { label: 'Rendah', count: countLow, color: '#EF4444', delay: 0.6 },
+  ];
+  const scoredTotal = countHigh + countMed + countLow;
 
   const vacancyOptions = [
     { value: 'ALL', label: 'Semua lowongan', badge: `${vacancies.length} lowongan` },
@@ -56,141 +71,65 @@ export const HrLeaderboardFilter: React.FC<HrLeaderboardFilterProps> = ({
   ];
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        <div className="p-3.5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] shadow-tactile-sm">
-          <span className="text-[11px] text-[#385145] block mb-1">
-            Jumlah kandidat
-          </span>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold font-mono text-[#13221C] tabular-nums">
-              {total}
+    <div className="flex flex-col gap-6">
+      <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
+        {kpis.map((k, i) => (
+          <div
+            key={k.label}
+            style={{ animationDelay: `${0.15 + i * 0.06}s` }}
+            className="rv lift card !rounded-[18px] p-4 sm:p-[22px] flex flex-col gap-2.5 shadow-[0_16px_32px_-24px_rgba(15,23,42,.4)]"
+          >
+            <span className="flex items-center gap-2 text-sm font-medium text-slate-600">
+              <span aria-hidden="true" className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: k.dot }} />
+              {k.label}
             </span>
-            <span className="text-xs text-[#768F83]">kandidat</span>
+            <CountUp value={k.value} className="font-display font-extrabold text-[30px] sm:text-[36px] leading-none tracking-[-0.02em] tabular-nums text-slate-900" />
+            <span className="text-[13px] text-slate-600">{k.note}</span>
           </div>
-        </div>
-
-        <div className="p-3.5 rounded-xl border border-[#BBE5CD] bg-[#EBF6EF] shadow-tactile-sm">
-          <span className="text-[11px] text-[#124B2E] block mb-1 flex items-center gap-1 font-semibold">
-            <span className="w-2 h-2 rounded-full bg-[#1B6C47]" />
-            Tinggi (&ge;80)
-          </span>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold font-mono text-[#124B2E] tabular-nums">
-              {countHigh}
-            </span>
-            <span className="text-xs text-[#1B6C47] font-mono font-medium">
-              ({total > 0 ? Math.round((countHigh / total) * 100) : 0}%)
-            </span>
-          </div>
-        </div>
-
-        <div className="p-3.5 rounded-xl border border-[#F8D8A7] bg-[#FEF6E8] shadow-tactile-sm">
-          <span className="text-[11px] text-[#7A3E02] block mb-1 flex items-center gap-1 font-semibold">
-            <span className="w-2 h-2 rounded-full bg-[#8A4C05]" />
-            Sedang (50-79)
-          </span>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold font-mono text-[#7A3E02] tabular-nums">
-              {countMed}
-            </span>
-            <span className="text-xs text-[#8A4C05] font-mono font-medium">
-              ({total > 0 ? Math.round((countMed / total) * 100) : 0}%)
-            </span>
-          </div>
-        </div>
-
-        <div className="p-3.5 rounded-xl border border-[#F6C1C1] bg-[#FCEBEB] shadow-tactile-sm">
-          <span className="text-[11px] text-[#8C1819] block mb-1 flex items-center gap-1 font-semibold">
-            <span className="w-2 h-2 rounded-full bg-[#9E2A2B]" />
-            Rendah (&lt;50)
-          </span>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold font-mono text-[#8C1819] tabular-nums">
-              {countLow}
-            </span>
-            <span className="text-xs text-[#9E2A2B] font-mono font-medium">
-              ({total > 0 ? Math.round((countLow / total) * 100) : 0}%)
-            </span>
-          </div>
-        </div>
-
-        <div className="col-span-2 sm:col-span-1 p-3.5 rounded-xl border border-[#A5D6B6] bg-[#E6F4EA] shadow-tactile-sm">
-          <span className="text-[11px] text-[#0E432B] block mb-1 flex items-center gap-1 font-semibold">
-            <TrendingUp className="w-3.5 h-3.5 text-[#0E432B]" />
-            Rata-rata skor
-          </span>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold font-mono text-[#0E432B] tabular-nums">
-              {avgScore}
-            </span>
-            <span className="text-xs text-[#134E35]">dari {scoredValues.length} yang sudah dinilai</span>
-          </div>
-        </div>
+        ))}
       </div>
 
-      <div className="p-4 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-3.5 shadow-tactile-sm">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-center">
-          <div>
-            <CustomSelect
-              label="Lowongan"
-              options={vacancyOptions}
-              value={selectedVacancyId}
-              onChange={onSelectVacancy}
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-[#13221C] mb-1.5">
-              Cari nomor lamaran atau keahlian
-            </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#768F83]">
-                <Search className="w-4 h-4" />
-              </div>
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Misalnya APP-1A2B3C4D5E atau Python"
-                className="w-full pl-9 pr-3.5 py-2.5 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] placeholder-[#768F83] focus:border-[#1B4938] outline-none"
-              />
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-semibold text-[#13221C] flex items-center gap-1.5">
-                <SlidersHorizontal className="w-3.5 h-3.5 text-[#1B4938]" />
-                <span>Skor minimum</span>
-              </label>
-              <span className="text-xs font-mono font-bold text-[#1B4938]">
-                &ge; {minScore} / 100
-              </span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value={minScore}
-              onChange={(e) => onMinScoreChange(parseInt(e.target.value, 10))}
-              className="w-full accent-[#1B4938] h-2 bg-[#EBF1EE] rounded-lg cursor-pointer"
-            />
-          </div>
+      <section aria-label="Sebaran kategori skor" className="rv d4 card !rounded-[18px] p-5 sm:p-[22px] flex flex-col gap-3.5">
+        <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
+          <h2 className="m-0 font-display font-bold text-base text-slate-900">Sebaran kategori</h2>
+          <span className="text-sm text-slate-600">
+            Rata-rata skor {avgScore} dari {scoredValues.length} yang sudah dinilai
+          </span>
         </div>
+        <div aria-hidden="true" className="flex h-3.5 rounded-full overflow-hidden gap-[3px] bg-slate-100">
+          {scoredTotal > 0 &&
+            segments
+              .filter((s) => s.count > 0)
+              .map((s) => (
+                <span
+                  key={s.label}
+                  className="grow-x h-full"
+                  style={{ flex: s.count, background: s.color, animationDelay: `${s.delay}s` }}
+                />
+              ))}
+        </div>
+        <ul className="list-none m-0 p-0 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-700">
+          {segments.map((s) => (
+            <li key={s.label} className="flex items-center gap-2">
+              <span aria-hidden="true" className="w-2.5 h-2.5 rounded-[3px]" style={{ background: s.color }} />
+              {s.label} <span className="font-semibold tabular-nums">{s.count}</span>
+            </li>
+          ))}
+          <li className="flex items-center gap-2">
+            <span aria-hidden="true" className="w-2.5 h-2.5 rounded-[3px] bg-slate-300" />
+            Belum dinilai <span className="font-semibold tabular-nums">{countUnscored}</span>
+          </li>
+        </ul>
+      </section>
 
-        <div className="pt-2 border-t border-[#E2E9E5] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="flex items-center gap-1.5 text-xs text-[#385145]">
-            <Filter className="w-3.5 h-3.5 text-[#2D4439]" />
-            <span>Kategori:</span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
+      <div className="rv d5 flex flex-col gap-4">
+        <div className="flex flex-wrap gap-3 items-end justify-between">
+          <div role="group" aria-label="Saring kategori" className="flex flex-wrap gap-2">
             {[
               { id: 'Semua', label: 'Semua', count: total },
-              { id: 'Tinggi', label: 'Tinggi (>=80)', count: countHigh, color: 'text-[#124B2E]' },
-              { id: 'Sedang', label: 'Sedang (50-79)', count: countMed, color: 'text-[#7A3E02]' },
-              { id: 'Rendah', label: 'Rendah (<50)', count: countLow, color: 'text-[#8C1819]' },
+              { id: 'Tinggi', label: 'Tinggi (>=80)', count: countHigh },
+              { id: 'Sedang', label: 'Sedang (50-79)', count: countMed },
+              { id: 'Rendah', label: 'Rendah (<50)', count: countLow },
               { id: 'Belum Dinilai', label: 'Belum dinilai', count: countUnscored },
             ].map((band) => {
               const isActive = selectedBand === band.id;
@@ -198,17 +137,14 @@ export const HrLeaderboardFilter: React.FC<HrLeaderboardFilterProps> = ({
                 <button
                   key={band.id}
                   type="button"
+                  aria-pressed={isActive}
                   onClick={() => onSelectBand(band.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 flex items-center gap-2 ${
-                    isActive
-                      ? 'bg-[#1B4938] text-white shadow-tactile'
-                      : 'text-[#2D4439] hover:text-[#13221C] hover:bg-[#EBF1EE]'
-                  }`}
+                  className="pill inline-flex items-center gap-2"
                 >
-                  <span className={isActive ? 'text-white' : band.color || ''}>{band.label}</span>
+                  <span>{band.label}</span>
                   <span
-                    className={`text-[11px] font-mono px-1.5 py-0.2 rounded ${
-                      isActive ? 'bg-[#265B46] text-white' : 'bg-[#EBF1EE] text-[#385145]'
+                    className={`text-[13px] tabular-nums px-1.5 rounded-full ${
+                      isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
                     }`}
                   >
                     {band.count}
@@ -216,6 +152,45 @@ export const HrLeaderboardFilter: React.FC<HrLeaderboardFilterProps> = ({
                 </button>
               );
             })}
+          </div>
+
+          <div className="w-full sm:w-auto sm:flex-[0_1_340px]">
+            <label htmlFor="hr-search" className="sr-only">
+              Cari nomor lamaran atau keahlian
+            </label>
+            <div className="relative">
+              <Search aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-slate-500 pointer-events-none" />
+              <input
+                id="hr-search"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="Misalnya APP-1A2B3C4D5E atau Python"
+                className="field !pl-11 !rounded-xl"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="card !rounded-[18px] p-4 sm:px-5 grid gap-4 grid-cols-1 md:grid-cols-2 items-end">
+          <CustomSelect label="Lowongan" options={vacancyOptions} value={selectedVacancyId} onChange={onSelectVacancy} />
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label htmlFor="hr-min-score" className="text-sm font-medium text-slate-700 flex items-center gap-1.5">
+                <SlidersHorizontal aria-hidden="true" className="w-4 h-4 text-accent" />
+                <span>Skor minimum</span>
+              </label>
+              <span className="text-sm font-bold text-accent tabular-nums">&ge; {minScore} / 100</span>
+            </div>
+            <input
+              id="hr-min-score"
+              type="range"
+              min="0"
+              max="100"
+              value={minScore}
+              onChange={(e) => onMinScoreChange(parseInt(e.target.value, 10))}
+              className="w-full h-12 accent-accent cursor-pointer"
+            />
           </div>
         </div>
       </div>

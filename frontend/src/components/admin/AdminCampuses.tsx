@@ -3,8 +3,8 @@ import { Plus, Upload, Pencil } from 'lucide-react';
 import { fetchAdminCampuses, importCampuses, saveCampus, type Campus } from '../../services/api';
 
 const inputClass =
-  'w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] focus:border-[#1B4938] outline-none';
-const labelClass = 'block text-xs font-semibold text-[#2D4439] mb-1';
+  'field';
+const labelClass = 'field-label';
 
 interface EditState {
   id?: number;
@@ -91,10 +91,10 @@ export const AdminCampuses: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#D5DFD9] pb-3">
+      <div className="rv d2 card card-raised p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-[#13221C]">Daftar Kampus</h1>
-          <p className="text-xs text-[#385145]">
+          <h1 className="m-0 font-display text-[26px] sm:text-[30px] font-extrabold tracking-[-0.02em] text-[#0F172A]">Daftar Kampus</h1>
+          <p className="text-sm text-[#475569]">
             Daftar kampus dan singkatannya untuk saran isian formulir. Daftar ini tidak memuat tier (Rule Screening
             Bagian 4); tier diatur per lowongan.
           </p>
@@ -105,7 +105,7 @@ export const AdminCampuses: React.FC = () => {
             setMessage(null);
             setEdit({ ...EMPTY_EDIT });
           }}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1B4938] hover:bg-[#265B46] text-white text-xs font-bold"
+          className="btn btn-primary"
         >
           <Plus className="w-4 h-4" />
           <span>Tambah kampus</span>
@@ -115,8 +115,8 @@ export const AdminCampuses: React.FC = () => {
       {message && (
         <p
           role={message.ok ? 'status' : 'alert'}
-          className={`p-3 rounded-lg text-xs border ${
-            message.ok ? 'bg-[#EBF6EF] border-[#BBE5CD] text-[#124B2E]' : 'bg-[#FDEEEE] border-[#F2C4C4] text-[#8C1819]'
+          className={`p-3 rounded-lg text-sm border ${
+            message.ok ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]' : 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
           }`}
         >
           {message.text}
@@ -124,8 +124,8 @@ export const AdminCampuses: React.FC = () => {
       )}
 
       {edit && (
-        <form onSubmit={submitEdit} className="p-5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-4">
-          <h2 className="text-sm font-bold text-[#13221C]">{edit.id ? 'Ubah kampus' : 'Kampus baru'}</h2>
+        <form onSubmit={submitEdit} className="rv card card-raised p-5 sm:p-7 space-y-4">
+          <h2 className="m-0 font-display text-lg font-bold text-[#0F172A]">{edit.id ? 'Ubah kampus' : 'Kampus baru'}</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="md:col-span-2">
               <label htmlFor="cmp-name" className={labelClass}>Nama resmi *</label>
@@ -139,22 +139,22 @@ export const AdminCampuses: React.FC = () => {
               <label htmlFor="cmp-aliases" className={labelClass}>Singkatan / nama lain (pisahkan dengan koma)</label>
               <input id="cmp-aliases" value={edit.aliases} onChange={(e) => setEdit({ ...edit, aliases: e.target.value })} placeholder="Contoh: UI, Univ Indonesia" className={inputClass} />
             </div>
-            <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#2D4439] self-end pb-2">
+            <label className="inline-flex items-center gap-2 text-sm font-semibold text-[#334155] self-end pb-2">
               <input type="checkbox" checked={edit.is_active} onChange={(e) => setEdit({ ...edit, is_active: e.target.checked })} className="w-4 h-4" />
               <span>Muncul sebagai saran</span>
             </label>
           </div>
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setEdit(null)} className="px-4 py-2 rounded-lg bg-[#EBF1EE] text-[#2D4439] text-xs font-semibold">Batal</button>
-            <button type="submit" disabled={busy} className="px-5 py-2 rounded-lg bg-[#1B4938] text-white text-xs font-bold disabled:opacity-50">Simpan</button>
+            <button type="button" onClick={() => setEdit(null)} className="btn btn-secondary btn-sm">Batal</button>
+            <button type="submit" disabled={busy} className="btn btn-primary btn-sm">Simpan</button>
           </div>
         </form>
       )}
 
-      <details className="p-5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC]">
-        <summary className="text-sm font-bold text-[#13221C] cursor-pointer">Impor dari CSV</summary>
+      <details className="card p-5 sm:p-6">
+        <summary className="text-[15px] font-bold text-[#0F172A] cursor-pointer">Impor dari CSV</summary>
         <div className="mt-3 space-y-3">
-          <p className="text-xs text-[#385145]">
+          <p className="text-sm text-[#475569]">
             Kolom: <code>kode_pt,nama,singkatan</code>. Singkatan lebih dari satu dipisah titik koma. Kampus dengan
             kode PT atau nama yang sama diperbarui, singkatan lamanya tetap dipertahankan.
           </p>
@@ -166,7 +166,7 @@ export const AdminCampuses: React.FC = () => {
               const file = e.target.files?.[0];
               if (file) setCsv(await file.text());
             }}
-            className="text-xs"
+            className="text-sm"
           />
           <textarea
             aria-label="Isi CSV"
@@ -174,13 +174,13 @@ export const AdminCampuses: React.FC = () => {
             onChange={(e) => setCsv(e.target.value)}
             rows={5}
             placeholder={'kode_pt,nama,singkatan\n001001,Universitas Contoh,UC;Univ Contoh'}
-            className={`${inputClass} font-mono text-xs`}
+            className={`${inputClass} font-mono text-sm`}
           />
           <button
             type="button"
             disabled={busy || !csv.trim()}
             onClick={runImport}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1B4938] text-white text-xs font-bold disabled:opacity-50"
+            className="btn btn-primary btn-sm"
           >
             <Upload className="w-4 h-4" />
             <span>Impor</span>
@@ -197,26 +197,26 @@ export const AdminCampuses: React.FC = () => {
             placeholder="Cari nama, singkatan, atau kode PT"
             className={`${inputClass} max-w-sm`}
           />
-          <span className="text-xs font-mono text-[#385145]">{shown.length} dari {campuses.length} kampus</span>
+          <span className="text-sm font-mono text-[#475569]">{shown.length} dari {campuses.length} kampus</span>
         </div>
-        <div className="overflow-x-auto rounded-xl border border-[#D5DFD9] bg-[#FCFDFC]">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-[#EBF1EE] text-[11px] font-mono text-[#2D4439]">
+        <div className="overflow-x-auto card !rounded-[18px]">
+          <table className="w-full text-left text-[15px]">
+            <thead className="text-[13px] font-semibold text-[#475569] border-b border-[#E2E8F0]">
               <tr>
-                <th className="py-3 px-4">Nama</th>
-                <th className="py-3 px-4">Singkatan</th>
-                <th className="py-3 px-4">Kode PT</th>
-                <th className="py-3 px-4">Saran</th>
-                <th className="py-3 px-4 text-right">Aksi</th>
+                <th scope="col" className="py-3.5 px-4 sm:px-5">Nama</th>
+                <th scope="col" className="py-3.5 px-4 sm:px-5">Singkatan</th>
+                <th scope="col" className="py-3.5 px-4 sm:px-5">Kode PT</th>
+                <th scope="col" className="py-3.5 px-4 sm:px-5">Saran</th>
+                <th scope="col" className="py-3.5 px-4 sm:px-5 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E2E9E5]">
+            <tbody className="divide-y divide-[#F1F5F9]">
               {shown.slice(0, 300).map((c) => (
-                <tr key={c.id}>
-                  <td className="py-2.5 px-4 text-[#13221C]">{c.name}</td>
-                  <td className="py-2.5 px-4 text-xs font-mono text-[#2D4439]">{c.aliases.join(', ')}</td>
-                  <td className="py-2.5 px-4 text-xs font-mono text-[#2D4439]">{c.kode_pt ?? '—'}</td>
-                  <td className="py-2.5 px-4 text-xs">{c.is_active ? 'Ya' : 'Tidak'}</td>
+                <tr key={c.id} className="hover:bg-[#F8FAFC] transition-colors">
+                  <td className="py-2.5 px-4 text-[#0F172A]">{c.name}</td>
+                  <td className="py-2.5 px-4 text-sm font-mono text-[#334155]">{c.aliases.join(', ')}</td>
+                  <td className="py-2.5 px-4 text-sm font-mono text-[#334155]">{c.kode_pt ?? '—'}</td>
+                  <td className="py-2.5 px-4 text-sm">{c.is_active ? 'Ya' : 'Tidak'}</td>
                   <td className="py-2.5 px-4 text-right">
                     <button
                       type="button"
@@ -225,7 +225,7 @@ export const AdminCampuses: React.FC = () => {
                         setMessage(null);
                         setEdit({ id: c.id, name: c.name, aliases: c.aliases.join(', '), kode_pt: c.kode_pt ?? '', is_active: c.is_active });
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D5DFD9] text-xs font-semibold text-[#2D4439]"
+                      className="btn btn-secondary btn-sm !min-h-[40px] !px-3"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                       <span>Ubah</span>
@@ -237,7 +237,7 @@ export const AdminCampuses: React.FC = () => {
           </table>
         </div>
         {shown.length > 300 && (
-          <p className="text-xs text-[#385145]">Menampilkan 300 pertama; persempit dengan pencarian.</p>
+          <p className="text-sm text-[#475569]">Menampilkan 300 pertama; persempit dengan pencarian.</p>
         )}
       </div>
     </div>

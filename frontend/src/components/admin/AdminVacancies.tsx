@@ -149,9 +149,9 @@ function toInput(d: Draft): VacancyInput {
 }
 
 const inputClass =
-  'w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] focus:border-[#1B4938] outline-none';
-const labelClass = 'block text-xs font-semibold text-[#2D4439] mb-1';
-const sectionClass = 'p-5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-4';
+  'field';
+const labelClass = 'field-label';
+const sectionClass = 'card lift-soft p-5 sm:p-7 space-y-4';
 
 interface AdminVacanciesProps {
   onVacanciesChanged: () => void;
@@ -243,21 +243,21 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
     const total = weightTotal(d);
     return (
       <form onSubmit={save} className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#D5DFD9] pb-3">
+        <div className="rv d2 card card-raised p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <button
               type="button"
               onClick={() => setEditing(null)}
-              className="inline-flex items-center gap-1.5 text-xs text-[#1B4938] font-semibold mb-1"
+              className="inline-flex items-center gap-1.5 min-h-[44px] text-[15px] text-[#2563EB] font-semibold"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Kembali ke daftar lowongan</span>
             </button>
-            <h1 className="text-xl font-bold text-[#13221C]">
+            <h1 className="m-0 font-display text-[26px] sm:text-[30px] font-extrabold tracking-[-0.02em] text-[#0F172A]">
               {editing.isNew ? 'Lowongan baru' : `Ubah lowongan ${d.vacancy_id}`}
             </h1>
           </div>
-          <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#2D4439]">
+          <label className="inline-flex items-center gap-2 text-sm font-semibold text-[#334155]">
             <input
               type="checkbox"
               checked={d.is_open}
@@ -269,7 +269,7 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
         </div>
 
         <section className={sectionClass}>
-          <h2 className="text-sm font-bold text-[#13221C]">Posisi</h2>
+          <h2 className="m-0 font-display text-lg font-bold text-[#0F172A]">Posisi</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label htmlFor="adm-title" className={labelClass}>Nama posisi *</label>
@@ -283,7 +283,7 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
                 disabled={!editing.isNew}
                 placeholder="Kosongkan agar dibuat otomatis"
                 onChange={(e) => update({ vacancy_id: e.target.value })}
-                className={`${inputClass} disabled:bg-[#EBF1EE] disabled:text-[#768F83]`}
+                className={`${inputClass} disabled:bg-[#F1F5F9] disabled:text-[#64748B]`}
               />
             </div>
             <div>
@@ -297,8 +297,8 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
         </section>
 
         <section className={sectionClass}>
-          <h2 className="text-sm font-bold text-[#13221C]">Persyaratan</h2>
-          <p className="text-xs text-[#385145]">
+          <h2 className="m-0 font-display text-lg font-bold text-[#0F172A]">Persyaratan</h2>
+          <p className="text-sm text-[#475569]">
             Semua persyaratan menjadi bahan pertimbangan penilaian, bukan syarat gugur (Rule Screening Bagian 3).
           </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -319,12 +319,12 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
 
         <section className={sectionClass}>
           <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-sm font-bold text-[#13221C]">Bobot kriteria</h2>
-            <span className={`text-xs font-mono font-bold ${total === 100 ? 'text-[#1B6C47]' : 'text-[#8C1819]'}`}>
+            <h2 className="m-0 font-display text-lg font-bold text-[#0F172A]">Bobot kriteria</h2>
+            <span className={`text-sm font-mono font-bold ${total === 100 ? 'text-[#047857]' : 'text-[#B91C1C]'}`}>
               Total {total}%{total === 100 ? '' : ' (harus 100%)'}
             </span>
           </div>
-          <p className="text-xs text-[#385145]">
+          <p className="text-sm text-[#475569]">
             Bobot dipakai sebagai pedoman bagi model AI saat menentukan skor akhir (Rule Screening Bagian 2).
           </p>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -346,8 +346,8 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
         </section>
 
         <section className={sectionClass}>
-          <h2 className="text-sm font-bold text-[#13221C]">Lowongan program (multi-posisi)</h2>
-          <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#2D4439]">
+          <h2 className="m-0 font-display text-lg font-bold text-[#0F172A]">Lowongan program (multi-posisi)</h2>
+          <label className="inline-flex items-center gap-2 text-sm font-semibold text-[#334155]">
             <input type="checkbox" checked={d.is_program_vacancy} onChange={(e) => update({ is_program_vacancy: e.target.checked })} className="w-4 h-4" />
             <span>Posisi ini salah satu opsi dalam program</span>
           </label>
@@ -360,19 +360,19 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
               <div>
                 <label htmlFor="adm-order" className={labelClass}>Urutan opsi</label>
                 <input id="adm-order" type="number" min="0" value={d.sort_order} onChange={(e) => update({ sort_order: e.target.value })} className={inputClass} />
-                <p className="mt-1 text-[11px] text-[#385145]">Dipakai untuk memutus skor seri saat sistem menetapkan prioritas.</p>
+                <p className="mt-1 text-[13px] text-[#475569]">Dipakai untuk memutus skor seri saat sistem menetapkan prioritas.</p>
               </div>
             </div>
           )}
         </section>
 
         <section className={sectionClass}>
-          <h2 className="text-sm font-bold text-[#13221C]">Target Pendidikan (tier kampus)</h2>
+          <h2 className="m-0 font-display text-lg font-bold text-[#0F172A]">Target Pendidikan (tier kampus)</h2>
           {d.is_program_vacancy ? (
-            <p className="text-xs text-[#385145]">Lowongan program tidak memakai tier kampus.</p>
+            <p className="text-sm text-[#475569]">Lowongan program tidak memakai tier kampus.</p>
           ) : (
             <>
-              <p className="text-xs text-[#385145]">
+              <p className="text-sm text-[#475569]">
                 Kosongkan ketiganya bila nama kampus tidak boleh berpengaruh pada skor. Kampus di luar daftar mendapat nilai dasar.
               </p>
               <CampusTagInput label="Tier 1" tags={d.tier_1} onChange={(tags) => update({ tier_1: tags })} />
@@ -383,19 +383,19 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
         </section>
 
         {formError && (
-          <p role="alert" className="p-3 rounded-lg bg-[#FDEEEE] border border-[#F2C4C4] text-xs text-[#8C1819]">
+          <p role="alert" className="p-3 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-sm text-[#B91C1C]">
             {formError}
           </p>
         )}
 
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={() => setEditing(null)} className="px-4 py-2 rounded-lg bg-[#EBF1EE] text-[#2D4439] text-xs font-semibold">
+          <button type="button" onClick={() => setEditing(null)} className="btn btn-secondary btn-sm">
             Batal
           </button>
           <button
             type="submit"
             disabled={saving || total !== 100}
-            className="px-6 py-2.5 rounded-lg bg-[#1B4938] hover:bg-[#265B46] text-white text-xs font-bold disabled:opacity-50"
+            className="btn btn-primary btn-lg"
           >
             {saving ? 'Menyimpan…' : 'Simpan lowongan'}
           </button>
@@ -406,10 +406,10 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#D5DFD9] pb-3">
+      <div className="rv d2 card card-raised p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-[#13221C]">Kelola Lowongan</h1>
-          <p className="text-xs text-[#385145]">Persyaratan, bobot kriteria, dan tier kampus per posisi.</p>
+          <h1 className="m-0 font-display text-[26px] sm:text-[30px] font-extrabold tracking-[-0.02em] text-[#0F172A]">Kelola Lowongan</h1>
+          <p className="text-sm text-[#475569]">Persyaratan, bobot kriteria, dan tier kampus per posisi.</p>
         </div>
         <button
           type="button"
@@ -418,7 +418,7 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
             setFormError(null);
             setEditing({ draft: { ...EMPTY }, isNew: true });
           }}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1B4938] hover:bg-[#265B46] text-white text-xs font-bold"
+          className="btn btn-primary"
         >
           <Plus className="w-4 h-4" />
           <span>Tambah lowongan</span>
@@ -426,10 +426,10 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
       </div>
 
       {notice && (
-        <div className="p-4 rounded-xl border border-[#BBE5CD] bg-[#EBF6EF] text-xs text-[#124B2E] space-y-2" role="status">
+        <div className="p-4 rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] text-sm text-[#047857] space-y-2" role="status">
           <p>{notice.text}</p>
           {notice.warnings.length > 0 && (
-            <ul className="space-y-1 text-[#7A3E02]">
+            <ul className="space-y-1 text-[#B45309]">
               {notice.warnings.map((w, i) => (
                 <li key={i} className="flex gap-1.5">
                   <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
@@ -442,7 +442,7 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
             <button
               type="button"
               onClick={() => reassessAll(notice.staleVacancy!)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1B4938] text-white font-semibold"
+              className="btn btn-primary btn-sm"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Nilai ulang kandidat lowongan ini</span>
@@ -451,61 +451,61 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
         </div>
       )}
 
-      {loadError && <p role="alert" className="text-xs text-[#8C1819]">{loadError}</p>}
+      {loadError && <p role="alert" className="text-sm text-[#B91C1C]">{loadError}</p>}
 
-      <div className="overflow-x-auto rounded-xl border border-[#D5DFD9] bg-[#FCFDFC]">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-[#EBF1EE] text-xs font-semibold text-[#2D4439]">
+      <div className="overflow-x-auto card !rounded-[18px]">
+        <table className="w-full text-left text-[15px]">
+          <thead className="text-[13px] font-semibold text-[#475569] border-b border-[#E2E8F0]">
             <tr>
-              <th className="py-3 px-4">Posisi</th>
-              <th className="py-3 px-4">Jenis</th>
-              <th className="py-3 px-4" title="Keahlian / Pengalaman / Pendidikan / Preferensi">Bobot</th>
-              <th className="py-3 px-4">Kandidat</th>
-              <th className="py-3 px-4">Status</th>
-              <th className="py-3 px-4 text-right">Aksi</th>
+              <th scope="col" className="py-3.5 px-4 sm:px-5">Posisi</th>
+              <th scope="col" className="py-3.5 px-4 sm:px-5">Jenis</th>
+              <th scope="col" className="py-3.5 px-4 sm:px-5" title="Keahlian / Pengalaman / Pendidikan / Preferensi">Bobot</th>
+              <th scope="col" className="py-3.5 px-4 sm:px-5">Kandidat</th>
+              <th scope="col" className="py-3.5 px-4 sm:px-5">Status</th>
+              <th scope="col" className="py-3.5 px-4 sm:px-5 text-right">Aksi</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#E2E9E5]">
+          <tbody className="divide-y divide-[#F1F5F9]">
             {rows.map(({ vacancy: v, sort_order, application_count, stale_count }) => {
               const w = v.weights;
               return (
-                <tr key={v.vacancy_id}>
-                  <td className="py-3 px-4">
-                    <p className="font-semibold text-[#13221C]">{v.position_title}</p>
-                    <p className="text-[11px] font-mono text-[#385145]">{v.vacancy_id}</p>
+                <tr key={v.vacancy_id} className="hover:bg-[#F8FAFC] transition-colors">
+                  <td className="py-3.5 px-4 sm:px-5">
+                    <p className="font-semibold text-[#0F172A]">{v.position_title}</p>
+                    <p className="text-[13px] font-mono text-[#475569]">{v.vacancy_id}</p>
                   </td>
-                  <td className="py-3 px-4 text-xs text-[#2D4439]">
+                  <td className="py-3.5 px-4 sm:px-5 text-sm text-[#334155]">
                     {v.is_program_vacancy ? `Program ${v.program_id}` : 'Reguler'}
                   </td>
-                  <td className="py-3 px-4 text-xs font-mono text-[#2D4439]">
+                  <td className="py-3.5 px-4 sm:px-5 text-sm font-mono text-[#334155]">
                     {w
                       ? [w.weight_skills, w.weight_experience, w.weight_education, w.weight_preference]
                           .map((x) => Math.round(x * 100))
                           .join(' / ')
                       : '40 / 35 / 15 / 10'}
                   </td>
-                  <td className="py-3 px-4 text-xs text-[#2D4439]">
+                  <td className="py-3.5 px-4 sm:px-5 text-sm text-[#334155]">
                     {application_count}
                     {stale_count > 0 && (
-                      <span className="ml-2 px-1.5 py-0.5 rounded bg-[#FEF6E8] border border-[#F8D8A7] text-[#7A3E02]">
+                      <span className="ml-2 px-1.5 py-0.5 rounded bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309]">
                         {stale_count} usang
                       </span>
                     )}
                   </td>
-                  <td className="py-3 px-4 text-xs">
+                  <td className="py-3.5 px-4 sm:px-5 text-sm">
                     {v.is_open ?? true ? (
-                      <span className="text-[#1B6C47] font-semibold">Dibuka</span>
+                      <span className="text-[#047857] font-semibold">Dibuka</span>
                     ) : (
-                      <span className="text-[#768F83] font-semibold">Ditutup</span>
+                      <span className="text-[#64748B] font-semibold">Ditutup</span>
                     )}
                   </td>
-                  <td className="py-3 px-4">
+                  <td className="py-3.5 px-4 sm:px-5">
                     <div className="flex justify-end gap-2">
                       {stale_count > 0 && (
                         <button
                           type="button"
                           onClick={() => reassessAll(v.vacancy_id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D5DFD9] text-xs font-semibold text-[#2D4439]"
+                          className="btn btn-secondary btn-sm !min-h-[40px] !px-3"
                         >
                           <RefreshCw className="w-3.5 h-3.5" />
                           <span>Nilai ulang</span>
@@ -519,7 +519,7 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
                           setEditing({ draft: toDraft(v, sort_order), isNew: false });
                         }}
                         aria-label={`Ubah ${v.position_title}`}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D5DFD9] text-xs font-semibold text-[#2D4439]"
+                        className="btn btn-secondary btn-sm !min-h-[40px] !px-3"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                         <span>Ubah</span>

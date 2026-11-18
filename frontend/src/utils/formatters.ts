@@ -37,34 +37,34 @@ export const getVisualBandColor = (
   switch (band) {
     case 'Tinggi':
       return {
-        bg: 'bg-[#EBF6EF]',
-        text: 'text-[#124B2E]',
-        border: 'border-[#BBE5CD]',
-        dot: 'bg-[#1B6C47]',
+        bg: 'bg-[#ECFDF5]',
+        text: 'text-[#047857]',
+        border: 'border-[#A7F3D0]',
+        dot: 'bg-[#047857]',
         glow: 'shadow-tactile-sm',
       };
     case 'Sedang':
       return {
-        bg: 'bg-[#FEF6E8]',
-        text: 'text-[#7A3E02]',
-        border: 'border-[#F8D8A7]',
-        dot: 'bg-[#8A4C05]',
+        bg: 'bg-[#FFFBEB]',
+        text: 'text-[#B45309]',
+        border: 'border-[#FDE68A]',
+        dot: 'bg-[#B45309]',
         glow: 'shadow-tactile-sm',
       };
     case 'Rendah':
       return {
-        bg: 'bg-[#FCEBEB]',
-        text: 'text-[#8C1819]',
-        border: 'border-[#F6C1C1]',
-        dot: 'bg-[#9E2A2B]',
+        bg: 'bg-[#FEF2F2]',
+        text: 'text-[#B91C1C]',
+        border: 'border-[#FECACA]',
+        dot: 'bg-[#DC2626]',
         glow: 'shadow-tactile-sm',
       };
     default:
       return {
-        bg: 'bg-[#EBF1EE]',
-        text: 'text-[#2D4439]',
-        border: 'border-[#D5DFD9]',
-        dot: 'bg-[#40564D]',
+        bg: 'bg-[#F1F5F9]',
+        text: 'text-[#334155]',
+        border: 'border-[#E2E8F0]',
+        dot: 'bg-[#475569]',
         glow: 'shadow-none',
       };
   }
@@ -77,31 +77,31 @@ export const getCampusTierMeta = (
     case 'TIER_1':
       return {
         label: 'Tier 1',
-        badgeClass: 'bg-[#E6F4EA] text-[#0E432B] border-[#A5D6B6]',
+        badgeClass: 'bg-[#F5F3FF] text-[#5B21B6] border-[#DDD6FE]',
         desc: 'Kampus ada di daftar Tier 1 lowongan ini',
       };
     case 'TIER_2':
       return {
         label: 'Tier 2',
-        badgeClass: 'bg-[#EBF1EE] text-[#2D4439] border-[#D5DFD9]',
+        badgeClass: 'bg-[#F1F5F9] text-[#334155] border-[#E2E8F0]',
         desc: 'Kampus ada di daftar Tier 2 lowongan ini',
       };
     case 'TIER_3':
       return {
         label: 'Tier 3',
-        badgeClass: 'bg-[#F5F8F6] text-[#385145] border-[#E2E9E5]',
+        badgeClass: 'bg-[#F8FAFC] text-[#475569] border-[#F1F5F9]',
         desc: 'Kampus ada di daftar Tier 3 lowongan ini',
       };
     case 'NEUTRALIZED':
       return {
         label: 'Tidak dinilai',
-        badgeClass: 'bg-[#EBF6EF] text-[#124B2E] border-[#BBE5CD]',
+        badgeClass: 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]',
         desc: 'Lowongan ini tidak memakai tier kampus',
       };
     default:
       return {
         label: 'Di luar daftar',
-        badgeClass: 'bg-[#F5F8F6] text-[#385145] border-[#D5DFD9]',
+        badgeClass: 'bg-[#F8FAFC] text-[#475569] border-[#E2E8F0]',
         desc: 'Kampus tidak ada di daftar tier lowongan ini',
       };
   }
@@ -112,16 +112,20 @@ export const getRecruitmentStageBadge = (
 ): { label: string; badgeClass: string } => {
   switch (stage) {
     case 'Seleksi':
-      return { label: 'Seleksi', badgeClass: 'bg-[#EBF6EF] text-[#124B2E] border-[#BBE5CD]' };
+      return { label: 'Seleksi', badgeClass: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]' };
     case 'Asesmen':
-      return { label: 'Asesmen', badgeClass: 'bg-[#FEF6E8] text-[#7A3E02] border-[#F8D8A7]' };
+      return { label: 'Asesmen', badgeClass: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]' };
     case 'Interview':
-      return { label: 'Interview', badgeClass: 'bg-[#E6F4EA] text-[#0E432B] border-[#A5D6B6]' };
+      return { label: 'Interview', badgeClass: 'bg-[#F5F3FF] text-[#5B21B6] border-[#DDD6FE]' };
     case 'SPK':
-      return { label: 'SPK', badgeClass: 'bg-[#EBF6EF] text-[#124B2E] border-[#BBE5CD]' };
+      return { label: 'SPK', badgeClass: 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]' };
     case 'Ditolak':
-      return { label: 'Ditolak', badgeClass: 'bg-[#FCEBEB] text-[#8C1819] border-[#F6C1C1]' };
+      return { label: 'Ditolak', badgeClass: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]' };
     default:
-      return { label: stage, badgeClass: 'bg-[#EBF1EE] text-[#2D4439] border-[#D5DFD9]' };
+      return { label: stage, badgeClass: 'bg-[#F1F5F9] text-[#334155] border-[#E2E8F0]' };
   }
 };
+
+/** Warna kategori skor: hijau ≥ 80, kuning 50–79, merah < 50 (sama dengan batas kategori). */
+export const scoreColor = (score: number): string =>
+  score >= 80 ? '#10B981' : score >= 50 ? '#F59E0B' : '#EF4444';
