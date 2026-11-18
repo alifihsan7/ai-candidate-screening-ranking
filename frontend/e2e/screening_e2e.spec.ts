@@ -16,7 +16,7 @@ TOEFL ITP: 560
 Keahlian:
 Golang, PostgreSQL, Docker, Git`;
 
-const APPLICANT_PASSWORD = 'sandi-pelamar-panjang';
+const APPLICANT_PASSWORD = 'SandiPelamar8';
 
 // Melamar wajib punya akun: setiap tes pelamar mulai dengan akun baru
 async function registerApplicant(page: Page, email = `pelamar.${Date.now()}.${Math.random().toString(36).slice(2, 8)}@contoh.test`) {
@@ -24,7 +24,8 @@ async function registerApplicant(page: Page, email = `pelamar.${Date.now()}.${Ma
   await page.getByRole('button', { name: /Belum punya akun/ }).click();
   await page.getByLabel('Nama lengkap').fill('Pelamar Uji E2E');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Kata sandi').fill(APPLICANT_PASSWORD);
+  await page.getByLabel('Kata sandi', { exact: true }).fill(APPLICANT_PASSWORD);
+  await page.getByLabel('Ulangi kata sandi', { exact: true }).fill(APPLICANT_PASSWORD);
   await page.getByRole('button', { name: 'Buat Akun' }).click();
   await expect(page.getByRole('tab', { name: 'Lamar Kerja' })).toBeVisible();
   return email;
@@ -34,7 +35,7 @@ async function loginHr(page: Page, user = HR_USER, password = HR_PASSWORD) {
   await page.getByRole('button', { name: /Halaman HR/i }).click();
   await expect(page.getByText('Masuk Halaman HR')).toBeVisible();
   await page.getByLabel('Username').fill(user);
-  await page.getByLabel('Kata sandi').fill(password);
+  await page.getByLabel('Kata sandi', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Masuk' }).click();
   await expect(page.getByRole('heading', { name: 'Daftar Kandidat' })).toBeVisible();
 }
@@ -213,7 +214,7 @@ test.describe('Rekrutmen TIG - E2E', () => {
   test('TC-06: HR login rejects wrong password, then logs in and out', async ({ page }) => {
     await page.getByRole('button', { name: /Halaman HR/i }).click();
     await page.getByLabel('Username').fill(HR_USER);
-    await page.getByLabel('Kata sandi').fill('bukan-sandinya');
+    await page.getByLabel('Kata sandi', { exact: true }).fill('bukan-sandinya');
     await page.getByRole('button', { name: 'Masuk' }).click();
     await expect(page.getByRole('alert')).toContainText('Username atau kata sandi salah');
 
@@ -324,8 +325,41 @@ test.describe('Rekrutmen TIG - E2E', () => {
     })();
     await page.getByRole('button', { name: 'Keluar' }).click();
     await page.getByLabel('Email').fill(email);
-    await page.getByLabel('Kata sandi').fill(APPLICANT_PASSWORD);
+    await page.getByLabel('Kata sandi', { exact: true }).fill(APPLICANT_PASSWORD);
     await page.getByRole('button', { name: 'Masuk' }).click();
     await expect(page.getByRole('tab', { name: 'Lamar Kerja' })).toBeVisible();
+  });
+
+  test('TC-FORM: sign-up shows a live password checklist and per-field errors', async ({ page }) => {
+    await page.getByRole('button', { name: 'Keluar' }).click();
+    await page.getByRole('button', { name: /Belum punya akun/ }).click();
+
+    // Kirim kosong: setiap kolom memberi pesan sendiri
+    await page.getByRole('button', { name: 'Buat Akun' }).click();
+    await expect(page.getByText('Nama lengkap wajib diisi.')).toBeVisible();
+    await expect(page.getByText('Email wajib diisi.')).toBeVisible();
+    await expect(page.getByText('Kata sandi wajib diisi.')).toBeVisible();
+    await expect(page.getByText('Ulangi kata sandi.')).toBeVisible();
+    await expect(page.getByLabel('Nama lengkap')).toBeFocused();
+
+    await page.getByLabel('Email').fill('bukan-email');
+    await expect(page.getByText('Format email belum benar, contoh: nama@email.com.')).toBeVisible();
+
+    const password = page.getByLabel('Kata sandi', { exact: true });
+    const rules = page.getByRole('list', { name: 'Syarat kata sandi' });
+    await password.fill('abc');
+    await expect(rules.getByText('(belum)')).toHaveCount(3);
+    await password.fill('Abcdefg1');
+    await expect(rules.getByText('(terpenuhi)')).toHaveCount(3);
+
+    await page.getByLabel('Ulangi kata sandi', { exact: true }).fill('Abcdefg2');
+    await expect(page.getByText('Kata sandi tidak sama.')).toBeVisible();
+    await page.getByLabel('Ulangi kata sandi', { exact: true }).fill('Abcdefg1');
+    await expect(page.getByText('Kata sandi sama')).toBeVisible();
+
+    // Tombol mata menampilkan sandi
+    await expect(password).toHaveAttribute('type', 'password');
+    await page.getByRole('button', { name: 'Tampilkan kata sandi' }).first().click();
+    await expect(password).toHaveAttribute('type', 'text');
   });
 });

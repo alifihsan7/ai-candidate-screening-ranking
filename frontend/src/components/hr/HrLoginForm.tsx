@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Lock } from 'lucide-react';
 import type { AuthUser } from '../../types';
 import { login } from '../../services/api';
+import { PasswordInput } from '../ui/PasswordInput';
 
 interface HrLoginFormProps {
   onLoggedIn: (user: AuthUser) => void;
@@ -58,9 +59,8 @@ export const HrLoginForm: React.FC<HrLoginFormProps> = ({ onLoggedIn }) => {
           <label htmlFor="hr-password" className="block text-xs font-semibold text-[#2D4439] mb-1">
             Kata sandi
           </label>
-          <input
+          <PasswordInput
             id="hr-password"
-            type="password"
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}

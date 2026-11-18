@@ -18,7 +18,7 @@ def login_as_hr(client) -> None:
     assert res.status_code == 200, res.text
 
 
-TEST_APPLICANT_PASSWORD = "sandi-pelamar-uji"
+TEST_APPLICANT_PASSWORD = "SandiPelamar8"
 _applicant_seq = iter(range(1, 1_000_000))
 
 

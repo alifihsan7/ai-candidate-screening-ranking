@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import pytest
 from starlette.testclient import TestClient
 
 from auth_helpers import login_as_hr
 from src.api.main import app
 from test_auth import FORM
 
-PASSWORD = "sandi-pelamar-panjang"
+PASSWORD = "SandiPelamar8"
 
 
 def _register(client: TestClient, email: str, name: str = "Pelamar Uji"):
@@ -100,3 +101,32 @@ def test_cross_site_submit_is_rejected():
     _register(client, "silangkirim@contoh.test")
     res = client.post("/api/v1/candidates/submit", json=FORM, headers={"origin": "https://situs-lain.test"})
     assert res.status_code == 403
+
+
+@pytest.mark.parametrize(
+    "password,missing",
+    [
+        ("Abc1234", "minimal 8 karakter"),
+        ("abcdefg1", "huruf besar dan huruf kecil"),
+        ("ABCDEFG1", "huruf besar dan huruf kecil"),
+        ("Abcdefgh", "ada angka"),
+    ],
+)
+def test_register_password_rules(password, missing):
+    res = TestClient(app).post(
+        "/api/v1/applicant/register",
+        json={"full_name": "Pelamar", "email": f"aturan.{password}@contoh.test", "password": password},
+    )
+    assert res.status_code == 422
+    assert missing in res.json()["detail"]
+
+
+def test_register_accepts_password_meeting_all_rules_and_rejects_blank_name():
+    ok = TestClient(app).post(
+        "/api/v1/applicant/register", json={"full_name": "Pelamar", "email": "lolos@contoh.test", "password": "Abcdefg1"}
+    )
+    assert ok.status_code == 201
+    blank = TestClient(app).post(
+        "/api/v1/applicant/register", json={"full_name": "   ", "email": "kosong@contoh.test", "password": "Abcdefg1"}
+    )
+    assert blank.status_code == 422

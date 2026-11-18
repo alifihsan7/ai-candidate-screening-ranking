@@ -1,39 +1,89 @@
-import React, { useState } from 'react';
-import { UserRound } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Check, Circle, UserRound } from 'lucide-react';
 import type { ApplicantUser } from '../../types';
 import { loginApplicant, registerApplicant } from '../../services/api';
+import { PasswordInput } from '../ui/PasswordInput';
+import { PASSWORD_RULES, isValidEmail, passwordMeetsRules } from '../../utils/password';
 
 interface ApplicantAuthFormProps {
   onSignedIn: (user: ApplicantUser) => void;
   onCancel: () => void;
 }
 
-const INPUT =
-  'w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] focus:border-[#1B4938] outline-none';
+type Field = 'name' | 'email' | 'password' | 'confirm';
+
+const inputClass = (invalid: boolean) =>
+  `w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border text-sm text-[#13221C] outline-none ${
+    invalid ? 'border-[#C24141] focus:border-[#C24141]' : 'border-[#D5DFD9] focus:border-[#1B4938]'
+  }`;
+const labelClass = 'block text-xs font-semibold text-[#2D4439] mb-1';
+
+const FieldError: React.FC<{ id: string; message?: string }> = ({ id, message }) =>
+  message ? (
+    <p id={id} className="mt-1 text-[11px] text-[#8C1819]">
+      {message}
+    </p>
+  ) : null;
 
 export const ApplicantAuthForm: React.FC<ApplicantAuthFormProps> = ({ onSignedIn, onCancel }) => {
   const [mode, setMode] = useState<'masuk' | 'daftar'>('masuk');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState('');
+  const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
+  const [submitted, setSubmitted] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const confirmRef = useRef<HTMLInputElement>(null);
+  const registering = mode === 'daftar';
+
+  const errors: Partial<Record<Field, string>> = {};
+  if (registering && !fullName.trim()) errors.name = 'Nama lengkap wajib diisi.';
+  if (!email.trim()) errors.email = 'Email wajib diisi.';
+  else if (!isValidEmail(email)) errors.email = 'Format email belum benar, contoh: nama@email.com.';
+  if (!password) errors.password = 'Kata sandi wajib diisi.';
+  else if (registering && !passwordMeetsRules(password)) errors.password = 'Kata sandi belum memenuhi semua syarat.';
+  if (registering) {
+    if (!confirm) errors.confirm = 'Ulangi kata sandi.';
+    else if (confirm !== password) errors.confirm = 'Kata sandi tidak sama.';
+  }
+  const shown = (field: Field) => (submitted || touched[field] ? errors[field] : undefined);
+  const touch = (field: Field) => () => setTouched((t) => ({ ...t, [field]: true }));
+
+  const switchMode = () => {
+    setMode(registering ? 'masuk' : 'daftar');
+    setPassword('');
+    setConfirm('');
+    setTouched({});
+    setSubmitted(false);
+    setServerError(null);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitted(true);
+    setServerError(null);
+    const firstInvalid = (['name', 'email', 'password', 'confirm'] as Field[]).find((f) => errors[f]);
+    if (firstInvalid) {
+      const refs = { name: nameRef, email: emailRef, password: passwordRef, confirm: confirmRef };
+      refs[firstInvalid].current?.focus();
+      return;
+    }
     setBusy(true);
-    setError(null);
     try {
-      const user =
-        mode === 'masuk'
-          ? await loginApplicant(email.trim(), password)
-          : await registerApplicant(fullName.trim(), email.trim(), password);
+      const user = registering
+        ? await registerApplicant(fullName.trim(), email.trim(), password)
+        : await loginApplicant(email.trim(), password);
       onSignedIn(user);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Gagal. Coba lagi.');
+      setServerError(err instanceof Error ? err.message : 'Gagal. Coba lagi.');
+      if (!registering) setPassword('');
     } finally {
       setBusy(false);
-      setPassword('');
     }
   };
 
@@ -42,7 +92,7 @@ export const ApplicantAuthForm: React.FC<ApplicantAuthFormProps> = ({ onSignedIn
       <div className="space-y-1">
         <h1 className="text-lg font-bold text-[#13221C] flex items-center gap-2">
           <UserRound className="w-5 h-5 text-[#1B4938]" />
-          <span>{mode === 'masuk' ? 'Masuk Akun Pelamar' : 'Buat Akun Pelamar'}</span>
+          <span>{registering ? 'Buat Akun Pelamar' : 'Masuk Akun Pelamar'}</span>
         </h1>
         <p className="text-xs text-[#385145]">
           Untuk melamar, masuk atau buat akun dulu. Lamaran yang Anda kirim tercatat di &quot;Lamaran Saya&quot; dan
@@ -50,58 +100,117 @@ export const ApplicantAuthForm: React.FC<ApplicantAuthFormProps> = ({ onSignedIn
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {mode === 'daftar' && (
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        {registering && (
           <div>
-            <label htmlFor="ap-name" className="block text-xs font-semibold text-[#2D4439] mb-1">
+            <label htmlFor="ap-name" className={labelClass}>
               Nama lengkap
             </label>
             <input
               id="ap-name"
+              ref={nameRef}
               type="text"
               autoComplete="name"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              required
+              onBlur={touch('name')}
               maxLength={120}
-              className={INPUT}
+              aria-invalid={!!shown('name') || undefined}
+              aria-describedby={shown('name') ? 'ap-name-error' : undefined}
+              className={inputClass(!!shown('name'))}
             />
+            <FieldError id="ap-name-error" message={shown('name')} />
           </div>
         )}
+
         <div>
-          <label htmlFor="ap-email" className="block text-xs font-semibold text-[#2D4439] mb-1">
+          <label htmlFor="ap-email" className={labelClass}>
             Email
           </label>
           <input
             id="ap-email"
+            ref={emailRef}
             type="email"
             autoComplete="email"
+            inputMode="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            required
-            className={INPUT}
+            onBlur={touch('email')}
+            aria-invalid={!!shown('email') || undefined}
+            aria-describedby={shown('email') ? 'ap-email-error' : undefined}
+            className={inputClass(!!shown('email'))}
           />
-        </div>
-        <div>
-          <label htmlFor="ap-password" className="block text-xs font-semibold text-[#2D4439] mb-1">
-            Kata sandi
-          </label>
-          <input
-            id="ap-password"
-            type="password"
-            autoComplete={mode === 'masuk' ? 'current-password' : 'new-password'}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            minLength={mode === 'daftar' ? 10 : undefined}
-            className={INPUT}
-          />
-          {mode === 'daftar' && <p className="mt-1 text-[11px] text-[#385145]">Minimal 10 karakter.</p>}
+          <FieldError id="ap-email-error" message={shown('email')} />
         </div>
 
-        {error && (
-          <p role="alert" className="text-xs text-[#8C1819]">
-            {error}
+        <div>
+          <label htmlFor="ap-password" className={labelClass}>
+            Kata sandi
+          </label>
+          <PasswordInput
+            id="ap-password"
+            ref={passwordRef}
+            autoComplete={registering ? 'new-password' : 'current-password'}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            onBlur={touch('password')}
+            invalid={!!shown('password')}
+            aria-describedby={[shown('password') ? 'ap-password-error' : '', registering ? 'ap-password-rules' : '']
+              .filter(Boolean)
+              .join(' ') || undefined}
+            className={inputClass(!!shown('password'))}
+          />
+          <FieldError id="ap-password-error" message={shown('password')} />
+          {registering && (
+            <ul id="ap-password-rules" aria-label="Syarat kata sandi" className="mt-2 space-y-1">
+              {PASSWORD_RULES.map((rule) => {
+                const ok = rule.test(password);
+                return (
+                  <li
+                    key={rule.label}
+                    className={`flex items-center gap-1.5 text-[11px] ${
+                      ok ? 'text-[#1B6C47]' : shown('password') ? 'text-[#8C1819]' : 'text-[#385145]'
+                    }`}
+                  >
+                    {ok ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Circle className="w-3 h-3" aria-hidden="true" />}
+                    <span>{rule.label}</span>
+                    <span className="sr-only">{ok ? '(terpenuhi)' : '(belum)'}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        {registering && (
+          <div>
+            <label htmlFor="ap-confirm" className={labelClass}>
+              Ulangi kata sandi
+            </label>
+            <PasswordInput
+              id="ap-confirm"
+              ref={confirmRef}
+              autoComplete="new-password"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              onBlur={touch('confirm')}
+              invalid={!!shown('confirm')}
+              aria-describedby={shown('confirm') ? 'ap-confirm-error' : undefined}
+              className={inputClass(!!shown('confirm'))}
+            />
+            <FieldError id="ap-confirm-error" message={shown('confirm')} />
+            {!shown('confirm') && confirm && confirm === password && (
+              <p className="mt-1 flex items-center gap-1 text-[11px] text-[#1B6C47]">
+                <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Kata sandi sama</span>
+              </p>
+            )}
+          </div>
+        )}
+
+        {serverError && (
+          <p role="alert" className="p-3 rounded-lg bg-[#FDEEEE] border border-[#F2C4C4] text-xs text-[#8C1819]">
+            {serverError}
           </p>
         )}
 
@@ -110,20 +219,13 @@ export const ApplicantAuthForm: React.FC<ApplicantAuthFormProps> = ({ onSignedIn
           disabled={busy}
           className="w-full px-4 py-2.5 rounded-lg bg-[#1B4938] hover:bg-[#265B46] text-white text-xs font-bold disabled:opacity-60"
         >
-          {busy ? 'Memeriksa…' : mode === 'masuk' ? 'Masuk' : 'Buat Akun'}
+          {busy ? 'Memeriksa…' : registering ? 'Buat Akun' : 'Masuk'}
         </button>
       </form>
 
       <div className="flex items-center justify-between text-xs">
-        <button
-          type="button"
-          onClick={() => {
-            setMode(mode === 'masuk' ? 'daftar' : 'masuk');
-            setError(null);
-          }}
-          className="font-semibold text-[#1B4938] underline"
-        >
-          {mode === 'masuk' ? 'Belum punya akun? Daftar' : 'Sudah punya akun? Masuk'}
+        <button type="button" onClick={switchMode} className="font-semibold text-[#1B4938] underline">
+          {registering ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar'}
         </button>
         <button type="button" onClick={onCancel} className="text-[#385145] hover:text-[#13221C]">
           Kembali

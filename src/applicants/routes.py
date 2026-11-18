@@ -14,7 +14,7 @@ from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
 from src.applicants.store import SESSION_TTL, Applicant, applicant_store, email_key
-from src.auth.passwords import DUMMY_HASH, MIN_PASSWORD_LENGTH, hash_password, verify_password
+from src.auth.passwords import DUMMY_HASH, hash_password, verify_password
 from src.auth.routes import _is_https, _same_origin
 
 COOKIE_NAME = "cs_applicant"
@@ -34,6 +34,21 @@ STAGE_LABELS = {
     "SPK": "Tahap penawaran kerja",
     "Ditolak": "Tidak dilanjutkan",
 }
+
+
+# Syarat sandi pelamar; sama dengan checklist di form daftar (ApplicantAuthForm)
+APPLICANT_MIN_PASSWORD_LENGTH = 8
+
+
+def password_problems(password: str) -> List[str]:
+    problems = []
+    if len(password) < APPLICANT_MIN_PASSWORD_LENGTH:
+        problems.append(f"minimal {APPLICANT_MIN_PASSWORD_LENGTH} karakter")
+    if not (any(c.islower() for c in password) and any(c.isupper() for c in password)):
+        problems.append("ada huruf besar dan huruf kecil")
+    if not any(c.isdigit() for c in password):
+        problems.append("ada angka")
+    return problems
 
 
 class RegisterRequest(BaseModel):
@@ -90,10 +105,13 @@ def _require_same_origin(request: Request) -> None:
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 def register(req: RegisterRequest, request: Request, response: Response) -> dict:
     _require_same_origin(request)
-    if len(req.password) < MIN_PASSWORD_LENGTH:
+    if not req.full_name.strip():
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Nama lengkap wajib diisi.")
+    problems = password_problems(req.password)
+    if problems:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Kata sandi minimal {MIN_PASSWORD_LENGTH} karakter.",
+            detail="Kata sandi belum memenuhi syarat: " + ", ".join(problems) + ".",
         )
     try:
         applicant = applicant_store.create(email_key(req.email), req.full_name.strip(), hash_password(req.password))
