@@ -8,7 +8,7 @@ Screening dan ranking kandidat untuk Rekrutmen TIG. Acuan utama: `docs/audit/BRE
 - Commit tanpa baris `Co-Authored-By` atau atribusi apa pun.
 - Push, deploy, dan perubahan `.env` production hanya setelah pemilik menyetujui.
 - Ikuti breakdown persis. Setiap perubahan perilaku dicatat di breakdown (baris dan statusnya), dan alasan penyimpangan ditulis di PRD.
-- Tampilan memakai bahasa umum, bukan istilah teknis atau asing (misalnya "Detail Kandidat", bukan "Dossier").
+- Tampilan memakai bahasa umum, bukan istilah teknis atau asing (misalnya "Detail Kandidat", bukan "Dossier"). Pengecualian dari pemilik: peran internal tampil sebagai "Recruiter". Di kode dan database namanya tetap `hr`.
 - Data CV tidak boleh dikarang (G-02). Kolom yang tidak ditemukan dibiarkan kosong.
 
 ## Production

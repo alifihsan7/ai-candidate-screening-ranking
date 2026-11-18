@@ -70,7 +70,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               }`}
             >
               <BarChart3 className="w-3.5 h-3.5" />
-              <span>Halaman HR</span>
+              <span>Halaman Recruiter</span>
               {dossierCount > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-[#EBF6EF] text-[#124B2E] border border-[#BBE5CD] font-bold">
                   {dossierCount}

@@ -316,7 +316,7 @@ class SubmissionReceipt(BaseModel):
     application_id: str
     vacancy_id: str
     evaluation_stage: RecruitmentStage = RecruitmentStage.SELEKSI
-    message: str = "Lamaran diterima dan akan ditinjau HR."
+    message: str = "Lamaran diterima dan akan ditinjau Recruiter."
 
 
 class PositionOptionScore(BaseModel):

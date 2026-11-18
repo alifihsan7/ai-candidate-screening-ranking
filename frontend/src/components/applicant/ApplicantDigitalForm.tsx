@@ -312,7 +312,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
         <div className="space-y-1 text-xs">
           <h4 className="font-bold text-[#124B2E]">Data pribadi tidak ikut dinilai</h4>
           <p className="text-[#2D4439] leading-relaxed">
-            Nama, nomor HP, dan email disimpan terpisah dan hanya bisa dibuka HR. Penilaian AI hanya memakai
+            Nama, nomor HP, dan email disimpan terpisah dan hanya bisa dibuka Recruiter. Penilaian AI hanya memakai
             pendidikan, pengalaman, keahlian, kemampuan bahasa, dan preferensi kerja. Usia, jenis kelamin,
             agama, dan media sosial tidak dipakai.
           </p>
@@ -325,7 +325,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
             <User className="w-4 h-4 text-[#1B4938]" />
             <span>1. Data Diri &amp; Kontak</span>
           </h3>
-          <span className="text-[11px] text-[#7A3E02]">Hanya dilihat HR</span>
+          <span className="text-[11px] text-[#7A3E02]">Hanya dilihat Recruiter</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

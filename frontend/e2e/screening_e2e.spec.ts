@@ -33,8 +33,8 @@ async function registerApplicant(page: Page, email = `pelamar.${Date.now()}.${Ma
 }
 
 async function loginHr(page: Page, user = HR_USER, password = HR_PASSWORD) {
-  await page.getByRole('button', { name: /Halaman HR/i }).click();
-  await expect(page.getByText('Masuk Halaman HR')).toBeVisible();
+  await page.getByRole('button', { name: /Halaman Recruiter/i }).click();
+  await expect(page.getByText('Masuk Halaman Recruiter')).toBeVisible();
   await page.getByLabel('Username').fill(user);
   await page.getByLabel('Kata sandi', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Masuk' }).click();
@@ -99,9 +99,9 @@ test.describe('Rekrutmen TIG - E2E', () => {
     await expect(page.getByText('Backend Developer', { exact: true })).toBeVisible();
     await expect(page.getByText('Lamaran sedang diseleksi')).toBeVisible();
 
-    // Halaman HR butuh login
-    await page.getByRole('button', { name: /Halaman HR/i }).click();
-    await expect(page.getByText('Masuk Halaman HR')).toBeVisible();
+    // Halaman Recruiter butuh login
+    await page.getByRole('button', { name: /Halaman Recruiter/i }).click();
+    await expect(page.getByText('Masuk Halaman Recruiter')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Daftar Kandidat' })).toHaveCount(0);
   });
 
@@ -213,7 +213,7 @@ test.describe('Rekrutmen TIG - E2E', () => {
   });
 
   test('TC-06: HR login rejects wrong password, then logs in and out', async ({ page }) => {
-    await page.getByRole('button', { name: /Halaman HR/i }).click();
+    await page.getByRole('button', { name: /Halaman Recruiter/i }).click();
     await page.getByLabel('Username').fill(HR_USER);
     await page.getByLabel('Kata sandi', { exact: true }).fill('bukan-sandinya');
     await page.getByRole('button', { name: 'Masuk' }).click();
@@ -223,11 +223,11 @@ test.describe('Rekrutmen TIG - E2E', () => {
     // Breakdown 2.4: peran admin digabung ke HR, jadi HR melihat Kelola Lowongan
     await expect(page.getByRole('button', { name: 'Kelola Lowongan' })).toBeVisible();
     await page.reload();
-    await page.getByRole('button', { name: /Halaman HR/i }).click();
+    await page.getByRole('button', { name: /Halaman Recruiter/i }).click();
     await expect(page.getByRole('heading', { name: 'Daftar Kandidat' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Keluar' }).click();
-    await expect(page.getByText('Masuk Halaman HR')).toBeVisible();
+    await expect(page.getByText('Masuk Halaman Recruiter')).toBeVisible();
   });
 
   test('TC-07: HR creates a vacancy; weights must total 100%', async ({ page }) => {
@@ -304,8 +304,8 @@ test.describe('Rekrutmen TIG - E2E', () => {
   test('TC-PORTAL: front page offers applicant and HR entrances', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('button', { name: /Saya Pelamar/ })).toBeVisible();
-    await page.getByRole('button', { name: /Masuk sebagai HR/ }).click();
-    await expect(page.getByText('Masuk Halaman HR')).toBeVisible();
+    await page.getByRole('button', { name: /Masuk sebagai Recruiter/ }).click();
+    await expect(page.getByText('Masuk Halaman Recruiter')).toBeVisible();
     await page.getByRole('button', { name: 'Ke halaman depan' }).click();
     await expect(page.getByRole('button', { name: /Saya Pelamar/ })).toBeVisible();
   });

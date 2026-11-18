@@ -73,7 +73,7 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
     try {
       onUpdated(await action());
     } catch (err: unknown) {
-      setHrError(err instanceof Error ? err.message : 'Aksi HR gagal.');
+      setHrError(err instanceof Error ? err.message : 'Aksi gagal.');
     } finally {
       setHrBusy(false);
     }

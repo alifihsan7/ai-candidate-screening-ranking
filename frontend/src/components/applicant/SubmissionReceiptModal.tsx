@@ -86,7 +86,7 @@ export const SubmissionReceiptModal: React.FC<SubmissionReceiptModalProps> = ({
           <ShieldCheck className="w-4 h-4 text-[#1B6C47] flex-shrink-0 mt-0.5" />
           <p className="text-[#124B2E] leading-relaxed">
             Simpan nomor lamaran ini. Nama dan kontak kamu disimpan terpisah dan tidak dipakai dalam penilaian.
-            HR akan menghubungi kamu bila lamaran berlanjut.
+            Recruiter akan menghubungi kamu bila lamaran berlanjut.
           </p>
         </div>
 

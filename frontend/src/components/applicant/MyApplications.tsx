@@ -40,7 +40,7 @@ export const MyApplications: React.FC<MyApplicationsProps> = ({ onSessionExpired
       <div>
         <h1 className="text-xl font-bold text-[#13221C]">Lamaran Saya</h1>
         <p className="text-xs text-[#385145] mt-0.5">
-          Tahap lamaran diubah oleh tim HR, jadi bisa berubah sewaktu-waktu.
+          Tahap lamaran diubah oleh Recruiter, jadi bisa berubah sewaktu-waktu.
         </p>
       </div>
 

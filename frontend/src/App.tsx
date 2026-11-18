@@ -367,7 +367,7 @@ export function App() {
             <p className="text-xs text-[#385145]">
               {vacancyLoadError
                 ? `${vacancyLoadError} Muat ulang halaman ini beberapa saat lagi.`
-                : 'Lowongan baru akan tampil di sini setelah dibuka oleh tim HR.'}
+                : 'Lowongan baru akan tampil di sini setelah dibuka oleh Recruiter.'}
             </p>
           </div>
         ) : activePortal === 'applicant' && applicantView === 'mine' ? (
@@ -531,7 +531,7 @@ export function App() {
                   <span>Daftar Kandidat</span>
                 </h1>
                 <p className="text-xs text-[#385145] mt-0.5">
-                  Diurutkan dari skor tertinggi. Tidak ada penolakan otomatis; status kandidat diubah oleh HR.
+                  Diurutkan dari skor tertinggi. Tidak ada penolakan otomatis; status kandidat diubah oleh Recruiter.
                 </p>
               </div>
 

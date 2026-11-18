@@ -112,7 +112,7 @@ def require_roles(*roles: str) -> Callable[[Request], User]:
     def dependency(request: Request) -> User:
         user = current_user(request)
         if not user:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Silakan masuk sebagai HR.")
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Silakan masuk sebagai Recruiter.")
         if user.role not in roles:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Akun ini tidak punya akses.")
         if request.method not in ("GET", "HEAD", "OPTIONS") and not _same_origin(request):

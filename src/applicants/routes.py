@@ -53,7 +53,7 @@ def password_problems(password: str) -> List[str]:
 
 # Teks persetujuan ada di frontend (utils/consent.ts). Bila teksnya diubah, naikkan versinya
 # di kedua tempat; akun menyimpan versi yang disetujui beserta waktunya.
-CONSENT_VERSION = "2026-11-18"
+CONSENT_VERSION = "2026-11-18.2"
 
 
 class RegisterRequest(BaseModel):

@@ -7,6 +7,8 @@ Status:
 - ⚠️ beda dari aturan; alasannya ditulis di baris itu
 - ➕ hal yang tidak diatur aturan; sistem mengambil keputusan sendiri
 
+Istilah: "HR" di Rule tampil sebagai "Recruiter" di aplikasi (keputusan pemilik produk, 18 November 2026). Di kode dan database perannya tetap `hr`.
+
 Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Temuan audit awal ada di [AUDIT_RULE_SCREENING_CV_TIG.md](AUDIT_RULE_SCREENING_CV_TIG.md).
 
 ## Bagian 1. Alur singkat
