@@ -29,6 +29,7 @@ Model AI yang dipakai adalah **Jev** dari TypeSafe (`typesafe-sdk`).
 | Bagian 1 poin 2: CV hasil scan/gambar tidak dapat dibaca, kandidat mengisi manual | **Penyimpangan yang disengaja** (keputusan pemilik produk, 15 November 2026). Banyak CV desain (misalnya ekspor Canva yang dikompres) berupa gambar tanpa teks | CV gambar dibaca dengan OCR lokal (Docling + Tesseract). Kandidat diberi catatan bahwa CV dibaca dengan OCR dan tetap meninjau semua isian. Bila OCR pun gagal, kandidat diminta mengisi manual |
 | Bagian 1 poin 4: hasil berupa ringkasan, kelebihan, dan kekurangan dari model AI | Jev tidak menghasilkan teks; hanya menjawab `score`, `choice`, `noul` | Hybrid (keputusan pemilik produk, 18 November 2026). Jev memberi semua angka dan menilai tiap kompetensi kunci dan kualifikasi (`noul`); kode menyusun temuan dari jawaban itu. Model AI generatif (`NARRATOR_MODEL`) lalu menulis ulang temuan menjadi ringkasan, kelebihan, dan kekurangan, tanpa boleh mengubah angka. Bila penulis mati, gagal, atau tulisannya tidak lolos pengecekan (bagian 7a), dipakai kalimat susunan kode. Dossier menyebut siapa yang menulis |
 | Bagian 7: opsi lain mendapat "alasan singkat" | Sama | Jev memilih faktor ringkasan persyaratan yang paling sesuai dan paling kurang sesuai (`choice`); kode menyusun alasannya |
+| Bagian 1: alur dimulai dari unggah CV; akun pelamar tidak diatur | **Tambahan yang disengaja** (keputusan pemilik produk, 18 November 2026). Pelamar perlu memantau tahap lamarannya, dan pembacaan CV (Docling, Gemini) tidak dibuka untuk pengunjung anonim | Halaman depan memilih portal pelamar atau HR/admin. Pelamar wajib masuk akun sebelum membaca CV dan mengirim lamaran; daftar lowongan tetap terbuka. Akun pelamar terpisah dari akun HR/admin (tabel, cookie, dan route sendiri). Di "Lamaran Saya" pelamar hanya melihat posisi dan tahap, tanpa skor, ringkasan, kelebihan, atau kekurangan. Akun tidak ikut ke Jev maupun Gemini (bagian 6) |
 
 ## 3. Alur
 
@@ -96,6 +97,7 @@ Rule Bagian 5: usia/tanggal lahir, jenis kelamin, agama, kontak (email/HP), dan 
 - Teks bebas dibersihkan dari email, nomor telepon, URL, NIK, dan akun media sosial.
 - Uji otomatis mencegat permintaan HTTP ke Jev dan gagal bila ada kolom atau nilai terlarang.
 - **Catatan risiko (audit R-09):** karena aturan meminta AI mencocokkan nama kampus, nama kampus yang memuat afiliasi agama (misalnya "Universitas Kristen …", "Universitas Islam …") ikut terkirim pada lowongan reguler yang punya daftar tier. Kolom agama sendiri tidak terkirim.
+- **Akun pelamar:** email disimpan hanya sebagai sidik HMAC dan sandi di-hash scrypt. Nama akun disimpan tanpa enkripsi; enkripsi ditunda dan dikerjakan bersama cadangan database. Akun belum punya reset sandi, hapus akun, atau masa simpan.
 
 ## 7. Catatan penilaian dan penilaian ulang
 

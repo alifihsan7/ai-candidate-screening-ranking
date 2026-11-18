@@ -23,6 +23,7 @@ Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Te
 | 1.5a | HR melihat skor dan penjelasan, serta bisa mengurutkan dan memfilter berdasarkan skor | Ada | ✅ |
 | 1.5b | HR dapat meminta penilaian ulang | Ada. Jev dipanggil lagi, bukan mengambil hasil lama | ✅ |
 | 1.5c | Status kandidat diubah manual oleh HR | Ada, dengan catatan dan riwayat siapa yang mengubah | ✅ |
+| 1.6 | — | Halaman depan memilih portal pelamar atau HR/admin. Pelamar wajib masuk akun sebelum membaca CV dan mengirim lamaran; daftar lowongan tetap terbuka. Di "Lamaran Saya" pelamar hanya melihat posisi dan tahap, tanpa skor. Keputusan pemilik produk, 18 November 2026 | ➕ |
 
 ## Bagian 2. Kriteria dan bobot
 
