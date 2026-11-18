@@ -110,6 +110,10 @@ class JevAssessor:
         self._store = store
         self._rubric_version = rubric_version
 
+    def history(self, application_id: str):
+        """Catatan penilaian satu lamaran, dari yang tertua."""
+        return self._store.history(application_id)
+
     async def run(
         self,
         *,

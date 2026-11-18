@@ -26,6 +26,7 @@ Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Te
 | 1.5a | HR melihat skor dan penjelasan, serta bisa mengurutkan dan memfilter berdasarkan skor | Ada | ✅ |
 | 1.5b | HR dapat meminta penilaian ulang | Ada. Jev dipanggil lagi, bukan mengambil hasil lama | ✅ |
 | 1.5c | Status kandidat diubah manual oleh HR | Ada, dengan catatan dan riwayat siapa yang mengubah | ✅ |
+| 1.5d | — | Jejak penilaian AI: di Detail Kandidat, Recruiter bisa membuka jawaban Jev per pertanyaan (nilai tiap kriteria, tier kampus, kompetensi dan kualifikasi terpenuhi atau tidak) beserta keyakinan dan sebaran peluangnya. Jev tidak menulis alasan, jadi yang tampil hanya jawabannya. Hanya untuk Recruiter, tidak tampil ke pelamar. Permintaan pemilik produk, 19 November 2026 | ➕ |
 | 1.6 | — | Portal pelamar (`/lamar`) dan portal Recruiter (`/recruiter`) terpisah; hanya halaman depan (`/`) yang menautkan keduanya. Pelamar wajib masuk akun sebelum membaca CV dan mengirim lamaran; daftar lowongan tetap terbuka. Saat mendaftar, pelamar wajib mencentang persetujuan pemrosesan data (termasuk penilaian dengan bantuan AI); versi teks dan waktunya disimpan. Teks persetujuan masih draf, belum diperiksa tim hukum. Di "Lamaran Saya" pelamar hanya melihat posisi dan tahap, tanpa skor. Keputusan pemilik produk, 18 November 2026 | ➕ |
 
 ## Bagian 2. Kriteria dan bobot

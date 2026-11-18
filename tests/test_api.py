@@ -278,3 +278,18 @@ def test_application_id_from_client_is_ignored_so_nothing_is_overwritten():
     a = client.post("/api/v1/candidates/submit-multi", json={"candidate_form": without_id}).json()
     b = client.post("/api/v1/candidates/submit-multi", json={"candidate_form": without_id}).json()
     assert a["application_id"] != b["application_id"] and "ANON" not in a["application_id"]
+
+
+def test_assessment_trace_lists_jev_answers_per_question():
+    res = client.post("/api/v1/candidates/submit-multi", json=_program_form("APP-MT-TRACE-01"))
+    assert res.status_code == 200
+    app_id = res.json()["application_id"]
+
+    trace = client.get(f"/api/v1/dossiers/{app_id}/assessment")
+    assert trace.status_code == 200, trace.text
+    body = trace.json()
+    assert body["assessment_id"].startswith("ASM-")
+    assert body["entries"], "jejak tidak boleh kosong"
+    assert {e["kind"] for e in body["entries"]} <= {"score", "choice", "noul"}
+
+    assert client.get("/api/v1/dossiers/TIDAK-ADA/assessment").status_code == 404

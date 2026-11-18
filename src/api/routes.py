@@ -23,6 +23,7 @@ from src.domain.schemas import (
 from src.screening.jev_client import JevAssessor, JevClient
 from src.screening.narrator import Narrator, NarratorSettings, narrate
 from src.screening.pii_gate import build_jev_state
+from src.screening.trace import build_trace, pick_record
 from src.screening.rule_engine import (
     assess_program,
     assess_single,
@@ -557,6 +558,20 @@ def get_stage_history(candidate_id: str, user: User = Depends(require_hr)) -> Li
     if not dossier_repo.get_dossier(candidate_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lamaran tidak ditemukan.")
     return dossier_repo.stage_history(candidate_id)
+
+
+@router.get(
+    "/dossiers/{candidate_id}/assessment",
+    summary="Jejak penilaian AI: jawaban Jev per pertanyaan",
+)
+def get_assessment_trace(candidate_id: str, user: User = Depends(require_hr)) -> Dict[str, Any]:
+    dossier = dossier_repo.get_dossier(candidate_id)
+    if not dossier:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lamaran tidak ditemukan.")
+    record = pick_record(get_assessor().history(candidate_id), dossier.assessment_id)
+    if record is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Belum ada catatan penilaian.")
+    return build_trace(record)
 
 
 # Lowongan & telemetri evaluasi

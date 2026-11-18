@@ -240,3 +240,31 @@ export interface ApplicantApplication {
   stage: string;
   status_label: string;
 }
+
+export interface TraceDistributionItem {
+  label: string;
+  probability: number;
+}
+
+export interface TraceEntry {
+  key: string;
+  group: 'akhir' | 'subskor' | 'kampus' | 'persyaratan' | 'faktor' | 'lain';
+  label: string;
+  kind: 'score' | 'choice' | 'noul';
+  percent?: number;
+  level_text?: string | null;
+  confidence?: number | null;
+  distribution?: TraceDistributionItem[];
+  choice?: string;
+  probability?: number;
+  verdict?: string;
+}
+
+export interface AssessmentTrace {
+  assessment_id: string;
+  created_at: string;
+  model: string;
+  rubric_version: string;
+  mode: string;
+  entries: TraceEntry[];
+}

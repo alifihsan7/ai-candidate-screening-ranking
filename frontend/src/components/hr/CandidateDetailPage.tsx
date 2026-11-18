@@ -16,6 +16,7 @@ import { getCampusTierMeta, getRecruitmentStageBadge } from '../../utils/formatt
 import { CustomSelect } from '../ui/CustomSelect';
 import { FillBar, ScoreRing } from '../ui/motion';
 import { PageBand } from '../layout/PageBand';
+import { AssessmentTracePanel } from './AssessmentTracePanel';
 import { fetchQuarantinedContact, fetchStageHistory, reassessCandidate, updateCandidateStage } from '../../services/api';
 
 interface CandidateDetailPageProps {
@@ -321,6 +322,8 @@ export const CandidateDetailPage: React.FC<CandidateDetailPageProps> = ({
               </p>
             </section>
           )}
+
+          {isScored && <AssessmentTracePanel key={`${dossier.application_id}-${dossier.assessment_id}`} applicationId={dossier.application_id} />}
 
           {isProgram && (
             <section className={`rv d5 ${card}`} aria-labelledby="program">

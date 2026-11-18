@@ -6,6 +6,7 @@ import type {
   VacancyInput,
   VacancySaveResult,
   CandidateDigitalForm,
+  AssessmentTrace,
   CandidateScoreDossier,
   JobPositionRequirement,
   HRContactInfo,
@@ -313,6 +314,12 @@ export async function reassessAllForVacancy(vacancyId: string): Promise<{ reasse
 export async function fetchStageHistory(candidateId: string): Promise<StageHistoryEntry[]> {
   const res = await fetch(`${API_BASE}/dossiers/${encodeURIComponent(candidateId)}/history`);
   if (!res.ok) await failure(res, 'Gagal memuat riwayat status');
+  return await res.json();
+}
+
+export async function fetchAssessmentTrace(candidateId: string): Promise<AssessmentTrace> {
+  const res = await fetch(`${API_BASE}/dossiers/${encodeURIComponent(candidateId)}/assessment`);
+  if (!res.ok) await failure(res, 'Gagal memuat jejak penilaian');
   return await res.json();
 }
 
