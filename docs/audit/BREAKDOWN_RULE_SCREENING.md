@@ -64,7 +64,6 @@ Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Te
 | No | Aturan | Sistem sekarang | Status |
 | :-- | :--- | :--- | :--: |
 | 5.1 | Usia/tanggal lahir, jenis kelamin, agama, kontak, dan media sosial tidak dipakai | Tidak dikirim ke Jev maupun Gemini. Uji otomatis gagal bila ada yang terkirim. Tulisan Gemini yang menyinggung hal ini ditolak | ✅ |
-| 5.2 | — | Nama kampus yang memuat afiliasi agama (misalnya "Universitas Kristen …") ikut terkirim bila tier kampus dinilai, karena aturan meminta AI mencocokkan nama kampus | ➕ risiko dicatat |
 
 ## Bagian 6. Kategori skor
 
