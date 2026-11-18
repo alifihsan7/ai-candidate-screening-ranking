@@ -25,7 +25,7 @@ Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Te
 | 1.5a | HR melihat skor dan penjelasan, serta bisa mengurutkan dan memfilter berdasarkan skor | Ada | ✅ |
 | 1.5b | HR dapat meminta penilaian ulang | Ada. Jev dipanggil lagi, bukan mengambil hasil lama | ✅ |
 | 1.5c | Status kandidat diubah manual oleh HR | Ada, dengan catatan dan riwayat siapa yang mengubah | ✅ |
-| 1.6 | — | Halaman depan memilih portal pelamar atau HR. Pelamar wajib masuk akun sebelum membaca CV dan mengirim lamaran, dan saat mendaftar wajib mencentang persetujuan pemrosesan data (termasuk penilaian dengan bantuan AI); daftar lowongan tetap terbuka. Di "Lamaran Saya" pelamar hanya melihat posisi dan tahap, tanpa skor. Keputusan pemilik produk, 18 November 2026 | ➕ |
+| 1.6 | — | Portal pelamar (`/lamar`) dan portal Recruiter (`/recruiter`) terpisah; hanya halaman depan (`/`) yang menautkan keduanya. Pelamar wajib masuk akun sebelum membaca CV dan mengirim lamaran; daftar lowongan tetap terbuka. Saat mendaftar, pelamar wajib mencentang persetujuan pemrosesan data (termasuk penilaian dengan bantuan AI); versi teks dan waktunya disimpan. Teks persetujuan masih draf, belum diperiksa tim hukum. Di "Lamaran Saya" pelamar hanya melihat posisi dan tahap, tanpa skor. Keputusan pemilik produk, 18 November 2026 | ➕ |
 
 ## Bagian 2. Kriteria dan bobot
 
@@ -43,7 +43,7 @@ Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Te
 | No | Aturan | Sistem sekarang | Status |
 | :-- | :--- | :--- | :--: |
 | 3.1 | Pilihan pendidikan minimum: SMA/SMK, D3, S1, S2, semua jenjang | Ada, tetapi S1 ditulis "D4/S1" dan ada tambahan S3 | ⚠️ kecil |
-| 3.2 | IPK minimum, jurusan, tier kampus, pengalaman, kualifikasi, kompetensi kunci, lokasi, model kerja, rentang gaji, bobot | Semua dapat diatur di menu admin Lowongan | ✅ |
+| 3.2 | IPK minimum, jurusan, tier kampus, pengalaman, kualifikasi, kompetensi kunci, lokasi, model kerja, rentang gaji, bobot | Semua dapat diatur di menu Kelola Lowongan | ✅ |
 | 3.3 | Semua persyaratan adalah bahan pertimbangan, bukan syarat gugur | Tidak ada penolakan otomatis | ✅ |
 
 ## Bagian 4. Nama kampus dan tier kampus
@@ -56,7 +56,7 @@ Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Te
 | 4.4 | Tier 1 tertinggi, lalu Tier 2, lalu Tier 3; kampus di luar daftar mendapat nilai dasar | Instruksi ke Jev mengikuti teks aturan | ✅ |
 | 4.5 | Daftar tier kosong = nama kampus tidak berpengaruh | Sesuai | ✅ |
 | 4.6 | Pencocokan nama atau singkatan kampus dilakukan AI, tanpa aturan tetap | Jev yang mencocokkan | ✅ |
-| 4.7 | Master daftar kampus beserta singkatan, tanpa tier, hanya untuk saran isian | Ada, tetapi baru berisi 45 kampus. Daftar resmi PDDIKTI belum diimpor | ⚠️ data |
+| 4.7 | Master daftar kampus beserta singkatan, tanpa tier, hanya untuk saran isian | Ada, 1.157 kampus (208 dengan singkatan atau nama lain), termasuk kampus luar negeri. Sumbernya berkas daftar kampus TIG yang sudah dirapikan, bukan daftar resmi PDDIKTI, jadi kode PT kosong. Label peringkat di berkas itu ("Top 10 PTN", "Top 5 PTS") sengaja tidak diimpor karena daftar ini tidak boleh berisi tier | ✅ |
 | 4.8 | Lowongan program tidak memakai tier kampus | Sesuai | ✅ |
 
 ## Bagian 5. Data yang tidak digunakan
@@ -92,5 +92,5 @@ Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Te
 | Poin | Pekerjaan | Butuh keputusan? |
 | :-- | :--- | :--- |
 | 3.1 | Ubah "D4/S1" menjadi "S1" dan hapus S3 | Ya: lulusan D4 jadi tidak punya pilihan |
-| 4.7 | Impor daftar kampus resmi | Menunggu file daftar kampus |
+| 4.7 | Lengkapi kode PT dan cek 45 pasangan nama mirip yang belum digabung (`data/kampus/kampus_impor_catatan.md`) | Tidak; kode PT menunggu data PDDIKTI |
 | 2.6 | Hapus mesin rumus lama | Ya: bergantung pada izin pengiriman data ke TypeSafe (K-06) |
