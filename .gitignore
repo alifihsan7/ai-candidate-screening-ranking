@@ -33,11 +33,8 @@ ENV/
 
 # Storage & Candidate Uploads (Privacy Protection)
 uploads/
-data/private/
-data/cache/
-# Berkas data kampus mentah (xlsx/csv) untuk diimpor ke Daftar Kampus; hanya foldernya yang di-commit
-data/kampus/*
-!data/kampus/.gitkeep
+# Semua berkas data lokal (termasuk data kampus mentah di data/kampus/) tidak di-commit
+data/
 *.pdf
 *.docx
 *.doc
