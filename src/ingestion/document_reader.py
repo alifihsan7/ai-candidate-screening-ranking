@@ -17,6 +17,7 @@ otomatis; kandidat tetap meninjau semua isian sebelum mengirim.
 
 from __future__ import annotations
 
+import html
 import io
 import logging
 import os
@@ -99,7 +100,9 @@ def _read_pdf_docling(content: bytes, filename: str, ocr: bool) -> str:
 
     stream = DocumentStream(name=filename or "cv.pdf", stream=io.BytesIO(content))
     result = _docling_converter(ocr).convert(stream)
-    return result.document.export_to_markdown()
+    # Markdown Docling meng-escape karakter HTML ("&" menjadi "&amp;"); kembalikan ke teks asli
+    # supaya nama seperti "LMFE UNPAD & OJK RI" cocok dengan isian yang disalin model.
+    return html.unescape(result.document.export_to_markdown())
 
 
 def _read_pdf_pymupdf(content: bytes, ocr: bool) -> str:

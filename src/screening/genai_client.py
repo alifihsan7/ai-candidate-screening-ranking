@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from dataclasses import dataclass, replace
 from typing import Any, Dict, List, Optional
 
@@ -89,12 +90,56 @@ def parse_json_object(content: str) -> Dict[str, Any]:
     return value
 
 
+class CircuitBreaker:
+    """Setelah penyedia gagal (timeout/koneksi/5xx), lewati panggilan selama `cooldown` detik.
+
+    Dipakai untuk ekstraksi CV: kandidat menunggu, jadi lebih baik langsung memakai
+    pembaca kode daripada menunggu batas waktu berulang kali saat penyedia sedang mati.
+    """
+
+    def __init__(self, cooldown: float = 120.0) -> None:
+        self.cooldown = cooldown
+        self._open_until = 0.0
+
+    def is_open(self) -> bool:
+        return time.monotonic() < self._open_until
+
+    def trip(self) -> None:
+        self._open_until = time.monotonic() + self.cooldown
+
+    def reset(self) -> None:
+        self._open_until = 0.0
+
+
 class GenAiClient:
-    def __init__(self, settings: GenAiSettings, transport: Optional[httpx.AsyncBaseTransport] = None) -> None:
+    def __init__(
+        self,
+        settings: GenAiSettings,
+        transport: Optional[httpx.AsyncBaseTransport] = None,
+        breaker: Optional[CircuitBreaker] = None,
+    ) -> None:
         self.settings = settings
         self._transport = transport
+        self._breaker = breaker
 
     async def chat_json(self, system: str, user: str, *, temperature: float = 0.2) -> Dict[str, Any]:
+        if self._breaker is not None and self._breaker.is_open():
+            raise GenAiError("Penyedia baru saja gagal; dilewati sementara")
+        try:
+            result = await self._chat_json(system, user, temperature=temperature)
+        except GenAiError as exc:
+            cause = exc.__cause__
+            unavailable = isinstance(cause, (httpx.TimeoutException, httpx.TransportError)) or (
+                isinstance(cause, httpx.HTTPStatusError) and cause.response.status_code >= 500
+            )
+            if self._breaker is not None and unavailable:
+                self._breaker.trip()
+            raise
+        if self._breaker is not None:
+            self._breaker.reset()
+        return result
+
+    async def _chat_json(self, system: str, user: str, *, temperature: float) -> Dict[str, Any]:
         headers = {"Content-Type": "application/json"}
         if self.settings.api_key:
             headers["Authorization"] = f"Bearer {self.settings.api_key}"

@@ -80,6 +80,15 @@ class FakeLlm:
         return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
 
 
+@pytest.fixture(autouse=True)
+def _reset_breaker():
+    from src.ingestion import llm_extractor
+
+    llm_extractor.EXTRACT_BREAKER.reset()
+    yield
+    llm_extractor.EXTRACT_BREAKER.reset()
+
+
 SETTINGS = GenAiSettings(base_url="http://router.test/v1", model="uji-gemini")
 
 
@@ -345,3 +354,46 @@ def test_language_line_in_unsent_section_still_reaches_model():
     assert "TOEFL-ITP with 547" in sent["bahasa"]
     assert "Ketua Panitia" not in json.dumps(sent)
     assert draft["languages"] == [{"test_type": "TOEFL_ITP", "score": 547.0}]
+
+
+def test_html_escaped_ampersand_still_matches():
+    """Docling menulis "&" sebagai "&amp;"; nama perusahaan dengan "&" tetap harus cocok."""
+    text = "Pengalaman Kerja\nAPRIL 2015 – MAY 2015\nSURVEYOR, LMFE UNPAD &amp; OJK RI\nCollect data from peer surveyor\n"
+    sections = split_sections(text)
+    from src.ingestion.llm_extractor import SECTION_MAP
+
+    state = build_cv_text_state({SECTION_MAP[k]: v for k, v in sections.items() if k in SECTION_MAP})
+    answer = {"pengalaman": [{"perusahaan": "LMFE UNPAD & OJK RI", "jabatan": "SURVEYOR", "mulai": "APRIL 2015", "selesai": "MAY 2015", "uraian": ""}]}
+    exp = grounded_sections(answer, state, TODAY)["experiences"][0]
+    assert exp["company_name"] == "Lmfe Unpad & OJK RI"
+    assert exp["duration_months"] == 2
+
+
+def test_docling_text_is_unescaped():
+    import html as _html
+
+    assert _html.unescape("LMFE UNPAD &amp; OJK RI") == "LMFE UNPAD & OJK RI"
+
+
+def test_provider_outage_skips_genai_for_a_while():
+    from src.ingestion import llm_extractor
+
+    llm_extractor.EXTRACT_BREAKER.reset()
+    down = FakeLlm(status=503)
+    _extract(down)
+    assert len(down.requests) == 1 and llm_extractor.EXTRACT_BREAKER.is_open()
+
+    later = FakeLlm()
+    draft = _extract(later)
+    assert later.requests == [] and "_extracted_by" not in draft  # langsung pembaca kode
+
+    llm_extractor.EXTRACT_BREAKER.reset()
+    assert _extract(later)["_extracted_by"] == "genai"
+
+
+def test_bad_answer_does_not_trip_breaker():
+    from src.ingestion import llm_extractor
+
+    llm_extractor.EXTRACT_BREAKER.reset()
+    _extract(FakeLlm(answer="bukan json"))
+    assert not llm_extractor.EXTRACT_BREAKER.is_open()

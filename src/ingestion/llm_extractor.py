@@ -18,6 +18,7 @@ Kandidat tetap meninjau semua isian sebelum mengirim (Rule Bagian 1 poin 3).
 
 from __future__ import annotations
 
+import html
 import json
 import logging
 import os
@@ -34,15 +35,18 @@ import httpx
 
 from src.domain.schemas import EducationLevel, LanguageTestType
 from src.ingestion.cv_parser import _nice_case, months_between
-from src.screening.genai_client import GenAiClient, GenAiError, GenAiSettings
+from src.screening.genai_client import CircuitBreaker, GenAiClient, GenAiError, GenAiSettings
 from src.screening.pii_gate import JevState, build_cv_text_state
 
 logger = logging.getLogger(__name__)
 
-PROMPT_VERSION = "ekstraksi-cv-v1"
-EXTRACT_TIMEOUT_SECONDS = 45.0
+PROMPT_VERSION = "ekstraksi-cv-v2"
+EXTRACT_TIMEOUT_SECONDS = 30.0
 
 # Nama bagian dari `split_sections` -> kunci potongan teks yang dikirim
+# Bersama untuk semua permintaan ekstraksi di proses ini
+EXTRACT_BREAKER = CircuitBreaker(cooldown=120.0)
+
 LANGUAGE_TEST_LINE = re.compile(r"\b(?:toefl|ielts|toeic)\b", re.IGNORECASE)
 
 SECTION_MAP = {
@@ -64,7 +68,7 @@ Aturan:
 2. Bila suatu nilai tidak ada di teks, isi "" atau null. Jangan mengarang.
 3. Pengalaman kerja hanya pekerjaan nyata (karyawan, magang, freelance, kontrak). Organisasi, kepanitiaan, dan proyek kuliah bukan pengalaman kerja.
 4. "mulai" dan "selesai" disalin persis dari teks, misalnya "Jan 2020", "03/2021", "2019", atau "Present".
-5. "uraian" disalin dari teks tanggung jawab pekerjaan itu; gabungkan butir dengan "; ".
+5. "uraian" disalin dari SEMUA teks tanggung jawab dan pencapaian pekerjaan itu (paragraf pengantar dan setiap butir), tanpa nomor butir; gabungkan dengan "; ".
 6. "jenjang" pilih salah satu: {", ".join(DEGREE_VALUES)}, atau "" bila tidak jelas. Sarjana/Bachelor = D4/S1, Diploma 3/Ahli Madya = D3, Master/Magister = S2.
 7. "jenis_tes" pilih salah satu: {", ".join(LANGUAGE_VALUES)}.
 
@@ -119,7 +123,7 @@ class Grounding:
     """
 
     def __init__(self, state: JevState) -> None:
-        self.source = " ".join(str(v) for v in state.data.values())
+        self.source = html.unescape(" ".join(str(v) for v in state.data.values()))
         self.norm = f" {_norm(self.source)} "
         self.source_tokens = self.norm.split()
         self.tokens = set(self.source_tokens)
@@ -376,7 +380,7 @@ async def extract_with_genai(
     if not state.data:
         logger.info("Ekstraksi CV AI generatif dilewati: tidak ada teks yang boleh dikirim")
         return draft
-    client = GenAiClient(settings.with_timeout(EXTRACT_TIMEOUT_SECONDS), transport)
+    client = GenAiClient(settings.with_timeout(EXTRACT_TIMEOUT_SECONDS), transport, breaker=EXTRACT_BREAKER)
     started = time.monotonic()
     try:
         raw = await client.chat_json(SYSTEM_PROMPT, json.dumps(state.data, ensure_ascii=False), temperature=0.0)

@@ -127,7 +127,8 @@ Rule Bagian 5: usia/tanggal lahir, jenis kelamin, agama, kontak (email/HP), dan 
 | `NARRATOR_MODEL` | Nama model, misalnya `ag/gemini-3.8-flash` (9router) atau `gemini-3.8-flash` (API resmi) |
 | `NARRATOR_API_KEY` | Rahasia di `.env`; kosong bila penyedia tidak memerlukan kunci |
 | `NARRATOR_TIMEOUT` | Batas waktu dalam detik, bawaan 60 |
-| `CV_EXTRACTOR_MODEL` | Model untuk ekstraksi CV di penyedia yang sama. Kosong = sama dengan `NARRATOR_MODEL`. Production: `ag/gemini-3.8-flash-low` (sekitar 11–13 detik, versi bawaan sekitar 30 detik). Batas waktu ekstraksi 45 detik |
+| `CV_EXTRACTOR_MODEL` | Model untuk ekstraksi CV di penyedia yang sama. Kosong = sama dengan `NARRATOR_MODEL`. Production: `ag/gemini-3.8-flash-low` (biasanya 5–20 detik, versi bawaan sekitar 30 detik) |
+| (tetap) | Batas waktu ekstraksi 30 detik. Bila penyedia gagal (timeout, koneksi, 5xx), ekstraksi berikutnya langsung memakai pembaca kode selama 2 menit tanpa memanggil penyedia. Teks Docling di-unescape (`&amp;` → `&`) sebelum diproses |
 | `CV_EXTRACTOR_LLM` | `0` mematikan ekstraksi CV dengan AI generatif; ringkasan tetap jalan |
 | Akun HR/admin | Dibuat dari terminal server: `python -m src.cli create-user --username <nama> --role admin`. Kata sandi diminta interaktif (minimal 10 karakter), di-hash dengan scrypt. Sesi berlaku 12 jam; 5 kali salah sandi dalam 15 menit mengunci sementara |
 | Worker | Satu worker uvicorn (model Docling dimuat per worker, sekitar 0,8 GB) |

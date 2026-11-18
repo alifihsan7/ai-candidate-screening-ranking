@@ -259,7 +259,9 @@ def _nice_case(text: str) -> str:
         bare = word.strip("().,")
         if i > 0 and bare.lower() in small:
             words.append(word.lower())
-        elif bare.upper() in keep_upper or len(bare) <= 2 and bare.isalpha():
+        elif bare.upper() in keep_upper or len(bare) <= 2 and bare.isalpha() or (
+            bare.isalpha() and len(bare) <= 3 and len(re.findall(r"[AEIOU]", bare.upper())) <= 1
+        ):  # singkatan pendek, misalnya OJK, BCA, BRI
             words.append(word)
         else:
             words.append(word.capitalize() if word[:1] != "(" else "(" + word[1:].capitalize())
