@@ -4,7 +4,8 @@ Per 18 November 2026, sesuai yang berjalan di production.
 
 Status:
 - ✅ sesuai aturan
-- ⚠️ beda dari aturan; alasannya ditulis di baris itu
+- 🔷 beda dari aturan atas keputusan pemilik produk; alasannya di baris itu dan di PRD bagian 2
+- ⚠️ beda dari aturan dan belum diputuskan; perlu diperbaiki atau diputuskan
 - ➕ hal yang tidak diatur aturan; sistem mengambil keputusan sendiri
 
 Istilah: "HR" di Rule tampil sebagai "Recruiter" di aplikasi (keputusan pemilik produk, 18 November 2026). Di kode dan database perannya tetap `hr`.
@@ -17,7 +18,7 @@ Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Te
 | :-- | :--- | :--- | :--: |
 | 1.1 | Unggah CV opsional, format PDF atau Word | Lamaran bisa dikirim tanpa CV. PDF dan .docx diterima; pemilih file hanya menawarkan keduanya. Berkas .doc lama ditolak server dengan pesan untuk menyimpan ulang sebagai .docx atau PDF | ✅ |
 | 1.2a | CV dibaca dan formulir terisi otomatis: data diri, pendidikan, pengalaman, keahlian, bahasa | Docling membaca berkas dan memecah bagian. Data diri diambil kode di server. Pendidikan, pengalaman, proyek, keahlian, dan bahasa disusun Gemini dari bagian CV tanpa nama dan kontak; setiap nilai wajib ada di teks CV. Bila Gemini gagal, dipakai pembaca kode. Jev memeriksa apakah tiap entri pengalaman benar pekerjaan. Isian yang tidak terbaca dibiarkan kosong, tidak dikarang | ✅ |
-| 1.2b | CV scan atau gambar tidak dapat dibaca; kandidat mengisi manual | CV gambar tetap dibaca dengan OCR (Docling + Tesseract). Ini keputusan pemilik produk, 15 November 2026. Kandidat diberi catatan untuk memeriksa ejaan dan angka | ⚠️ disengaja |
+| 1.2b | CV scan atau gambar tidak dapat dibaca; kandidat mengisi manual | CV gambar tetap dibaca dengan OCR (Docling + Tesseract). Ini keputusan pemilik produk, 15 November 2026. Kandidat diberi catatan untuk memeriksa ejaan dan angka | 🔷 |
 | 1.3 | Kandidat meninjau dan mengubah isian sebelum mengirim | Ada | ✅ |
 | 1.4a | AI menilai dari data formulir, bukan file CV | Jev hanya menerima data formulir yang sudah melewati daftar izin data pribadi | ✅ |
 | 1.4b | Hasil: skor 0–100 dan 4 subskor | Ada. Untuk lowongan program, 4 subskor adalah rincian opsi utama (lihat 7.6) | ✅ |
@@ -34,7 +35,7 @@ Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Te
 | 2.1 | Bobot default: Keahlian 40%, Pengalaman 35%, Pendidikan 15%, Preferensi 10% | Sama | ✅ |
 | 2.2 | Isi yang dinilai pada tiap kriteria | Pertanyaan ke Jev mengikuti teks aturan | ✅ |
 | 2.3 | Fresh graduate pada posisi junior dinilai dari potensi dan proyek yang relevan | Centang "fresh graduate" di formulir dikirim ke Jev sebagai `lulusan_baru` | ✅ |
-| 2.4 | Bobot diatur admin per posisi, total wajib 100% | Ada. Ditolak bila total bukan 100%. Peran admin digabung ke HR: hanya ada satu peran, HR, yang mengatur bobot, lowongan, dan daftar kampus. Keputusan pemilik produk, 18 November 2026 | ⚠️ disengaja |
+| 2.4 | Bobot diatur admin per posisi, total wajib 100% | Ada. Ditolak bila total bukan 100%. Peran admin digabung ke HR: hanya ada satu peran, HR, yang mengatur bobot, lowongan, dan daftar kampus. Keputusan pemilik produk, 18 November 2026 | 🔷 |
 | 2.5 | Skor akhir ditentukan AI, bukan rumus; bisa sedikit berbeda bila dinilai ulang | Skor akhir adalah jawaban Jev untuk pertanyaan `skor_akhir`. Bobot disebut sebagai pedoman | ✅ |
 | 2.6 | — | Bila `SCORING_ENGINE` bukan `jev`, sistem memakai mesin rumus lama. Production memakai `jev` | ➕ |
 
@@ -42,7 +43,7 @@ Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Te
 
 | No | Aturan | Sistem sekarang | Status |
 | :-- | :--- | :--- | :--: |
-| 3.1 | Pilihan pendidikan minimum: SMA/SMK, D3, S1, S2, semua jenjang | Ada. S1 ditulis "D4/S1" karena D4 setara S1 (jenjang 6 KKNI) dan lulusan D4 tetap punya pilihan; ada tambahan S3. Keputusan pemilik produk, 18 November 2026 | ⚠️ disengaja |
+| 3.1 | Pilihan pendidikan minimum: SMA/SMK, D3, S1, S2, semua jenjang | Ada. S1 ditulis "D4/S1" karena D4 setara S1 (jenjang 6 KKNI) dan lulusan D4 tetap punya pilihan; ada tambahan S3. Keputusan pemilik produk, 18 November 2026 | 🔷 |
 | 3.2 | IPK minimum, jurusan, tier kampus, pengalaman, kualifikasi, kompetensi kunci, lokasi, model kerja, rentang gaji, bobot | Semua dapat diatur di menu Kelola Lowongan | ✅ |
 | 3.3 | Semua persyaratan adalah bahan pertimbangan, bukan syarat gugur | Tidak ada penolakan otomatis | ✅ |
 
