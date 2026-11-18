@@ -11,6 +11,7 @@ import { CONSENT_TEXT, CONSENT_VERSION } from '../../utils/consent';
 interface ApplicantAuthFormProps {
   onSignedIn: (user: ApplicantUser) => void;
   onCancel: () => void;
+  onBrand: () => void;
   onSwitchToRecruiter: () => void;
 }
 
@@ -37,7 +38,7 @@ const PERKS = [
   { icon: Lock, bg: 'bg-emerald-500', text: 'Nama dan kontak tidak dipakai dalam penilaian' },
 ];
 
-export const ApplicantAuthForm: React.FC<ApplicantAuthFormProps> = ({ onSignedIn, onCancel, onSwitchToRecruiter }) => {
+export const ApplicantAuthForm: React.FC<ApplicantAuthFormProps> = ({ onSignedIn, onCancel, onBrand, onSwitchToRecruiter }) => {
   const [mode, setMode] = useState<'masuk' | 'daftar'>('masuk');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -108,7 +109,7 @@ export const ApplicantAuthForm: React.FC<ApplicantAuthFormProps> = ({ onSignedIn
   return (
     <div className="flex flex-wrap min-h-screen bg-canvas">
       <section className="band band-applicant on-dark flex-[1_1_420px] px-5 py-8 sm:px-12 sm:py-10 flex flex-col gap-8 sm:gap-12">
-        <Brand onClick={onCancel} subtitle="Portal Pelamar" />
+        <Brand onClick={onBrand} label="Ke halaman pelamar" subtitle="Portal Pelamar" />
         <div className="flex flex-col gap-5 sm:mt-10">
           <p className="rv d1 m-0 font-display font-extrabold text-[32px] sm:text-[44px] leading-[1.1] tracking-[-0.03em]">
             Satu akun untuk semua lamaran Anda.

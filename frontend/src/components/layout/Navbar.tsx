@@ -31,15 +31,16 @@ function initials(name: string): string {
 }
 
 /** Logo dan nama; dipakai di semua pita header. */
-export const Brand: React.FC<{ subtitle?: string; onClick: () => void; tone?: 'applicant' | 'recruiter' }> = ({
+export const Brand: React.FC<{ subtitle?: string; onClick: () => void; label?: string; tone?: 'applicant' | 'recruiter' }> = ({
   subtitle,
   onClick,
+  label = 'Ke halaman depan',
   tone = 'applicant',
 }) => (
   <button
     type="button"
     onClick={onClick}
-    aria-label="Ke halaman depan"
+    aria-label={label}
     className="flex items-center gap-2.5 text-left text-white rounded-xl min-h-[44px]"
   >
     <span
@@ -97,7 +98,12 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4">
-      <Brand subtitle={SUBTITLE[activePortal]} onClick={() => onSelectPortal('home')} tone={tone} />
+      <Brand
+        subtitle={SUBTITLE[activePortal]}
+        onClick={() => onSelectPortal(inRecruiter ? 'hr' : activePortal === 'applicant' ? 'applicant' : 'home')}
+        label={inRecruiter ? 'Ke Daftar Kandidat' : activePortal === 'applicant' ? 'Ke halaman pelamar' : 'Ke halaman depan'}
+        tone={tone}
+      />
 
       {inRecruiter && hrUser && (
         <nav aria-label="Menu Recruiter" className="seg-nav order-last md:order-none w-full md:w-auto">

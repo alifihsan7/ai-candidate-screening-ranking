@@ -41,7 +41,7 @@ export const HrLoginForm: React.FC<HrLoginFormProps> = ({ onLoggedIn, onHome, on
   return (
     <div className="flex flex-wrap min-h-screen bg-canvas">
       <section className="band band-recruiter on-dark flex-[1_1_420px] px-5 py-8 sm:px-12 sm:py-10 flex flex-col gap-8 sm:gap-12">
-        <Brand onClick={onHome} subtitle="Portal Recruiter" tone="recruiter" />
+        <Brand onClick={onHome} label="Ke halaman Recruiter" subtitle="Portal Recruiter" tone="recruiter" />
         <div className="flex flex-col gap-5 sm:mt-10">
           <p className="rv d1 m-0 font-display font-extrabold text-[32px] sm:text-[44px] leading-[1.1] tracking-[-0.03em]">
             Tinjau kandidat yang sudah dinilai AI.

@@ -222,11 +222,19 @@ export function App() {
     setApplicantStep('digital-form');
   };
 
+  // Setelah lamaran terkirim: kosongkan formulir dan tampilkan "Lamaran Saya"
+  const finishApplication = () => {
+    setDraftForm(null);
+    setApplicantStep(openedFromPortal ? 'extract-cv' : 'select-vacancy');
+    setApplicantView('mine');
+  };
+
   const handleSubmitSingle = async (formData: CandidateDigitalForm) => {
     setIsSubmitting(true);
     try {
       const resultDossier = await submitCandidate(formData);
       setSubmissionReceipt(resultDossier);
+      finishApplication();
       if (hrUser) await refreshDossiers();
       showToast('Formulir berhasil dikirim.');
     } catch (err: unknown) {
@@ -243,6 +251,7 @@ export function App() {
     try {
       const result = await submitMultiPosition(formData, priorityIds);
       setSubmissionReceipt(result);
+      finishApplication();
       if (hrUser) await refreshDossiers();
       showToast('Formulir berhasil dikirim.');
     } catch (err: unknown) {
@@ -362,6 +371,7 @@ export function App() {
       onChangeApplicantView={setApplicantView}
       onSelectPortal={(portal) => {
         navigate(portal);
+        if (portal === 'applicant') setApplicantView('apply');
         if (portal === 'hr' && hrUser) refreshDossiers();
       }}
       dossierCount={dossiers.length}
@@ -558,7 +568,7 @@ export function App() {
 
   const recruiterPage = () => {
     if (!hrUser) {
-      return <HrLoginForm onLoggedIn={handleLoggedIn} onHome={() => navigate('home')} onSwitchToApplicant={() => navigate('applicant')} />;
+      return <HrLoginForm onLoggedIn={handleLoggedIn} onHome={() => navigate('hr')} onSwitchToApplicant={() => navigate('applicant')} />;
     }
     if (activePortal === 'candidate') {
       const dossier = dossiers.find((d) => d.application_id === candidateId);
@@ -657,7 +667,7 @@ export function App() {
       </div>
     );
   } else if (activePortal === 'applicant' && !applicantUser) {
-    page = <ApplicantAuthForm onSignedIn={handleApplicantSignedIn} onCancel={() => navigate('home')} onSwitchToRecruiter={() => navigate('hr')} />;
+    page = <ApplicantAuthForm onSignedIn={handleApplicantSignedIn} onCancel={() => navigate('home')} onBrand={() => navigate('applicant')} onSwitchToRecruiter={() => navigate('hr')} />;
   } else if (activePortal === 'applicant') {
     page = applicantPage();
   } else {
