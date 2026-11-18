@@ -34,7 +34,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m src.cli")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    create = sub.add_parser("create-user", help="Buat akun HR atau admin")
+    create = sub.add_parser("create-user", help="Buat akun HR atau admin (aksesnya sama; peran hanya label)")
     create.add_argument("--username", required=True)
     create.add_argument("--role", choices=ROLES, required=True)
     create.add_argument("--name", default="")

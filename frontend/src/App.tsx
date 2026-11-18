@@ -495,7 +495,6 @@ export function App() {
           <HrLoginForm onLoggedIn={handleLoggedIn} />
         ) : activePortal === 'admin' ? (
           <div className="space-y-5">
-            {hrUser.role === 'admin' && (
             <div role="tablist" aria-label="Menu admin" className="inline-flex p-1 rounded-xl bg-[#EBF1EE] border border-[#D5DFD9]">
               {(['lowongan', 'kampus'] as const).map((tab) => (
                 <button
@@ -512,10 +511,8 @@ export function App() {
                 </button>
               ))}
             </div>
-            )}
-            {adminTab === 'lowongan' || hrUser.role !== 'admin' ? (
+            {adminTab === 'lowongan' ? (
               <AdminVacancies
-                canEditAll={hrUser.role === 'admin'}
                 onVacanciesChanged={async () => {
                   setVacancies(await fetchVacancies());
                   await refreshDossiers();

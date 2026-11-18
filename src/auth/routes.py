@@ -122,6 +122,6 @@ def require_roles(*roles: str) -> Callable[[Request], User]:
     return dependency
 
 
+# HR dan admin punya akses yang sama (breakdown 2.4); peran hanya label akun
 require_hr = require_roles("hr", "admin")
-require_admin = require_roles("admin")
 HrUser = Depends(require_hr)

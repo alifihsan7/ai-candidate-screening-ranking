@@ -89,7 +89,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }`}
               >
                 <Settings className="w-3.5 h-3.5" />
-                <span>{hrUser.role === 'admin' ? 'Kelola Lowongan' : 'Lowongan'}</span>
+                <span>Kelola Lowongan</span>
               </button>
             )}
           </nav>

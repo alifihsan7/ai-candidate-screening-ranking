@@ -1,12 +1,10 @@
 """
 Menu admin lowongan (Rule Screening Bagian 2-4).
 
-Admin mengatur persyaratan per posisi, bobot empat kriteria (total wajib
+HR atau admin mengatur persyaratan per posisi, bobot empat kriteria (total wajib
 100%), daftar kampus per tier ("Target Pendidikan"), dan opsi posisi program.
-Hampir semua endpoint hanya untuk admin. Pengecualian (Rule Bagian 4.3: HR mengisi
-tier kampus): akun HR boleh melihat daftar lowongan, mengubah Target Pendidikan
-lewat endpoint khusus tier, dan menilai ulang kandidat satu lowongan. Bobot dan
-persyaratan lain tetap hanya admin.
+Akun HR dan admin punya akses yang sama (keputusan pemilik produk, 18 November
+2026; lihat breakdown 2.4). Perubahan lowongan memakai endpoint di sini.
 """
 
 from __future__ import annotations
@@ -19,9 +17,9 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from src.api.routes import reassess
-from src.auth.routes import require_admin, require_hr
+from src.auth.routes import require_hr
 from src.auth.store import User
-from src.domain.schemas import CampusTierConfig, CandidateScoreDossier, JobPositionRequirement
+from src.domain.schemas import CandidateScoreDossier, JobPositionRequirement
 from src.storage.campuses import Campus, campus_store, parse_campus_csv
 from src.storage.repository import dossier_repo, vacancy_repo
 
@@ -114,7 +112,7 @@ def admin_list_vacancies(user: User = Depends(require_hr)) -> List[VacancyAdminV
 
 
 @router.post("/vacancies", response_model=SaveResult, status_code=status.HTTP_201_CREATED)
-def admin_create_vacancy(payload: VacancyInput, user: User = Depends(require_admin)) -> SaveResult:
+def admin_create_vacancy(payload: VacancyInput, user: User = Depends(require_hr)) -> SaveResult:
     vacancy_id = payload.vacancy_id.strip() or f"VAC-{uuid.uuid4().hex[:6].upper()}"
     if not re.fullmatch(r"[A-Za-z0-9_-]{3,40}", vacancy_id):
         raise HTTPException(status_code=422, detail="ID lowongan hanya boleh huruf, angka, '-' atau '_' (3-40 karakter).")
@@ -126,7 +124,7 @@ def admin_create_vacancy(payload: VacancyInput, user: User = Depends(require_adm
 
 
 @router.put("/vacancies/{vacancy_id}", response_model=SaveResult)
-def admin_update_vacancy(vacancy_id: str, payload: VacancyInput, user: User = Depends(require_admin)) -> SaveResult:
+def admin_update_vacancy(vacancy_id: str, payload: VacancyInput, user: User = Depends(require_hr)) -> SaveResult:
     current = vacancy_repo.get_by_id(vacancy_id)
     if not current:
         raise HTTPException(status_code=404, detail="Lowongan tidak ditemukan.")
@@ -136,28 +134,6 @@ def admin_update_vacancy(vacancy_id: str, payload: VacancyInput, user: User = De
     changed = current.model_dump(exclude={"is_open"}) != vacancy.model_dump(exclude={"is_open"})
     marked = _mark_stale(vacancy_id) if changed else 0
     return SaveResult(vacancy=vacancy, warnings=bias_warnings(vacancy), marked_stale=marked)
-
-
-@router.put("/vacancies/{vacancy_id}/campus-tiers", response_model=SaveResult)
-def hr_update_campus_tiers(
-    vacancy_id: str, tiers: CampusTierConfig, user: User = Depends(require_hr)
-) -> SaveResult:
-    """Rule Bagian 4.3: HR mengisi daftar tier. Hanya campus_tiers yang berubah."""
-    current = vacancy_repo.get_by_id(vacancy_id)
-    if not current:
-        raise HTTPException(status_code=404, detail="Lowongan tidak ditemukan.")
-    if current.is_program_vacancy:
-        raise HTTPException(status_code=422, detail="Lowongan program tidak memakai tier kampus.")
-    cleaned = CampusTierConfig(
-        **{
-            field: list(dict.fromkeys(name.strip() for name in names if name.strip()))
-            for field, names in tiers.model_dump().items()
-        }
-    )
-    vacancy = current.model_copy(update={"campus_tiers": cleaned})
-    vacancy_repo.save(vacancy)
-    marked = _mark_stale(vacancy_id) if cleaned != current.campus_tiers else 0
-    return SaveResult(vacancy=vacancy, warnings=[], marked_stale=marked)
 
 
 def _mark_stale(vacancy_id: str) -> int:
@@ -194,12 +170,12 @@ class CampusImport(BaseModel):
 
 
 @router.get("/campuses", response_model=List[Campus])
-def admin_list_campuses(user: User = Depends(require_admin)) -> List[Campus]:
+def admin_list_campuses(user: User = Depends(require_hr)) -> List[Campus]:
     return campus_store.list_all()
 
 
 @router.post("/campuses", response_model=Campus, status_code=status.HTTP_201_CREATED)
-def admin_add_campus(campus: Campus, user: User = Depends(require_admin)) -> Campus:
+def admin_add_campus(campus: Campus, user: User = Depends(require_hr)) -> Campus:
     try:
         return campus_store.add(campus)
     except ValueError as exc:
@@ -207,7 +183,7 @@ def admin_add_campus(campus: Campus, user: User = Depends(require_admin)) -> Cam
 
 
 @router.put("/campuses/{campus_id}", response_model=Campus)
-def admin_update_campus(campus_id: int, campus: Campus, user: User = Depends(require_admin)) -> Campus:
+def admin_update_campus(campus_id: int, campus: Campus, user: User = Depends(require_hr)) -> Campus:
     try:
         updated = campus_store.update(campus_id, campus)
     except ValueError as exc:
@@ -218,7 +194,7 @@ def admin_update_campus(campus_id: int, campus: Campus, user: User = Depends(req
 
 
 @router.post("/campuses/import")
-def admin_import_campuses(payload: CampusImport, user: User = Depends(require_admin)) -> dict:
+def admin_import_campuses(payload: CampusImport, user: User = Depends(require_hr)) -> dict:
     try:
         campuses = parse_campus_csv(payload.csv)
     except ValueError as exc:

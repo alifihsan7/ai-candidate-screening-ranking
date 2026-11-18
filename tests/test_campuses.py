@@ -20,10 +20,11 @@ def test_public_search_prefers_exact_abbreviation():
     assert "Universitas Gadjah Mada" in [c["name"] for c in client.get("/api/v1/campuses", params={"q": "gadjah"}).json()]
 
 
-def test_admin_campus_endpoints_need_admin():
+def test_campus_menu_needs_login_and_is_open_to_hr():
+    # Breakdown 2.4: HR dan admin punya akses yang sama
     hr = TestClient(app)
     login_as_hr(hr)
-    assert hr.get("/api/v1/admin/campuses").status_code == 403
+    assert hr.get("/api/v1/admin/campuses").status_code == 200
     assert TestClient(app).post("/api/v1/admin/campuses", json={"name": "Kampus X"}).status_code == 401
 
 
