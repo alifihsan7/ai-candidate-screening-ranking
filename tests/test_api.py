@@ -127,17 +127,13 @@ def test_submit_candidate_form_and_scoring_evaluation():
     for pii_key in ["full_name", "email_address", "phone_number", "gender", "religion", "birth_date"]:
         assert pii_key not in dossier
 
-    # Verifikasi HR endpoint dapat mengakses PII terisolasi (kontak resmi saja, tanpa atribut demografis)
-    res_hr = client.get(f"/api/v1/hr/contact/{app_id}")
+    # Kontak resmi hanya terbuka lewat formulir lamaran khusus Recruiter
+    res_hr = client.get(f"/api/v1/dossiers/{app_id}/form")
     assert res_hr.status_code == 200
-    hr_pii = res_hr.json()
-    assert hr_pii["candidate_id"] == app_id
+    hr_pii = res_hr.json()["contact"]
     assert hr_pii["full_name"] == "Rizky Pratama"
     assert hr_pii["email_address"] == "rizky.pratama@example.com"
     assert hr_pii["phone_number"] == "081388776655"
-    assert "gender" not in hr_pii
-    assert "religion" not in hr_pii
-    assert "birth_date" not in hr_pii
 
 
 def _program_form(app_id: str) -> dict:
@@ -271,8 +267,8 @@ def test_application_id_from_client_is_ignored_so_nothing_is_overwritten():
     first = client.post("/api/v1/candidates/submit-multi", json={"candidate_form": {**form, "full_name": "Pelamar Pertama"}}).json()
     second = client.post("/api/v1/candidates/submit-multi", json={"candidate_form": {**form, "full_name": "Pelamar Kedua"}}).json()
     assert first["application_id"] != second["application_id"]
-    assert client.get(f"/api/v1/hr/contact/{first['application_id']}").json()["full_name"] == "Pelamar Pertama"
-    assert client.get(f"/api/v1/hr/contact/{second['application_id']}").json()["full_name"] == "Pelamar Kedua"
+    assert client.get(f"/api/v1/dossiers/{first['application_id']}/form").json()["contact"]["full_name"] == "Pelamar Pertama"
+    assert client.get(f"/api/v1/dossiers/{second['application_id']}/form").json()["contact"]["full_name"] == "Pelamar Kedua"
 
     without_id = {k: v for k, v in form.items() if k != "application_id"}
     a = client.post("/api/v1/candidates/submit-multi", json={"candidate_form": without_id}).json()

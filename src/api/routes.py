@@ -15,7 +15,6 @@ from src.domain.schemas import (
     CandidateFormSubmission,
     CandidateScoreDossier,
     JobPositionRequirement,
-    HRContactInfo,
     RecruitmentStage,
     SubmissionReceipt,
     VisualScoreBand,
@@ -697,23 +696,3 @@ def get_application_form(candidate_id: str, user: User = Depends(require_hr)) ->
         )
         auth_store.log_contact_access(candidate_id, user.id, "kontak")
     return ApplicationFormView(**submission.model_dump(), contact=contact)
-
-
-@router.get(
-    "/hr/contact/{candidate_id}",
-    response_model=HRContactInfo,
-    summary="Akses Khusus HR: Ambil Informasi Kontak Resmi Pelamar",
-    description="Endpoint terproteksi untuk mengambil nomor telepon dan email pelamar setelah proses ranking AI selesai. Atribut demografis sensitif (gender, agama, tanggal lahir) tidak disertakan (UU PDP & Anti-Bias)."
-)
-def get_candidate_contact_info(candidate_id: str, user: User = Depends(require_hr)) -> HRContactInfo:
-    pii = dossier_repo.get_quarantined_pii(candidate_id)
-    if not pii:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Data kontak kandidat tidak ditemukan.")
-    auth_store.log_contact_access(candidate_id, user.id)
-    return HRContactInfo(
-        candidate_id=pii.candidate_id,
-        full_name=pii.full_name,
-        phone_number=pii.phone_number,
-        email_address=pii.email_address,
-        social_media_links=pii.social_media_links or [],
-    )

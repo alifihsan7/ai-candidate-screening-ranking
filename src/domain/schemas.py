@@ -161,19 +161,6 @@ class QuarantinedPersonalInfo(BaseModel):
     social_media_links: List[str] = Field(default_factory=list)
 
 
-class HRContactInfo(BaseModel):
-    """
-    Informasi kontak resmi pelamar untuk HR setelah evaluasi selesai.
-    Atribut sensitif/demografis (gender, religion, birth_date) tidak disertakan
-    sesuai Bab 6 SPEC-TIG-2026-RECRUIT-01 dan UU No. 27 Tahun 2022 (UU PDP).
-    """
-    candidate_id: str
-    full_name: str
-    phone_number: str
-    email_address: str
-    social_media_links: List[str] = Field(default_factory=list)
-
-
 # --- Model Data Formulir Pelamar yang Divalidasi ---
 class CandidateFormSubmission(BaseModel):
     """

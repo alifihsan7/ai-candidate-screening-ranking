@@ -13,7 +13,7 @@ from src.auth.store import auth_store
 HR_ENDPOINTS = [
     ("GET", "/api/v1/dossiers"),
     ("GET", "/api/v1/dossiers/APP-X"),
-    ("GET", "/api/v1/hr/contact/APP-X"),
+    ("GET", "/api/v1/dossiers/APP-X/form"),
     ("POST", "/api/v1/dossiers/APP-X/reassess"),
     ("PATCH", "/api/v1/dossiers/APP-X/stage"),
 ]
@@ -108,17 +108,6 @@ def test_cross_origin_change_is_rejected():
     assert res.status_code == 403
     ok = client.patch(f"/api/v1/dossiers/{app_id}/stage", json={"stage": "Asesmen"}, headers={"Origin": "http://testserver"})
     assert ok.status_code == 200
-
-
-def test_contact_access_is_logged():
-    client = TestClient(app)
-    login_as_hr(client)
-    login_as_applicant(client)
-    app_id = client.post("/api/v1/candidates/submit", json=FORM).json()["application_id"]
-    before = len(auth_store.contact_log)
-    res = client.get(f"/api/v1/hr/contact/{app_id}")
-    assert res.status_code == 200 and res.json()["full_name"] == "Kandidat Uji Login"
-    assert auth_store.contact_log[before:] == [(app_id, auth_store.get_by_username(TEST_HR_USERNAME).id, "kontak")]
 
 
 def test_application_form_shows_submission_with_contact_and_logs_access():

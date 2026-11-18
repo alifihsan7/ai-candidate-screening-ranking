@@ -15,7 +15,6 @@ RECRUITER_ONLY_GET = [
     "/dossiers/APP-X",
     "/dossiers/APP-X/history",
     "/dossiers/APP-X/assessment",
-    "/hr/contact/APP-X",
     "/dossiers/APP-X/form",
     "/admin/vacancies",
 ]

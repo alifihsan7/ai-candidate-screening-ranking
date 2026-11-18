@@ -38,7 +38,6 @@ Belum dikerjakan, menunggu persetujuan pemilik:
 | :--- | :--- |
 | Cek manual pop up formulir, "Lihat detail" lowongan, dan halaman login di browser | Belum dilihat di production |
 | Verifikasi perbaikan nama "Hubungi Bandung" dengan CV nyata atau sintetis | Perbaikannya heuristik (`NOT_NAME_WORDS` di `src/ingestion/extractor.py`), belum diuji ke CV pemilik |
-| Hapus rute lama `/hr/contact/{id}` | Sudah tidak dipakai UI; masih ada tesnya di `tests/test_auth.py` |
 | Kolom "Deskripsi pekerjaan" teks bebas di lowongan | Perlu migrasi, form Recruiter, tampil di detail pelamar; tidak dikirim ke Jev |
 | Rapikan sebutan UU PDP di komentar dan docstring | Rule asli (`docs/spec/RULE_SCREENING_CV_TIG.md`) tidak membahasnya |
 | Tandai spek lama `docs/spec/01_TIG_RECRUITMENT_SPEC.md` usang, tambah rujukan Rule md di CLAUDE.md, audit ulang breakdown terhadap Rule asli | Spek lama dinyatakan tidak berlaku oleh pemilik |
