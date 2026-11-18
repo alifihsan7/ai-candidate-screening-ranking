@@ -24,6 +24,7 @@ Status di branch `claude/sleepy-goldberg-nghh76`, yang sudah ter-deploy di produ
 - **9router sering tidak menjawab** (terakhir 18 November, timeout terus). Gemini lewat 9router memakai akun Antigravity, bukan API resmi. Untuk pindah ke API resmi, ganti `NARRATOR_BASE_URL` ke `https://generativelanguage.googleapis.com/v1beta/openai`, `NARRATOR_MODEL` ke `gemini-3.8-flash`, isi `NARRATOR_API_KEY`, lalu restart.
 - **K-06**: izin mengirim data kandidat ke TypeSafe belum diputuskan.
 - **K-10**: penyedia AI generatif dan izin datanya belum diputuskan.
+- **Akun pelamar**: nama di tabel `applicants` disimpan tanpa enkripsi (email hanya sidik HMAC, sandi di-hash). Sengaja dibiarkan dulu; enkripsi dengan `PII_ENCRYPTION_KEY` dikerjakan bersama cadangan database. Akun belum punya reset sandi, hapus akun, atau masa simpan.
 
 ## Sisa pekerjaan
 

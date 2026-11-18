@@ -219,3 +219,25 @@ def test_postgres_campus_store_seed_search_and_import(pool):
     assert store.search("uubd") == []
     PostgresCampusStore(pool)  # tidak mengisi ulang tabel yang sudah berisi
     assert sum(1 for c in store.list_all() if c.name == "Universitas Indonesia") == 1
+
+
+def test_applicant_accounts_sessions_and_links(pool):
+    from src.applicants.store import PostgresApplicantStore
+
+    store = PostgresApplicantStore(pool)
+    a = store.create("kunci-a", "Pelamar A", "hash-a")
+    with pytest.raises(ValueError):
+        store.create("kunci-a", "Lain", "hash-b")
+    assert store.get_by_key("kunci-a").id == a.id
+    assert store.get_by_key("tidak-ada") is None
+
+    token = store.create_session(a.id)
+    assert store.applicant_for_token(token).display_name == "Pelamar A"
+    store.delete_session(token)
+    assert store.applicant_for_token(token) is None
+
+    store.link_application(a.id, "APP-PG-1")
+    store.link_application(a.id, "APP-PG-1")
+    assert store.application_ids(a.id) == ["APP-PG-1"]
+    other = store.create("kunci-b", "Pelamar B", "hash-b")
+    assert store.application_ids(other.id) == []

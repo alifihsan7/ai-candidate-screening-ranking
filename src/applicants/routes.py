@@ -1,0 +1,160 @@
+"""Akun pelamar: daftar, masuk, dan melihat status lamaran sendiri.
+
+Pelamar hanya melihat posisi dan tahap lamarannya. Skor, ringkasan, kelebihan, dan
+kekurangan adalah bahan HR dan tidak pernah dikirim ke pelamar.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from typing import Dict, List, Optional
+
+from fastapi import APIRouter, HTTPException, Request, Response, status
+from pydantic import BaseModel, Field
+
+from src.applicants.store import SESSION_TTL, Applicant, applicant_store, email_key
+from src.auth.passwords import DUMMY_HASH, MIN_PASSWORD_LENGTH, hash_password, verify_password
+from src.auth.routes import _is_https, _same_origin
+
+COOKIE_NAME = "cs_applicant"
+MAX_FAILURES = 5
+FAILURE_WINDOW_SECONDS = 15 * 60
+
+router = APIRouter(prefix="/api/v1/applicant", tags=["Akun Pelamar"])
+
+_failures: Dict[str, List[float]] = {}
+_failures_lock = threading.Lock()
+
+# Bahasa untuk pelamar; tahap diubah manual oleh HR (Rule Bagian 6)
+STAGE_LABELS = {
+    "Seleksi": "Lamaran sedang diseleksi",
+    "Asesmen": "Tahap asesmen",
+    "Interview": "Tahap wawancara",
+    "SPK": "Tahap penawaran kerja",
+    "Ditolak": "Tidak dilanjutkan",
+}
+
+
+class RegisterRequest(BaseModel):
+    full_name: str = Field(..., min_length=1, max_length=120)
+    email: str = Field(..., min_length=3, max_length=200, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    password: str = Field(..., min_length=1, max_length=200)
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(..., min_length=1, max_length=200)
+    password: str = Field(..., min_length=1, max_length=200)
+
+
+def _recent_failures(key: str) -> List[float]:
+    cutoff = time.monotonic() - FAILURE_WINDOW_SECONDS
+    with _failures_lock:
+        _failures[key] = [t for t in _failures.get(key, []) if t > cutoff]
+        return _failures[key]
+
+
+def _set_session(request: Request, response: Response, applicant: Applicant) -> None:
+    response.set_cookie(
+        COOKIE_NAME,
+        applicant_store.create_session(applicant.id),
+        max_age=int(SESSION_TTL.total_seconds()),
+        httponly=True,
+        samesite="lax",
+        secure=_is_https(request),
+        path="/",
+    )
+
+
+def current_applicant(request: Request) -> Optional[Applicant]:
+    token = request.cookies.get(COOKIE_NAME)
+    return applicant_store.applicant_for_token(token) if token else None
+
+
+def _require_same_origin(request: Request) -> None:
+    if not _same_origin(request):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Permintaan dari situs lain ditolak.")
+
+
+@router.post("/register", status_code=status.HTTP_201_CREATED)
+def register(req: RegisterRequest, request: Request, response: Response) -> dict:
+    _require_same_origin(request)
+    if len(req.password) < MIN_PASSWORD_LENGTH:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Kata sandi minimal {MIN_PASSWORD_LENGTH} karakter.",
+        )
+    try:
+        applicant = applicant_store.create(email_key(req.email), req.full_name.strip(), hash_password(req.password))
+    except ValueError:
+        # Pesan sengaja tidak memastikan apakah email itu sudah punya akun
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Akun tidak bisa dibuat dengan email ini. Bila sudah pernah mendaftar, silakan masuk.",
+        )
+    _set_session(request, response, applicant)
+    return {"applicant": applicant.public()}
+
+
+@router.post("/login")
+def login(req: LoginRequest, request: Request, response: Response) -> dict:
+    _require_same_origin(request)
+    key = email_key(req.email)
+    throttle = f"{key}|{request.client.host if request.client else '?'}"
+    if len(_recent_failures(throttle)) >= MAX_FAILURES:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Terlalu banyak percobaan masuk. Coba lagi dalam 15 menit.",
+        )
+    applicant = applicant_store.get_by_key(key)
+    if not verify_password(req.password, applicant.password_hash if applicant else DUMMY_HASH) or not applicant:
+        with _failures_lock:
+            _failures.setdefault(throttle, []).append(time.monotonic())
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Email atau kata sandi salah.")
+    with _failures_lock:
+        _failures.pop(throttle, None)
+    _set_session(request, response, applicant)
+    return {"applicant": applicant.public()}
+
+
+@router.post("/logout")
+def logout(request: Request, response: Response) -> dict:
+    token = request.cookies.get(COOKIE_NAME)
+    if token:
+        applicant_store.delete_session(token)
+    response.delete_cookie(COOKIE_NAME, path="/")
+    return {"status": "ok"}
+
+
+@router.get("/me")
+def me(request: Request) -> dict:
+    applicant = current_applicant(request)
+    if not applicant:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Belum masuk.")
+    return {"applicant": applicant.public()}
+
+
+@router.get("/applications")
+def my_applications(request: Request) -> List[dict]:
+    from src.storage.repository import dossier_repo, vacancy_repo
+
+    applicant = current_applicant(request)
+    if not applicant:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Silakan masuk dulu.")
+    items = []
+    for application_id in applicant_store.application_ids(applicant.id):
+        dossier = dossier_repo.get_dossier(application_id)
+        if not dossier:
+            continue
+        applied_id = dossier.applied_vacancy_id or dossier.vacancy_id
+        vacancy = vacancy_repo.get_by_id(applied_id)
+        stage = dossier.evaluation_stage.value
+        items.append(
+            {
+                "application_id": application_id,
+                "position_title": vacancy.position_title if vacancy else applied_id,
+                "stage": stage,
+                "status_label": STAGE_LABELS.get(stage, stage),
+            }
+        )
+    return items

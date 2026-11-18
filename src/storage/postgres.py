@@ -142,6 +142,32 @@ MIGRATIONS: List[str] = [
     """
     ALTER TABLE stage_history ADD COLUMN changed_by text;
     """,
+    # 5: akun pelamar (terpisah dari akun HR/admin) dan tautan ke lamarannya
+    """
+    CREATE TABLE applicants (
+        id            bigserial PRIMARY KEY,
+        email_key     text NOT NULL UNIQUE,
+        display_name  text NOT NULL DEFAULT '',
+        password_hash text NOT NULL,
+        created_at    timestamptz NOT NULL DEFAULT now(),
+        last_login_at timestamptz
+    );
+
+    CREATE TABLE applicant_sessions (
+        token_hash   text PRIMARY KEY,
+        applicant_id bigint NOT NULL REFERENCES applicants(id) ON DELETE CASCADE,
+        created_at   timestamptz NOT NULL DEFAULT now(),
+        expires_at   timestamptz NOT NULL
+    );
+    CREATE INDEX applicant_sessions_idx ON applicant_sessions (applicant_id);
+
+    CREATE TABLE applicant_applications (
+        application_id text PRIMARY KEY,
+        applicant_id   bigint NOT NULL REFERENCES applicants(id) ON DELETE CASCADE,
+        created_at     timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX applicant_applications_idx ON applicant_applications (applicant_id, created_at);
+    """,
 ]
 
 

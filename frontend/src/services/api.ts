@@ -1,5 +1,7 @@
 import type {
   AdminVacancyView,
+  ApplicantApplication,
+  ApplicantUser,
   AuthUser,
   VacancyInput,
   VacancySaveResult,
@@ -49,6 +51,37 @@ export async function fetchMe(): Promise<AuthUser | null> {
 }
 
 
+async function applicantAuth(path: string, body: Record<string, string>, fallback: string): Promise<ApplicantUser> {
+  const res = await fetch(`${API_BASE}/applicant/${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) await failure(res, fallback);
+  return (await res.json()).applicant;
+}
+
+export const registerApplicant = (fullName: string, email: string, password: string) =>
+  applicantAuth('register', { full_name: fullName, email, password }, 'Gagal mendaftar');
+
+export const loginApplicant = (email: string, password: string) =>
+  applicantAuth('login', { email, password }, 'Gagal masuk');
+
+export async function logoutApplicant(): Promise<void> {
+  await fetch(`${API_BASE}/applicant/logout`, { method: 'POST' });
+}
+
+export async function fetchApplicantMe(): Promise<ApplicantUser | null> {
+  const res = await fetch(`${API_BASE}/applicant/me`);
+  if (!res.ok) return null;
+  return (await res.json()).applicant;
+}
+
+export async function fetchMyApplications(): Promise<ApplicantApplication[]> {
+  const res = await fetch(`${API_BASE}/applicant/applications`);
+  if (!res.ok) await failure(res, 'Lamaran gagal dimuat');
+  return res.json();
+}
 
 export async function fetchVacancies(): Promise<JobPositionRequirement[]> {
   const res = await fetch(`${API_BASE}/vacancies`);

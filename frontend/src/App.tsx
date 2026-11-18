@@ -1,7 +1,9 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   ApiError,
   fetchMe,
+  fetchApplicantMe,
+  logoutApplicant,
   fetchVacancies,
   fetchDossiers,
   logout,
@@ -12,6 +14,7 @@ import { HrLoginForm } from './components/hr/HrLoginForm';
 import { AdminVacancies } from './components/admin/AdminVacancies';
 import { AdminCampuses } from './components/admin/AdminCampuses';
 import type {
+  ApplicantUser,
   SubmissionReceipt,
   AuthUser,
   CandidateDigitalForm,
@@ -19,6 +22,10 @@ import type {
   JobPositionRequirement,
 } from './types';
 import { Navbar } from './components/layout/Navbar';
+import { PortalLanding } from './components/portal/PortalLanding';
+import { ApplicantAuthForm } from './components/applicant/ApplicantAuthForm';
+import { ApplicantAccountBar } from './components/applicant/ApplicantAccountBar';
+import { MyApplications } from './components/applicant/MyApplications';
 import { VacancySelector } from './components/applicant/VacancySelector';
 import { CvExtractorDropzone } from './components/applicant/CvExtractorDropzone';
 import { ApplicantDigitalForm } from './components/applicant/ApplicantDigitalForm';
@@ -37,7 +44,9 @@ import {
 } from 'lucide-react';
 
 export function App() {
-  const [activePortal, setActivePortal] = useState<'applicant' | 'hr' | 'admin'>('applicant');
+  const [activePortal, setActivePortal] = useState<'home' | 'applicant' | 'hr' | 'admin'>('home');
+  const [applicantUser, setApplicantUser] = useState<ApplicantUser | null>(null);
+  const [applicantView, setApplicantView] = useState<'apply' | 'mine' | 'auth'>('apply');
   const [adminTab, setAdminTab] = useState<'lowongan' | 'kampus'>('lowongan');
   const [applicantStep, setApplicantStep] = useState<
     'select-vacancy' | 'extract-cv' | 'digital-form'
@@ -85,6 +94,7 @@ export function App() {
             (err: unknown) => ({ list: [], error: err instanceof Error ? err.message : 'Lowongan gagal dimuat.' })
           ),
           fetchMe(),
+          fetchApplicantMe().then(setApplicantUser, () => undefined),
         ]);
         const vacList = vacResult.list;
         setVacancies(vacList);
@@ -97,6 +107,7 @@ export function App() {
           setSelectedVacancyId(linked.vacancy_id);
           setOpenedFromPortal(true);
           setApplicantStep('extract-cv');
+          setActivePortal('applicant');
         } else if (vacList.length > 0) {
           setSelectedVacancyId(vacList[0].vacancy_id);
         }
@@ -216,6 +227,23 @@ export function App() {
     await refreshDossiers();
   };
 
+  const handleApplicantSignedIn = (user: ApplicantUser) => {
+    setApplicantUser(user);
+    setApplicantView('mine');
+    showToast('Anda sudah masuk.');
+  };
+
+  const handleApplicantLogout = async () => {
+    await logoutApplicant();
+    setApplicantUser(null);
+    setApplicantView('apply');
+  };
+
+  const handleApplicantSessionExpired = useCallback(() => {
+    setApplicantUser(null);
+    setApplicantView('auth');
+  }, []);
+
   const handleLogout = async () => {
     await logout();
     if (activePortal === 'admin') setActivePortal('hr');
@@ -285,6 +313,8 @@ export function App() {
     <div className="min-h-screen bg-[#F2F5F3] text-[#13221C] flex flex-col font-sans selection:bg-[#1B4938]/15 selection:text-[#13221C]">
       <Navbar
         activePortal={activePortal}
+        applicantUser={applicantUser}
+        onApplicantLogout={handleApplicantLogout}
         onSelectPortal={(portal) => {
           setActivePortal(portal);
           if (portal === 'hr' && hrUser) refreshDossiers();
@@ -314,12 +344,14 @@ export function App() {
       )}
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {isLoadingVacancies ? (
+        {activePortal === 'home' ? (
+          <PortalLanding onSelect={(portal) => setActivePortal(portal)} />
+        ) : isLoadingVacancies ? (
           <div className="flex flex-col items-center justify-center p-16 space-y-3">
             <div className="w-8 h-8 border-2 border-[#1B4938]/20 border-t-[#1B4938] rounded-full animate-spin" />
             <p className="text-xs text-[#385145]">Memuat lowongan...</p>
           </div>
-        ) : activePortal === 'applicant' && vacancies.length === 0 ? (
+        ) : activePortal === 'applicant' && applicantView === 'apply' && vacancies.length === 0 ? (
           <div className="p-10 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] text-center space-y-2">
             <h2 className="text-sm font-bold text-[#13221C]">
               {vacancyLoadError ? 'Lowongan gagal dimuat' : 'Belum ada lowongan yang dibuka'}
@@ -330,8 +362,22 @@ export function App() {
                 : 'Lowongan baru akan tampil di sini setelah dibuka oleh admin.'}
             </p>
           </div>
+        ) : activePortal === 'applicant' && applicantView === 'auth' ? (
+          <ApplicantAuthForm
+            onSignedIn={handleApplicantSignedIn}
+            onCancel={() => setApplicantView('apply')}
+          />
+        ) : activePortal === 'applicant' && applicantView === 'mine' && applicantUser ? (
+          <div className="space-y-5">
+            <ApplicantAccountBar view="mine" signedIn onChangeView={setApplicantView} />
+            <MyApplications
+              onSessionExpired={handleApplicantSessionExpired}
+              onApply={() => setApplicantView('apply')}
+            />
+          </div>
         ) : activePortal === 'applicant' ? (
           <div className="space-y-6">
+            <ApplicantAccountBar view="apply" signedIn={!!applicantUser} onChangeView={setApplicantView} />
             <nav aria-label="Langkah melamar" className="p-2.5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] flex flex-wrap items-center gap-1 sm:justify-between text-xs">
               {!openedFromPortal && (
                 <>

@@ -229,3 +229,14 @@ export interface HRContactInfo {
   email_address: string;
   social_media_links?: string[];
 }
+
+export interface ApplicantUser {
+  display_name: string;
+}
+
+export interface ApplicantApplication {
+  application_id: string;
+  position_title: string;
+  stage: string;
+  status_label: string;
+}

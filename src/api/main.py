@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse, FileResponse
 
 from src.api.routes import router as api_router
 from src.auth.routes import router as auth_router
+from src.applicants.routes import router as applicant_router
 from src.api.admin_routes import router as admin_router
 from src.ingestion.document_reader import preload_docling
 
@@ -55,6 +56,7 @@ app.add_middleware(
 # Mount API Routers
 app.include_router(api_router)
 app.include_router(auth_router)
+app.include_router(applicant_router)
 app.include_router(admin_router)
 
 

@@ -30,6 +30,7 @@ async function loginHr(page: Page, user = HR_USER, password = HR_PASSWORD) {
 test.describe('Rekrutmen TIG - E2E', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
+    await page.getByRole('button', { name: /Saya Pelamar/ }).click();
   });
 
   test('TC-01: App Header, Branding & Vacancy Selection', async ({ page }) => {
@@ -261,5 +262,28 @@ test.describe('Rekrutmen TIG - E2E', () => {
     await page.getByRole('option', { name: /Politeknik Uji Saran E2E/ }).click();
     await expect(campus).toHaveValue('Politeknik Uji Saran E2E');
   });
-});
 
+  test('TC-PORTAL: front page offers applicant and HR/admin entrances', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: /Saya Pelamar/ })).toBeVisible();
+    await page.getByRole('button', { name: /HR \/ Admin/ }).click();
+    await expect(page.getByText('Masuk Halaman HR')).toBeVisible();
+    await page.getByRole('button', { name: 'Ke halaman depan' }).click();
+    await expect(page.getByRole('button', { name: /Saya Pelamar/ })).toBeVisible();
+  });
+
+  test('TC-ACCOUNT: applicant registers, applies, sees own application, and logs out', async ({ page }) => {
+    const email = `pelamar.${Date.now()}@contoh.test`;
+    await page.getByRole('button', { name: /Masuk atau daftar/ }).click();
+    await page.getByRole('button', { name: /Belum punya akun/ }).click();
+    await page.getByLabel('Nama lengkap').fill('Pelamar Uji E2E');
+    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Kata sandi').fill('sandi-pelamar-panjang');
+    await page.getByRole('button', { name: 'Buat Akun' }).click();
+    await expect(page.getByRole('heading', { name: 'Lamaran Saya' })).toBeVisible();
+    await expect(page.getByText('Belum ada lamaran di akun ini.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Keluar' }).click();
+    await expect(page.getByRole('button', { name: /Masuk atau daftar/ })).toBeVisible();
+  });
+});
