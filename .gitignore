@@ -35,6 +35,9 @@ ENV/
 uploads/
 data/private/
 data/cache/
+# Berkas data kampus mentah (xlsx/csv) untuk diimpor ke Daftar Kampus; hanya foldernya yang di-commit
+data/kampus/*
+!data/kampus/.gitkeep
 *.pdf
 *.docx
 *.doc
