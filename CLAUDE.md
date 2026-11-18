@@ -1,13 +1,13 @@
 # Aturan kerja proyek
 
-Screening dan ranking kandidat untuk Rekrutmen TIG. Acuan utama: Rule Screening CV - TIG. Ringkasan per poin aturan ada di `docs/audit/BREAKDOWN_RULE_SCREENING.md`, dan detail teknisnya di `docs/prd/PRD_SCREENING_JEV.md`. Status terakhir pekerjaan ada di `docs/HANDOFF.md`.
+Screening dan ranking kandidat untuk Rekrutmen TIG. Acuan utama: `docs/audit/BREAKDOWN_RULE_SCREENING.md`, yaitu Rule Screening CV - TIG per poin beserta keputusan pemilik produk di atasnya. Detail teknisnya ada di `docs/prd/PRD_SCREENING_JEV.md`. Status terakhir pekerjaan ada di `docs/HANDOFF.md`.
 
 ## Cara kerja dengan pemilik repo
 
 - Pakai bahasa Indonesia santai (gw/lo).
 - Commit tanpa baris `Co-Authored-By` atau atribusi apa pun.
 - Push, deploy, dan perubahan `.env` production hanya setelah pemilik menyetujui.
-- Ikuti Rule Screening persis. Penyimpangan harus disengaja dan dicatat di PRD.
+- Ikuti breakdown persis. Setiap perubahan perilaku dicatat di breakdown (baris dan statusnya), dan alasan penyimpangan ditulis di PRD.
 - Tampilan memakai bahasa umum, bukan istilah teknis atau asing (misalnya "Detail Kandidat", bukan "Dossier").
 - Data CV tidak boleh dikarang (G-02). Kolom yang tidak ditemukan dibiarkan kosong.
 
