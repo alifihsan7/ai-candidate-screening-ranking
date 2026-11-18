@@ -24,7 +24,7 @@ from src.domain.schemas import JobPositionRequirement
 
 from typesafe_sdk import Choice, Noul, Question, Score
 
-RUBRIC_VERSION = "rule-v3"
+RUBRIC_VERSION = "rule-v4"
 
 # Batas API TypeSafe: pertanyaan `score` paling banyak 10 level
 # (422 "List should have at most 10 items" pada rule-v1 dengan 11 level).
@@ -138,7 +138,8 @@ def _dimension_questions(requirement: JobPositionRequirement, *, with_tier: bool
                 "pertanyaan": (
                     "Nilai relevansi bidang, lingkup, durasi, dan kedalaman pengalaman kerja kandidat"
                     " terhadap posisi. Untuk fresh graduate pada posisi junior, yang dinilai adalah"
-                    " potensi dan proyek yang relevan."
+                    " potensi dan proyek yang relevan. Kandidat adalah fresh graduate bila `lulusan_baru`"
+                    " bernilai true."
                 ),
                 "posisi": req["posisi"],
                 "pengalaman_dibutuhkan_bulan": req["pengalaman_dibutuhkan_bulan"],

@@ -62,7 +62,7 @@ Satu permintaan Jev per lamaran. `state` berisi data formulir yang lolos gerbang
 | Pertanyaan | Jenis | Isi |
 | :--- | :--- | :--- |
 | `skor_keahlian` | `score`, 5 level | Kesesuaian keahlian dan kemampuan bahasa (termasuk TOEFL/IELTS/TOEIC) dengan kualifikasi dan kompetensi kunci |
-| `skor_pengalaman` | `score`, 5 level | Relevansi bidang, lingkup, durasi, kedalaman. Untuk fresh graduate pada posisi junior: potensi dan proyek relevan |
+| `skor_pengalaman` | `score`, 5 level | Relevansi bidang, lingkup, durasi, kedalaman. Untuk fresh graduate pada posisi junior: potensi dan proyek relevan. Status fresh graduate diambil dari centang di formulir (`lulusan_baru`) |
 | `skor_pendidikan` | `score`, 5 level | Jenjang dan IPK terhadap syarat minimum, relevansi jurusan, dan tier kampus bila berlaku |
 | `skor_preferensi` | `score`, 5 level | Gaji terhadap rentang, domisili terhadap lokasi dan model kerja, kesiapan ditempatkan |
 | `skor_akhir` | `score`, 10 level | Kecocokan keseluruhan; bobot empat kriteria disebut sebagai pedoman |
@@ -90,7 +90,7 @@ Hasil:
 
 Rule Bagian 5: usia/tanggal lahir, jenis kelamin, agama, kontak (email/HP), dan media sosial tidak digunakan dalam penilaian. Penerapannya:
 
-- Data ke Jev disusun dari daftar izin: pendidikan (jenjang, jurusan, IPK, dan nama kampus hanya bila tier kampus dinilai), pengalaman (perusahaan, jabatan, durasi bulan, uraian), proyek (nama, peran, teknologi), keahlian, bahasa (jenis tes, skor), preferensi (gaji, kota domisili, kesiapan ditempatkan).
+- Data ke Jev disusun dari daftar izin: status fresh graduate (centang formulir), pendidikan (jenjang, jurusan, IPK, dan nama kampus hanya bila tier kampus dinilai), pengalaman (perusahaan, jabatan, durasi bulan, uraian), proyek (nama, peran, teknologi), keahlian, bahasa (jenis tes, skor), preferensi (gaji, kota domisili, kesiapan ditempatkan).
 - Nama, tanggal lahir, jenis kelamin, agama, kontak, media sosial, alamat, foto, tahun lulus, tanggal mulai/selesai kerja, URL proyek, dan tahun sertifikat tidak dikirim. Sebagian tidak disebut aturan, tetapi juga tidak dipakai menilai, dan tahun lulus serta tanggal kerja dapat menunjukkan usia.
 - Teks bebas dibersihkan dari email, nomor telepon, URL, NIK, dan akun media sosial.
 - Uji otomatis mencegat permintaan HTTP ke Jev dan gagal bila ada kolom atau nilai terlarang.
@@ -98,7 +98,7 @@ Rule Bagian 5: usia/tanggal lahir, jenis kelamin, agama, kontak (email/HP), dan 
 
 ## 7. Catatan penilaian dan penilaian ulang
 
-- Setiap permintaan Jev disimpan sebagai catatan: waktu, nama model yang diminta dan yang menjawab, versi pertanyaan (`rule-v3`), salinan persyaratan lowongan, sidik data masukan, dan seluruh jawaban Jev. Catatan tidak menyimpan isi formulir.
+- Setiap permintaan Jev disimpan sebagai catatan: waktu, nama model yang diminta dan yang menjawab, versi pertanyaan (`rule-v4`), salinan persyaratan lowongan, sidik data masukan, dan seluruh jawaban Jev. Catatan tidak menyimpan isi formulir.
 - Masukan yang sama (data, persyaratan, model, versi pertanyaan) mengembalikan catatan tersimpan tanpa memanggil Jev lagi.
 - Penilaian ulang oleh HR selalu memanggil Jev lagi dan menambah catatan baru; catatan lama tetap ada. Aturan menyebut hasil penilaian ulang boleh sedikit berbeda.
 - Penilaian ulang dan perubahan skor tidak mengubah status kandidat.

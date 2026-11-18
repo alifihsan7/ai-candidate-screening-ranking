@@ -66,6 +66,8 @@ def find_contact_patterns(text: str) -> List[str]:
 # Struktur data yang boleh dikirim ke Jev. dict = objek dengan kunci tetap,
 # [x] = daftar berisi x, str/int/float/bool = nilai skalar.
 ALLOWED_STATE_SCHEMA: Dict[str, Any] = {
+    # Centang "fresh graduate" di formulir (Rule Bagian 2, kriteria pengalaman)
+    "lulusan_baru": bool,
     # "kampus" hanya diisi bila tier kampus ikut dinilai (Rule Bagian 4)
     "pendidikan": [{"jenjang": str, "jurusan": str, "ipk": float, "kampus": str}],
     "pengalaman": [{"perusahaan": str, "jabatan": str, "durasi_bulan": int, "uraian": str}],
@@ -128,6 +130,7 @@ def build_jev_state(submission: CandidateFormSubmission, *, include_campus: bool
         educations.append(item)
 
     data: Dict[str, Any] = {
+        "lulusan_baru": bool(submission.is_fresh_graduate),
         "pendidikan": educations,
         "pengalaman": [
             {

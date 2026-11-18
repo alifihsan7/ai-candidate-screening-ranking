@@ -255,6 +255,19 @@ def test_jev_state_contains_only_allowlisted_sections():
     assert state.data["bahasa"] == [{"jenis_tes": "IELTS", "skor": 7.0}]
 
 
+def test_fresh_graduate_checkbox_reaches_jev():
+    """Rule Bagian 2: fresh graduate pada posisi junior dinilai dari potensi dan proyek."""
+    assert build_jev_state(_clean_submission()).data["lulusan_baru"] is False
+    fresh = _clean_submission().model_copy(update={"is_fresh_graduate": True})
+    assert build_jev_state(fresh).data["lulusan_baru"] is True
+
+    fake = FakeJev()
+    _run(fake, lambda a: assess_single(a, fresh, REQUIREMENT))
+    body = json.loads(fake.requests[0].content)
+    assert body["state"]["lulusan_baru"] is True
+    assert "lulusan_baru" in json.dumps(body["questions"]["skor_pengalaman"])
+
+
 def test_outgoing_jev_request_never_contains_forbidden_fields():
     """Gagal bila kolom atau nilai terlarang ikut dalam permintaan HTTP ke Jev."""
     fake = FakeJev()
