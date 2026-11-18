@@ -42,7 +42,7 @@ Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Te
 
 | No | Aturan | Sistem sekarang | Status |
 | :-- | :--- | :--- | :--: |
-| 3.1 | Pilihan pendidikan minimum: SMA/SMK, D3, S1, S2, semua jenjang | Ada, tetapi S1 ditulis "D4/S1" dan ada tambahan S3 | ⚠️ kecil |
+| 3.1 | Pilihan pendidikan minimum: SMA/SMK, D3, S1, S2, semua jenjang | Ada. S1 ditulis "D4/S1" karena D4 setara S1 (jenjang 6 KKNI) dan lulusan D4 tetap punya pilihan; ada tambahan S3. Keputusan pemilik produk, 18 November 2026 | ⚠️ disengaja |
 | 3.2 | IPK minimum, jurusan, tier kampus, pengalaman, kualifikasi, kompetensi kunci, lokasi, model kerja, rentang gaji, bobot | Semua dapat diatur di menu Kelola Lowongan | ✅ |
 | 3.3 | Semua persyaratan adalah bahan pertimbangan, bukan syarat gugur | Tidak ada penolakan otomatis | ✅ |
 
@@ -90,6 +90,5 @@ Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Te
 
 | Poin | Pekerjaan | Butuh keputusan? |
 | :-- | :--- | :--- |
-| 3.1 | Ubah "D4/S1" menjadi "S1" dan hapus S3 | Ya: lulusan D4 jadi tidak punya pilihan |
 | 4.7 | Lengkapi kode PT dan cek 45 pasangan nama mirip yang belum digabung (`data/kampus/kampus_impor_catatan.md`) | Tidak; kode PT menunggu data PDDIKTI |
 | 2.6 | Hapus mesin rumus lama | Ya: bergantung pada izin pengiriman data ke TypeSafe (K-06) |

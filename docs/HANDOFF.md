@@ -31,7 +31,6 @@ Status di branch `claude/sleepy-goldberg-nghh76`, yang sudah ter-deploy di produ
 
 | Pekerjaan | Butuh keputusan? |
 | :--- | :--- |
-| Label pendidikan "D4/S1" menjadi "S1" dan hapus S3 | Ya: lulusan D4 jadi tidak punya pilihan |
 | Impor daftar kampus resmi (baru 45 kampus) | Menunggu file daftar kampus |
 | Hapus mesin penilaian lama (`SCORING_ENGINE` selain `jev`) | Ya, bergantung pada K-06 |
 | Gabungkan branch ke `main` lewat PR | Ya |
