@@ -327,8 +327,52 @@ def parse_experiences(section_text: str, today: Optional[date] = None) -> List[E
         return []
     ranges = list(DATE_RANGE_RE.finditer(text))
     if ranges:
+        if _is_date_first(text, ranges):
+            return _parse_date_first_experiences(text, ranges, today)
         return _parse_dated_experiences(text, ranges, today)
     return _parse_duration_line_experiences(text)
+
+
+def _is_date_first(text: str, ranges: list) -> bool:
+    """Tata letak "APRIL 2015 – MAY 2015" lalu "SURVEYOR, PT CONTOH" di baris berikutnya.
+
+    Ciri: tidak ada teks sebelum rentang tanggal pertama, dan rentang tanggal berdiri
+    sendiri di barisnya.
+    """
+    if _strip_bullets(text[: ranges[0].start()]).strip():
+        return False
+    for match in ranges:
+        line_start = text.rfind("\n", 0, match.start()) + 1
+        line_end = text.find("\n", match.end())
+        line = text[line_start: line_end if line_end >= 0 else len(text)]
+        rest = _strip_bullets(line.replace(match.group(0), "")).strip(" -–—|()")
+        if rest and not EXPLICIT_DURATION_RE.fullmatch(rest):
+            return False
+    return True
+
+
+def _parse_date_first_experiences(text: str, ranges: list, today: Optional[date]) -> List[ExperienceEntry]:
+    entries: List[ExperienceEntry] = []
+    for i, match in enumerate(ranges):
+        block_end = ranges[i + 1].start() if i + 1 < len(ranges) else len(text)
+        after = text[match.end(): block_end]
+        explicit = _explicit_duration(after)
+        duration = explicit if explicit is not None else months_between(match.group("start"), match.group("end"), today)
+        lines = [ln.strip() for ln in after.splitlines()]
+        lines = [ln for ln in lines if ln and not EXPLICIT_DURATION_RE.fullmatch(ln.strip(" ()"))]
+        if not lines:
+            continue
+        title, company = split_title_company(_strip_bullets(lines[0]))
+        entries.append(
+            ExperienceEntry(
+                job_title=title,
+                company_name=company,
+                duration_months=duration,
+                job_scope_description=_clean("\n".join(lines[1:])),
+                period=match.group(0),
+            )
+        )
+    return [e for e in entries if e.job_title]
 
 
 def _parse_dated_experiences(text: str, ranges: list, today: Optional[date]) -> List[ExperienceEntry]:

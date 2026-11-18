@@ -397,3 +397,20 @@ def test_bad_answer_does_not_trip_breaker():
     llm_extractor.EXTRACT_BREAKER.reset()
     _extract(FakeLlm(answer="bukan json"))
     assert not llm_extractor.EXTRACT_BREAKER.is_open()
+
+
+def test_code_parser_reads_date_first_layout():
+    """Cadangan saat AI generatif mati: tanggal di baris pertama, lalu "JABATAN, PERUSAHAAN"."""
+    from src.ingestion.cv_parser import parse_experiences
+
+    text = (
+        "MARCH 2016 – JUNE 2016\nENUMERATOR, LPEM UNIV CONTOH & BPS JABAR\n"
+        "This project measured household consumption.\n1. Collect data from 40 households.\n"
+        "JULY 2017 – MAY 2019 (1 years, 11 months)\nDATA ANALYST, PT CONTOH MAJU\nBuilding dashboards.\n"
+    )
+    entries = parse_experiences(text, today=TODAY)
+    assert [(e.job_title, e.company_name, e.duration_months) for e in entries] == [
+        ("Enumerator", "Lpem Univ Contoh & BPS Jabar", 4),
+        ("Data Analyst", "PT Contoh Maju", 23),
+    ]
+    assert "Collect data from 40 households" in entries[0].job_scope_description
