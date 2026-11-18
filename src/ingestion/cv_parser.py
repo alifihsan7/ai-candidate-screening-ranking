@@ -21,7 +21,8 @@ from typing import Dict, List, Optional, Tuple
 SECTION_KEYWORDS: Dict[str, Tuple[str, ...]] = {
     "about": ("about me", "about", "profile", "personal profile", "summary", "professional summary",
               "profil", "ringkasan", "tentang saya", "objective"),
-    "contact": ("contact", "get in contact", "contact me", "contact me at", "kontak", "contact information"),
+    "contact": ("contact", "get in contact", "contact me", "contact me at", "kontak", "contact information",
+                "hubungi", "hubungi saya", "hubungi kami"),
     "experience": ("experience", "work experience", "professional experience", "employment history",
                    "work history", "pengalaman", "pengalaman kerja", "riwayat pekerjaan",
                    "pengalaman profesional", "career history"),
@@ -64,7 +65,7 @@ SECTION_ROOTS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
     ("skills", ("skill", "keahlian", "keterampilan", "kemampuan", "kompetensi", "expertise", "tools",
                 "tech stack", "technology", "teknologi")),
     ("about", ("about", "profile", "profil", "summary", "ringkasan", "objective", "tentang")),
-    ("contact", ("contact", "kontak", "personal", "data diri", "biodata", "informasi pribadi")),
+    ("contact", ("contact", "kontak", "hubungi", "personal", "data diri", "biodata", "informasi pribadi")),
 )
 
 

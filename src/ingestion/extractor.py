@@ -164,6 +164,17 @@ ROLE_WORDS = re.compile(
 TOEIC_REGEX = re.compile(rf"\btoeic\b{_YEAR_GAP}[^\d\n]{{0,30}}?(\d{{2,3}})(?!\d)", re.IGNORECASE)
 
 
+# Kata label dan nama tempat: baris yang memuatnya bukan nama orang ("Hubungi Bandung", "Jawa Barat")
+NOT_NAME_WORDS = re.compile(
+    r"\b(?:hubungi|kontak|contact|profil|profile|tentang|about|alamat|address|telepon|telp|phone|email|"
+    r"whatsapp|linkedin|github|portfolio|portofolio|pendidikan|education|pengalaman|experience|keahlian|"
+    r"skills?|bahasa|languages?|ringkasan|summary|objective|sertifikasi|sertifikat|kota|kabupaten|indonesia|"
+    r"jawa|sumatera|kalimantan|sulawesi|papua|bali|banten|jakarta|bandung|surabaya|yogyakarta|semarang|"
+    r"medan|malang|bekasi|depok|tangerang|bogor)\b",
+    re.IGNORECASE,
+)
+
+
 def _name_candidates(lines: List[str]) -> List[str]:
     found = []
     for line in lines:
@@ -174,6 +185,7 @@ def _name_candidates(lines: List[str]) -> List[str]:
             and all(w.replace("'", "").replace("-", "").isalpha() for w in words)
             and not section_of_heading(head)
             and not ROLE_WORDS.search(head)
+            and not NOT_NAME_WORDS.search(head)
         ):
             found.append(head)
     return found

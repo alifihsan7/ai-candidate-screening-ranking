@@ -147,3 +147,11 @@ def test_parse_cv_reads_salary_and_domicile_when_stated():
 
     draft_juta = parse_cv_text_to_draft_form("Expected salary: 12,5 juta")
     assert draft_juta["preference"]["expected_salary"] == 12_500_000.0
+
+
+def test_guess_name_skips_labels_and_places():
+    from src.ingestion.extractor import _guess_name
+
+    assert _guess_name(["Hubungi", "Hubungi Bandung", "Jawa Barat", "Budi Santoso Putra"], "") == "Budi Santoso Putra"
+    assert _guess_name(["Hubungi Bandung", "Contact Me", "Jawa Barat"], "") == ""
+    assert _guess_name(["Siti Rahma", "Bandung"], "") == "Siti Rahma"
