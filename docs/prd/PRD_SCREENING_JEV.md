@@ -55,7 +55,7 @@ Prinsip: kode membaca berkas dan memecah bagian; AI generatif menyusun isian dar
 | Apakah entri pengalaman benar pekerjaan | Jev (`noul`) | Entri yang kemungkinan organisasi, proyek, atau pendidikan diberi catatan untuk kandidat; tidak dihapus otomatis |
 | Jenjang pendidikan | Jev (`choice`), kode sebagai cadangan | Jawaban Jev dipakai bila keyakinannya ≥ 0,6 |
 
-Pengecekan Jev hanya berjalan bila `SCORING_ENGINE=jev`. Data yang dikirim melewati gerbang data pribadi dengan daftar izin sendiri (entri pengalaman dan potongan teks pendidikan; nama, kontak, dan pola kontak dihapus).
+Pengecekan Jev selalu berjalan saat CV dibaca. Data yang dikirim melewati gerbang data pribadi dengan daftar izin sendiri (entri pengalaman dan potongan teks pendidikan; nama, kontak, dan pola kontak dihapus).
 
 Master daftar kampus (Rule Bagian 4) dipakai hanya untuk saran isian: kolom kampus di formulir dan daftar tier di menu admin menyarankan nama resmi saat kandidat atau admin mengetik nama atau singkatan. Teks bebas tetap diizinkan. Pencocokan kampus kandidat dengan daftar tier tetap dilakukan Jev saat penilaian (`tier_kampus`). Isi awal berasal dari kamus singkatan di kode (45 kampus); daftar resmi PDDIKTI diimpor admin lewat CSV (`kode_pt,nama,singkatan`).
 
@@ -119,7 +119,6 @@ Rule Bagian 5: usia/tanggal lahir, jenis kelamin, agama, kontak (email/HP), dan 
 
 | Hal | Ketentuan |
 | :--- | :--- |
-| `SCORING_ENGINE` | `jev` = penilaian oleh Jev sesuai aturan. Selain itu dipakai mesin legacy (pencocokan teks lama), yang **tidak** sesuai aturan dan hanya sementara sampai K-06 diputuskan. Dossier menyebut mesin mana yang menilai |
 | `TYPESAFE_API_KEY` | Rahasia lingkungan di `.env`, tidak di repo |
 | `JEV_MODEL` | Nama model tetap. Bila kosong dipakai `jev-latest` dengan peringatan, karena alias bisa berubah |
 | Log | SDK mencatat isi permintaan pada level debug; level log produksi tidak boleh `debug` |
@@ -140,7 +139,7 @@ Rule Bagian 5: usia/tanggal lahir, jenis kelamin, agama, kontak (email/HP), dan 
 
 | ID | Keputusan | Status |
 | :-- | :--- | :--- |
-| K-06 | Apakah data kandidat boleh dikirim ke TypeSafe, dan dengan perjanjian apa (UU PDP, transfer ke luar negeri) | **Terbuka.** Syarat untuk `SCORING_ENGINE=jev` di produksi |
+| K-06 | Apakah data kandidat boleh dikirim ke TypeSafe, dan dengan perjanjian apa (UU PDP, transfer ke luar negeri) | **Terbuka.** Penilaian selalu memakai Jev sejak 18 November 2026 (mesin rumus lama dan `SCORING_ENGINE` dihapus), jadi tanpa izin ini penilaian tidak punya cadangan |
 | K-07 | Penyimpanan permanen untuk lamaran, catatan penilaian, dan riwayat status | **Selesai**: PostgreSQL `candidate_screening`; data pribadi terenkripsi di tabel terpisah. Masa simpan data (R-21) belum ditetapkan |
 | K-08 | Autentikasi HR untuk dashboard dan kontak kandidat | **Selesai**: login HR/admin dengan sesi; dashboard, kontak, ubah status, dan penilaian ulang wajib login; setiap pembukaan kontak dicatat. Menu admin lowongan hanya untuk peran admin |
 | K-10 | Penyedia AI generatif untuk penulis ringkasan dan ekstraksi CV, serta izin mengirim data kandidat (yang sudah disaring) ke sana | **Terbuka.** Sementara lewat 9router (akun Antigravity); disarankan API resmi berbayar sebelum dipakai untuk data pelamar sungguhan |

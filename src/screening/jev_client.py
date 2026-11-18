@@ -1,7 +1,7 @@
 """
 Klien Jev dan penyusun catatan penilaian.
 
-Dipakai oleh `src/screening/rule_engine.py` bila SCORING_ENGINE=jev.
+Dipakai oleh `src/screening/rule_engine.py`; penilaian selalu memakai Jev.
 """
 
 from __future__ import annotations

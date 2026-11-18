@@ -116,9 +116,11 @@ def test_submit_candidate_form_and_scoring_evaluation():
     assert res.status_code == 200
     dossier = res.json()
 
+    # Penilaian selalu oleh Jev (di uji: Jev tiruan); skor dan kategorinya harus konsisten
     assert dossier["application_id"] == app_id
-    assert dossier["final_score"] >= 80
-    assert dossier["visual_band"] == VisualScoreBand.TINGGI.value
+    assert dossier["scoring_engine"] == "jev" and dossier["assessment_status"] == "selesai"
+    assert dossier["final_score"] is not None
+    assert dossier["visual_band"] == VisualScoreBand.SEDANG.value  # Jev tiruan memberi 75
     assert len(dossier["kelebihan"]) >= 1
 
     # Verifikasi bahwa respon dossier sama sekali tidak membocorkan PII (nama, agama, gender, kontak)
@@ -180,7 +182,8 @@ def test_submit_program_scores_all_options_and_auto_assigns_priorities():
     assert all(o["is_auto_priority"] for o in options)
     assert options[0]["score"] >= options[1]["score"]
     assert dossier["final_score"] == options[0]["score"]
-    assert dossier["sub_scores"] is None
+    # Breakdown 7.6: opsi utama juga mendapat 4 subskor sebagai rincian
+    assert dossier["sub_scores"] is not None
 
 
 def test_submit_program_with_candidate_priority_uses_first_choice_as_primary():

@@ -31,26 +31,6 @@ from .schemas import (
     ScoreDossier,
 )
 
-from .campus_matcher import (
-    clean_text,
-    resolve_canonical_name,
-    fuzzy_similarity,
-    is_campus_matched,
-    resolve_campus_tier,
-)
-
-from .evaluator import (
-    CandidateEvaluator,
-    evaluate_candidate,
-    evaluate_multi_position,
-    evaluate_multi_position_program,
-    quarantine_pii,
-    compute_skills_score,
-    compute_experience_score,
-    compute_education_score,
-    compute_preference_score,
-)
-
 __all__ = [
     # Schemas & Enums
     "WorkModel",
@@ -77,20 +57,4 @@ __all__ = [
     "CandidateForm",
     "JobRequirements",
     "ScoreDossier",
-    # Campus Matcher
-    "clean_text",
-    "resolve_canonical_name",
-    "fuzzy_similarity",
-    "is_campus_matched",
-    "resolve_campus_tier",
-    # Evaluator Engine
-    "CandidateEvaluator",
-    "evaluate_candidate",
-    "evaluate_multi_position",
-    "evaluate_multi_position_program",
-    "quarantine_pii",
-    "compute_skills_score",
-    "compute_experience_score",
-    "compute_education_score",
-    "compute_preference_score",
 ]

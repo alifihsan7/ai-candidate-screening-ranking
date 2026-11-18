@@ -175,7 +175,6 @@ def test_api_flow_uses_narrator(monkeypatch):
     from src.api.main import app
 
     llm = FakeLlm()
-    monkeypatch.setenv("SCORING_ENGINE", "jev")
     monkeypatch.setattr(routes, "_assessor", JevAssessor(FakeJev(level_fraction=0.9).client(), InMemoryAssessmentStore()))
     monkeypatch.setattr(routes, "_narrator", llm.narrator())
     monkeypatch.setattr(routes, "_narrator_loaded", True)

@@ -13,8 +13,7 @@ WorkingDirectory=/home/alifihsan/ai-candidate-screening-ranking
 Environment=PATH=/home/alifihsan/ai-candidate-screening-ranking/.venv/bin:/usr/local/bin:/usr/bin:/bin
 Environment=PYTHONPATH=/home/alifihsan/ai-candidate-screening-ranking
 EnvironmentFile=-/home/alifihsan/ai-candidate-screening-ranking/.env
-# Penilaian Jev aktif hanya bila .env berisi SCORING_ENGINE=jev (butuh
-# TYPESAFE_API_KEY dan keputusan K-06). Tanpa itu dipakai mesin legacy.
+# Penilaian selalu memakai Jev; .env wajib berisi TYPESAFE_API_KEY.
 ExecStart=/home/alifihsan/ai-candidate-screening-ranking/.venv/bin/uvicorn src.api.main:app --host 0.0.0.0 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips=* --access-log
 Restart=always
 RestartSec=5s

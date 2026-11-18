@@ -6,7 +6,6 @@ Doktrin: Form-First, Anti-Bias PII Isolation, Deterministic 4-Dimension Scoring,
 
 from __future__ import annotations
 import logging
-import os
 import uuid
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
@@ -21,7 +20,6 @@ from src.domain.schemas import (
     SubmissionReceipt,
     VisualScoreBand,
 )
-from src.domain.evaluator import evaluate_candidate
 from src.screening.jev_client import JevAssessor, JevClient
 from src.screening.narrator import Narrator, NarratorSettings, narrate
 from src.screening.pii_gate import build_jev_state
@@ -29,7 +27,6 @@ from src.screening.rule_engine import (
     assess_program,
     assess_single,
     pending_dossier,
-    resolve_program,
 )
 import asyncio
 
@@ -60,14 +57,8 @@ from src.storage.repository import (
 router = APIRouter(prefix="/api/v1", tags=["Recruitment Screening Engine"])
 logger = logging.getLogger(__name__)
 
-# Rule Screening: penilaian dilakukan model AI (Jev). Mesin "legacy" adalah
-# pencocokan teks deterministik lama dan hanya dipakai selama Jev belum
-# diaktifkan (keputusan K-06 soal pengiriman data ke TypeSafe).
-SCORING_ENGINE_ENV = "SCORING_ENGINE"
-
-
-def scoring_engine() -> str:
-    return "jev" if os.environ.get(SCORING_ENGINE_ENV, "").strip().lower() == "jev" else "legacy"
+# Rule Screening: penilaian selalu dilakukan model AI (Jev). Mesin rumus lama sudah
+# dihapus (keputusan pemilik produk, 18 November 2026; breakdown 2.5).
 
 
 _assessment_store = assessment_store
@@ -128,8 +119,8 @@ async def _with_genai_extraction(cv_text: str, draft: Dict[str, Any]) -> Dict[st
 
 
 async def _finish_draft(draft: Dict[str, Any], *, used_ocr: bool) -> Dict[str, Any]:
-    """Pengecekan Jev (bila aktif), catatan untuk kandidat, lalu buang kolom internal."""
-    if scoring_engine() == "jev" and (draft.get("experiences") or draft.get("_education_sources")):
+    """Pengecekan Jev, catatan untuk kandidat, lalu buang kolom internal."""
+    if draft.get("experiences") or draft.get("_education_sources"):
         try:
             await check_draft_with_jev(draft, get_assessor()._client)
         except Exception:  # noqa: BLE001 - draf tetap dipakai tanpa pengecekan Jev
@@ -235,30 +226,6 @@ def _carry_over(new: CandidateScoreDossier, application_id: str, *, attempted: b
     return new.model_copy(update=update)
 
 
-def _legacy_program_dossier(
-    submission: CandidateFormSubmission,
-    options: List[JobPositionRequirement],
-    priority_ids: List[str],
-    applied_vacancy_id: str,
-) -> CandidateScoreDossier:
-    per_option = {opt.vacancy_id: evaluate_candidate(submission, opt) for opt in options}
-    scored = {
-        vid: (d.final_score, f"Dinilai dengan pencocokan teks lama: {d.visual_band.value}.")
-        for vid, d in per_option.items()
-        if d.final_score is not None
-    }
-    primary_id, ranked = resolve_program(options, scored, priority_ids)
-    base = per_option[primary_id]
-    return base.model_copy(
-        update={
-            "sub_scores": None,
-            "program_options": ranked,
-            "applied_vacancy_id": applied_vacancy_id,
-            "requested_priority_ids": list(priority_ids),
-        }
-    )
-
-
 async def _run_jev_single(submission: CandidateFormSubmission, vacancy: JobPositionRequirement, force: bool) -> None:
     try:
         dossier = await assess_single(get_assessor(), submission, vacancy, force=force)
@@ -321,8 +288,6 @@ async def resume_assessments(*, include_failed: bool) -> int:
 
     Rule Bagian 6: lamaran tetap "Belum dinilai" sampai skor tersedia; tidak ada skor pengganti.
     """
-    if scoring_engine() != "jev":
-        return 0
     count = 0
     for dossier in dossier_repo.list_all_dossiers():
         due = dossier.assessment_status == "menunggu" or (
@@ -426,8 +391,8 @@ async def extract_raw_text_to_draft_form(
     response_model=SubmissionReceipt,
     summary="Kirim formulir lamaran lowongan reguler",
     description=(
-        "Memisahkan data pribadi lalu menilai formulir. Dengan SCORING_ENGINE=jev, penilaian berjalan"
-        " di latar dan dossier berstatus 'Belum Dinilai' sampai Jev selesai."
+        "Memisahkan data pribadi lalu menilai formulir. Penilaian Jev berjalan di latar dan dossier"
+        " berstatus 'Belum Dinilai' sampai Jev selesai."
     ),
 )
 def submit_and_evaluate_candidate(
@@ -455,11 +420,8 @@ def submit_and_evaluate_candidate(
     dossier_repo.save_quarantined_pii(quarantined_pii)
     dossier_repo.save_submission(clean_submission)
 
-    if scoring_engine() == "jev":
-        dossier = pending_dossier(clean_submission.application_id, vac.vacancy_id)
-        background_tasks.add_task(_run_jev_single, clean_submission, vac, False)
-    else:
-        dossier = evaluate_candidate(clean_submission, vac)
+    dossier = pending_dossier(clean_submission.application_id, vac.vacancy_id)
+    background_tasks.add_task(_run_jev_single, clean_submission, vac, False)
 
     dossier_repo.save_dossier(dossier.model_copy(update={"applied_vacancy_id": vac.vacancy_id}))
     applicant_store.link_application(applicant.id, clean_submission.application_id)
@@ -509,15 +471,12 @@ def submit_and_evaluate_multi_position(
     dossier_repo.save_quarantined_pii(quarantined_pii)
     dossier_repo.save_submission(clean_submission)
 
-    if scoring_engine() == "jev":
-        dossier = pending_dossier(clean_submission.application_id, vac.vacancy_id).model_copy(
-            update={"applied_vacancy_id": vac.vacancy_id, "requested_priority_ids": list(req.priority_ids)}
-        )
-        background_tasks.add_task(
-            _run_jev_program, clean_submission, options, list(req.priority_ids), vac.vacancy_id, False
-        )
-    else:
-        dossier = _legacy_program_dossier(clean_submission, options, list(req.priority_ids), vac.vacancy_id)
+    dossier = pending_dossier(clean_submission.application_id, vac.vacancy_id).model_copy(
+        update={"applied_vacancy_id": vac.vacancy_id, "requested_priority_ids": list(req.priority_ids)}
+    )
+    background_tasks.add_task(
+        _run_jev_program, clean_submission, options, list(req.priority_ids), vac.vacancy_id, False
+    )
 
     dossier_repo.save_dossier(dossier)
     applicant_store.link_application(applicant.id, clean_submission.application_id)
@@ -555,23 +514,14 @@ def reassess(candidate_id: str, background_tasks: BackgroundTasks) -> CandidateS
         "assessment_attempts": 0,  # permintaan HR memulai hitungan percobaan dari awal
     }
 
-    if scoring_engine() == "jev":
-        dossier = pending_dossier(candidate_id, current.vacancy_id).model_copy(update=keep)
-        dossier_repo.save_dossier(dossier)
-        if vac.is_program_vacancy:
-            background_tasks.add_task(
-                _run_jev_program, submission, _program_options(vac), priority_ids, vac.vacancy_id, True
-            )
-        else:
-            background_tasks.add_task(_run_jev_single, submission, vac, True)
-        return dossier
-
-    if vac.is_program_vacancy:
-        dossier = _legacy_program_dossier(submission, _program_options(vac), priority_ids, vac.vacancy_id)
-    else:
-        dossier = evaluate_candidate(submission, vac)
-    dossier = dossier.model_copy(update=keep)
+    dossier = pending_dossier(candidate_id, current.vacancy_id).model_copy(update=keep)
     dossier_repo.save_dossier(dossier)
+    if vac.is_program_vacancy:
+        background_tasks.add_task(
+            _run_jev_program, submission, _program_options(vac), priority_ids, vac.vacancy_id, True
+        )
+    else:
+        background_tasks.add_task(_run_jev_single, submission, vac, True)
     return dossier
 
 

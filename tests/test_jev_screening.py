@@ -18,6 +18,7 @@ import pytest
 from typesafe_sdk import AsyncTypeSafeClient, RetryPolicy
 
 from auth_helpers import login_as_applicant
+from fake_jev import FakeJev
 from src.domain.schemas import CampusTierConfig, JobPositionRequirement
 from src.ingestion.sanitizer import sanitize_and_isolate_pii
 from src.screening.assessment_log import InMemoryAssessmentStore
@@ -154,70 +155,6 @@ TIERED = REQUIREMENT.model_copy(
 def _clean_submission():
     _, submission = sanitize_and_isolate_pii(copy.deepcopy(RAW_FORM))
     return submission
-
-
-class FakeJev:
-    """Transport tiruan: mencatat setiap permintaan dan menjawab semua pertanyaan."""
-
-    def __init__(
-        self,
-        status_code: int = 200,
-        model: str = "jev-2026-09-30",
-        fail_when_contains: str = "",
-        level_fraction: float = 0.75,
-        tier_choice: str = "",
-    ) -> None:
-        self.requests: List[httpx2.Request] = []
-        self.status_code = status_code
-        self.model = model
-        self.fail_when_contains = fail_when_contains
-        self.level_fraction = level_fraction
-        self.tier_choice = tier_choice
-
-    def handler(self, request: httpx2.Request) -> httpx2.Response:
-        self.requests.append(request)
-        raw = request.content.decode("utf-8")
-        if self.status_code != 200:
-            return httpx2.Response(self.status_code, json={"detail": "unavailable"})
-        if self.fail_when_contains and self.fail_when_contains in raw:
-            return httpx2.Response(503, json={"detail": "unavailable"})
-        body = json.loads(raw)
-        answers: Dict[str, Any] = {}
-        for name, question in body["questions"].items():
-            if question["type"] == "score":
-                levels = len(question["criteria"])
-                answers[name] = {
-                    "type": "score",
-                    "score": (levels - 1) * self.level_fraction,
-                    "confidence": 0.8,
-                    "legend": {str(i): c for i, c in enumerate(question["criteria"])},
-                    "probabilities": {str(i): 1 / levels for i in range(levels)},
-                }
-            elif question["type"] == "noul":
-                # _1 = belum terbukti, lainnya terbukti
-                answers[name] = {"type": "noul", "noul": 0.2 if name.endswith("_1") else 0.9}
-            elif question["type"] == "choice":
-                labels = list(question["criteria"])
-                pick = self.tier_choice if name == "tier_kampus" and self.tier_choice else labels[0]
-                answers[name] = {
-                    "type": "choice",
-                    "choice": pick,
-                    "confidence": 0.9,
-                    "probabilities": {label: 1 / len(labels) for label in labels},
-                }
-        return httpx2.Response(
-            200,
-            json={"model": self.model, "usage": {"input_tokens": 321, "output_tokens": 9}, "answers": answers},
-        )
-
-    def client(self) -> JevClient:
-        sdk = AsyncTypeSafeClient(
-            api_key="test-key-not-real",
-            transport=httpx2.MockTransport(self.handler),
-            compression=False,
-            retry=RetryPolicy(max_retries=0),
-        )
-        return JevClient(sdk, JevSettings(model="jev-test-pinned", max_retries=0))
 
 
 def _run(fake: FakeJev, coro_factory, store: InMemoryAssessmentStore | None = None):
@@ -565,7 +502,7 @@ def test_normalized_score_scales_to_hundred():
 
 
 # ----------------------------------------------------------------------------
-# API dengan SCORING_ENGINE=jev
+# API (penilaian selalu Jev)
 # ----------------------------------------------------------------------------
 
 def test_api_jev_engine_returns_pending_then_scores_in_background(monkeypatch):
@@ -575,7 +512,6 @@ def test_api_jev_engine_returns_pending_then_scores_in_background(monkeypatch):
     from src.api.main import app
 
     fake = FakeJev(level_fraction=0.9)
-    monkeypatch.setenv("SCORING_ENGINE", "jev")
     monkeypatch.setattr(routes, "_assessor", JevAssessor(fake.client(), InMemoryAssessmentStore()))
 
     form = copy.deepcopy(RAW_FORM)
@@ -617,7 +553,6 @@ def test_failed_assessment_is_marked_and_retried(monkeypatch):
     from src.api import routes
     from src.api.main import app
 
-    monkeypatch.setenv("SCORING_ENGINE", "jev")
     failing = FakeJev(status_code=503)
     monkeypatch.setattr(routes, "_assessor", JevAssessor(failing.client(), InMemoryAssessmentStore()))
 
@@ -646,7 +581,6 @@ def test_retries_stop_after_max_attempts(monkeypatch):
     from src.api import routes
     from src.api.main import app
 
-    monkeypatch.setenv("SCORING_ENGINE", "jev")
     monkeypatch.setattr(routes, "_assessor", JevAssessor(FakeJev(status_code=503).client(), InMemoryAssessmentStore()))
     with TestClient(app) as api:
         login_as_applicant(api)
@@ -672,7 +606,6 @@ def test_interrupted_assessment_resumes(monkeypatch):
     from src.screening.rule_engine import pending_dossier
     from src.storage.repository import dossier_repo
 
-    monkeypatch.setenv("SCORING_ENGINE", "jev")
     monkeypatch.setattr(routes, "_assessor", JevAssessor(FakeJev(level_fraction=0.8).client(), InMemoryAssessmentStore()))
     with TestClient(app) as api:
         login_as_applicant(api)

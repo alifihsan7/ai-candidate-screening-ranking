@@ -18,12 +18,12 @@ Status di branch `claude/sleepy-goldberg-nghh76`, yang sudah ter-deploy di produ
 
 ## Setting production (`.env`, isi tidak di-commit)
 
-`TYPESAFE_API_KEY`, `SCORING_ENGINE=jev`, `DATABASE_URL`, `PII_ENCRYPTION_KEY`, `NARRATOR_BASE_URL=http://127.0.0.1:20128/v1` (9router lokal), `NARRATOR_MODEL=ag/gemini-3.8-flash`, `CV_EXTRACTOR_MODEL=ag/gemini-3.8-flash-low`. `JEV_MODEL` sengaja kosong (memakai `jev-latest`).
+`TYPESAFE_API_KEY`, `DATABASE_URL`, `PII_ENCRYPTION_KEY`, `NARRATOR_BASE_URL=http://127.0.0.1:20128/v1` (9router lokal), `NARRATOR_MODEL=ag/gemini-3.8-flash`, `CV_EXTRACTOR_MODEL=ag/gemini-3.8-flash-low`. `JEV_MODEL` sengaja kosong (memakai `jev-latest`).
 
 ## Perlu perhatian
 
 - **9router sering tidak menjawab** (terakhir 18 November, timeout terus). Gemini lewat 9router memakai akun Antigravity, bukan API resmi. Untuk pindah ke API resmi, ganti `NARRATOR_BASE_URL` ke `https://generativelanguage.googleapis.com/v1beta/openai`, `NARRATOR_MODEL` ke `gemini-3.8-flash`, isi `NARRATOR_API_KEY`, lalu restart.
-- **K-06**: izin mengirim data kandidat ke TypeSafe belum diputuskan.
+- **K-06**: izin mengirim data kandidat ke TypeSafe belum diputuskan. Penilaian selalu memakai Jev (mesin rumus lama sudah dihapus), jadi tidak ada cadangan bila izin ini ditolak. `SCORING_ENGINE` di `.env` tidak dibaca lagi dan boleh dihapus.
 - **K-10**: penyedia AI generatif dan izin datanya belum diputuskan.
 - **Akun pelamar**: nama di tabel `applicants` disimpan tanpa enkripsi (email hanya sidik HMAC, sandi di-hash). Sengaja dibiarkan dulu; enkripsi dengan `PII_ENCRYPTION_KEY` dikerjakan bersama cadangan database. Akun belum punya reset sandi, hapus akun, atau masa simpan.
 
@@ -32,7 +32,6 @@ Status di branch `claude/sleepy-goldberg-nghh76`, yang sudah ter-deploy di produ
 | Pekerjaan | Butuh keputusan? |
 | :--- | :--- |
 | Impor daftar kampus resmi (baru 45 kampus) | Menunggu file daftar kampus |
-| Hapus mesin penilaian lama (`SCORING_ENGINE` selain `jev`) | Ya, bergantung pada K-06 |
 | Gabungkan branch ke `main` lewat PR | Ya |
 | Cadangan database, masa simpan data, kelola akun lewat web | Ya |
 | Tinjau teks persetujuan pelamar (`frontend/src/utils/consent.ts`, versi 2026-11-18.2). Teks ini draf, belum diperiksa tim hukum; bila diubah, naikkan versinya di situ dan di `CONSENT_VERSION` (`src/applicants/routes.py`) | Ya |

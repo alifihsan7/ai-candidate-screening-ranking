@@ -36,8 +36,7 @@ Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Te
 | 2.2 | Isi yang dinilai pada tiap kriteria | Pertanyaan ke Jev mengikuti teks aturan | ✅ |
 | 2.3 | Fresh graduate pada posisi junior dinilai dari potensi dan proyek yang relevan | Centang "fresh graduate" di formulir dikirim ke Jev sebagai `lulusan_baru` | ✅ |
 | 2.4 | Bobot diatur admin per posisi, total wajib 100% | Ada. Ditolak bila total bukan 100%. Peran admin digabung ke HR: hanya ada satu peran, HR, yang mengatur bobot, lowongan, dan daftar kampus. Keputusan pemilik produk, 18 November 2026 | 🔷 |
-| 2.5 | Skor akhir ditentukan AI, bukan rumus; bisa sedikit berbeda bila dinilai ulang | Skor akhir adalah jawaban Jev untuk pertanyaan `skor_akhir`. Bobot disebut sebagai pedoman | ✅ |
-| 2.6 | — | Bila `SCORING_ENGINE` bukan `jev`, sistem memakai mesin rumus lama. Production memakai `jev` | ➕ |
+| 2.5 | Skor akhir ditentukan AI, bukan rumus; bisa sedikit berbeda bila dinilai ulang | Skor akhir selalu jawaban Jev untuk pertanyaan `skor_akhir`; mesin rumus lama sudah dihapus. Bobot disebut sebagai pedoman | ✅ |
 
 ## Bagian 3. Persyaratan per posisi
 
@@ -92,4 +91,3 @@ Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Te
 | Poin | Pekerjaan | Butuh keputusan? |
 | :-- | :--- | :--- |
 | 4.7 | Lengkapi kode PT dan cek 45 pasangan nama mirip yang belum digabung (`data/kampus/kampus_impor_catatan.md`) | Tidak; kode PT menunggu data PDDIKTI |
-| 2.6 | Hapus mesin rumus lama | Ya: bergantung pada izin pengiriman data ke TypeSafe (K-06) |
