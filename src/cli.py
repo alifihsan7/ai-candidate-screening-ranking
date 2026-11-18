@@ -1,7 +1,7 @@
 """
-Perintah admin dari terminal server.
+Perintah pengelola akun dari terminal server.
 
-    python -m src.cli create-user --username nama --role admin [--name "Nama Tampilan"]
+    python -m src.cli create-user --username nama [--name "Nama Tampilan"]
     python -m src.cli reset-password --username nama
 
 Kata sandi diminta secara interaktif (tidak tampil dan tidak masuk riwayat shell),
@@ -15,7 +15,7 @@ import getpass
 import sys
 
 from src.auth.passwords import MIN_PASSWORD_LENGTH, hash_password
-from src.auth.store import ROLES, MemoryAuthStore, auth_store
+from src.auth.store import MemoryAuthStore, auth_store
 
 
 def _read_password(from_stdin: bool) -> str:
@@ -34,9 +34,8 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m src.cli")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    create = sub.add_parser("create-user", help="Buat akun HR atau admin (aksesnya sama; peran hanya label)")
+    create = sub.add_parser("create-user", help="Buat akun HR")
     create.add_argument("--username", required=True)
-    create.add_argument("--role", choices=ROLES, required=True)
     create.add_argument("--name", default="")
     create.add_argument("--password-stdin", action="store_true")
 
@@ -51,7 +50,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.command == "create-user":
         password = _read_password(args.password_stdin)
         try:
-            user = auth_store.create_user(args.username.strip(), hash_password(password), args.role, args.name)
+            user = auth_store.create_user(args.username.strip(), hash_password(password), "hr", args.name)
         except ValueError as exc:
             sys.exit(str(exc))
         print(f"Akun '{user.username}' ({user.role}) dibuat.")

@@ -97,8 +97,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {hrUser ? (
             <div className="flex items-center gap-2 text-xs text-[#2D4439]">
               <span className="hidden md:inline">
-                {hrUser.display_name}{' '}
-                <span className="text-[#385145]">({hrUser.role === 'admin' ? 'Admin' : 'HR'})</span>
+                {hrUser.display_name}
               </span>
               <button
                 type="button"

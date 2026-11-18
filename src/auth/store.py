@@ -10,7 +10,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
 
 SESSION_TTL = timedelta(hours=12)
-ROLES = ("hr", "admin")
+# Satu peran: HR (breakdown 2.4; peran admin sudah digabung ke HR)
+ROLES = ("hr",)
 
 
 @dataclass(frozen=True)

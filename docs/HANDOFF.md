@@ -11,9 +11,9 @@ Status di branch `claude/sleepy-goldberg-nghh76`, yang sudah ter-deploy di produ
 | Penjelasan untuk HR | Ringkasan, kelebihan, dan kekurangan ditulis Gemini 3.8 Flash dari temuan Jev, lalu dicek: tanpa kontak, tanpa data Rule Bagian 5, dan setiap angka harus ada di data. Bila gagal, dipakai kalimat susunan kode |
 | Pembacaan CV | Docling (+ OCR Tesseract untuk CV gambar). Gemini menyusun isian dari bagian CV tanpa nama dan kontak, dan setiap nilai wajib ada di teks CV. Bila Gemini gagal, dipakai pembaca kode. Ada pengaman: selama 2 menit setelah Gemini timeout, ekstraksi langsung memakai pembaca kode |
 | Data pribadi | Hanya data dari daftar izin yang dikirim ke Jev/Gemini. Kontak dienkripsi di database, dan setiap pembukaan kontak oleh HR dicatat |
-| Login | HR dan admin dengan akses yang sama (breakdown 2.4); akun dibuat lewat `python -m src.cli create-user` |
-| Portal | Halaman depan memilih pelamar atau HR/admin. Pelamar wajib punya akun untuk membaca CV dan mengirim lamaran; akunnya terpisah dari akun HR. Di "Lamaran Saya" pelamar hanya melihat posisi dan tahap, tanpa skor |
-| Kelola lowongan | Bobot wajib 100%, tier kampus, opsi program, buka/tutup, dan daftar kampus. Bisa dibuka akun HR maupun admin |
+| Login | Satu peran, HR (peran admin digabung, breakdown 2.4); akun dibuat lewat `python -m src.cli create-user` |
+| Portal | Halaman depan memilih pelamar atau HR. Pelamar wajib punya akun untuk membaca CV dan mengirim lamaran; akunnya terpisah dari akun HR. Di "Lamaran Saya" pelamar hanya melihat posisi dan tahap, tanpa skor |
+| Kelola lowongan | Bobot wajib 100%, tier kampus, opsi program, buka/tutup, dan daftar kampus. Dibuka akun HR |
 | Tampilan | Bahasa umum, tanpa klaim keliru; sudah diaudit dengan panduan antislop |
 
 ## Setting production (`.env`, isi tidak di-commit)

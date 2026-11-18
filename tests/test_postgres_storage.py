@@ -168,15 +168,15 @@ def test_postgres_auth_store_users_sessions_and_contact_log(pool):
     from src.auth.store import PostgresAuthStore
 
     store = PostgresAuthStore(pool)
-    user = store.create_user("admin.uji", hash_password("sandi-uji-panjang"), "admin", "Admin Uji")
+    user = store.create_user("hr.pg.uji", hash_password("sandi-uji-panjang"), "hr", "HR Uji")
     with pytest.raises(ValueError):
-        store.create_user("admin.uji", hash_password("lain-lain-lain"), "hr")
+        store.create_user("hr.pg.uji", hash_password("lain-lain-lain"), "hr")
 
-    fetched = store.get_by_username("admin.uji")
-    assert fetched.role == "admin" and verify_password("sandi-uji-panjang", fetched.password_hash)
+    fetched = store.get_by_username("hr.pg.uji")
+    assert fetched.role == "hr" and verify_password("sandi-uji-panjang", fetched.password_hash)
 
     token = store.create_session(user.id)
-    assert store.user_for_token(token).username == "admin.uji"
+    assert store.user_for_token(token).username == "hr.pg.uji"
     with pool.connection() as conn:
         stored = conn.execute("SELECT token_hash FROM sessions").fetchone()[0]
     assert stored != token  # token asli tidak disimpan
@@ -185,7 +185,7 @@ def test_postgres_auth_store_users_sessions_and_contact_log(pool):
     with pool.connection() as conn:
         assert conn.execute("SELECT count(*) FROM contact_access_log").fetchone()[0] == 1
 
-    assert store.set_password("admin.uji", hash_password("sandi-baru-panjang"))
+    assert store.set_password("hr.pg.uji", hash_password("sandi-baru-panjang"))
     assert store.user_for_token(token) is None
 
     token2 = store.create_session(user.id)
@@ -193,7 +193,7 @@ def test_postgres_auth_store_users_sessions_and_contact_log(pool):
     assert store.user_for_token(token2) is None
 
     with pool.connection() as conn:
-        conn.execute("UPDATE users SET is_active = false WHERE username = 'admin.uji'")
+        conn.execute("UPDATE users SET is_active = false WHERE username = 'hr.pg.uji'")
     assert store.user_for_token(store.create_session(user.id)) is None
 
 
@@ -241,3 +241,20 @@ def test_applicant_accounts_sessions_and_links(pool):
     assert store.application_ids(a.id) == ["APP-PG-1"]
     other = store.create("kunci-b", "Pelamar B", "hash-b")
     assert store.application_ids(other.id) == []
+
+
+def test_migration_6_turns_admin_accounts_into_hr():
+    assert "test" in TEST_URL
+    with ConnectionPool(TEST_URL, min_size=1, max_size=2, open=True) as p:
+        with p.connection() as conn:
+            conn.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
+            conn.execute("CREATE TABLE schema_migrations (version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())")
+            for version, sql in enumerate(postgres.MIGRATIONS[:5], start=1):
+                conn.execute(sql)
+                conn.execute("INSERT INTO schema_migrations (version) VALUES (%s)", (version,))
+            conn.execute("INSERT INTO users (username, role, password_hash) VALUES ('lama.admin', 'admin', 'x')")
+        postgres.migrate(p)
+        with p.connection() as conn:
+            assert conn.execute("SELECT role FROM users WHERE username = 'lama.admin'").fetchone()[0] == "hr"
+            with pytest.raises(Exception):
+                conn.execute("INSERT INTO users (username, role, password_hash) VALUES ('baru', 'admin', 'x')")

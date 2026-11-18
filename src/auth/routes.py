@@ -1,4 +1,4 @@
-"""Endpoint login HR/admin dan dependensi pemeriksaan peran."""
+"""Endpoint login HR dan dependensi pemeriksaan peran."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ COOKIE_NAME = "cs_session"
 MAX_FAILURES = 5
 FAILURE_WINDOW_SECONDS = 15 * 60
 
-router = APIRouter(prefix="/api/v1/auth", tags=["Login HR/Admin"])
+router = APIRouter(prefix="/api/v1/auth", tags=["Login HR"])
 
 _failures: Dict[str, List[float]] = {}
 _failures_lock = threading.Lock()
@@ -122,6 +122,6 @@ def require_roles(*roles: str) -> Callable[[Request], User]:
     return dependency
 
 
-# HR dan admin punya akses yang sama (breakdown 2.4); peran hanya label akun
-require_hr = require_roles("hr", "admin")
+# Satu peran untuk semua akun internal (breakdown 2.4)
+require_hr = require_roles("hr")
 HrUser = Depends(require_hr)

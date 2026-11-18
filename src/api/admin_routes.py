@@ -1,10 +1,10 @@
 """
-Menu admin lowongan (Rule Screening Bagian 2-4).
+Menu kelola lowongan (Rule Screening Bagian 2-4).
 
-HR atau admin mengatur persyaratan per posisi, bobot empat kriteria (total wajib
-100%), daftar kampus per tier ("Target Pendidikan"), dan opsi posisi program.
-Akun HR dan admin punya akses yang sama (keputusan pemilik produk, 18 November
-2026; lihat breakdown 2.4). Perubahan lowongan memakai endpoint di sini.
+HR mengatur persyaratan per posisi, bobot empat kriteria (total wajib 100%),
+daftar kampus per tier ("Target Pendidikan"), opsi posisi program, dan daftar
+kampus. Peran admin sudah digabung ke HR (keputusan pemilik produk,
+18 November 2026; breakdown 2.4). Path /api/v1/admin tetap dipakai.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from src.domain.schemas import CandidateScoreDossier, JobPositionRequirement
 from src.storage.campuses import Campus, campus_store, parse_campus_csv
 from src.storage.repository import dossier_repo, vacancy_repo
 
-router = APIRouter(prefix="/api/v1/admin", tags=["Admin Lowongan"])
+router = APIRouter(prefix="/api/v1/admin", tags=["Kelola Lowongan"])
 
 # Rule Bagian 5 dan audit R-11: persyaratan tidak boleh memasukkan kembali data
 # yang dilarang dipakai menilai. Ini peringatan, bukan penolakan.
@@ -37,7 +37,7 @@ BIAS_PATTERNS = [
 
 
 class VacancyInput(JobPositionRequirement):
-    """Isian lowongan dari admin. vacancy_id dibuat sistem bila kosong."""
+    """Isian lowongan dari HR. vacancy_id dibuat sistem bila kosong."""
 
     vacancy_id: str = ""
     sort_order: Optional[int] = Field(default=None, description="Urutan tampil; juga urutan opsi program")

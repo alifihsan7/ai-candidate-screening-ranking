@@ -35,7 +35,7 @@ export const HrLoginForm: React.FC<HrLoginFormProps> = ({ onLoggedIn }) => {
           <span>Masuk Halaman HR</span>
         </h1>
         <p className="text-xs text-[#385145]">
-          Daftar kandidat, skor, dan data kontak hanya untuk akun HR dan admin.
+          Daftar kandidat, skor, data kontak, dan pengaturan lowongan hanya untuk akun HR.
         </p>
       </div>
 

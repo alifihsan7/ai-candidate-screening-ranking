@@ -24,5 +24,5 @@ Screening dan ranking kandidat untuk Rekrutmen TIG. Acuan utama: `docs/audit/BRE
 - Python: `.venv/bin/python -m pytest -q`
 - Tes PostgreSQL: `TEST_DATABASE_URL=postgresql:///candidate_screening_test .venv/bin/python -m pytest -q tests/test_postgres_storage.py`
 - Frontend: `cd frontend && npx tsc --noEmit -p . && npx oxlint src`
-- E2E jangan dijalankan ke production. Jalankan server uji di port 8010 dengan database `candidate_screening_test` yang dikosongkan, buat akun `hr.e2e` dan `admin.e2e` lewat `python -m src.cli create-user`, lalu jalankan `E2E_BASE_URL=http://127.0.0.1:8010 npx playwright test`. Tes e2e hanya lolos di database yang masih bersih.
+- E2E jangan dijalankan ke production. Jalankan server uji di port 8010 dengan database `candidate_screening_test` yang dikosongkan, buat akun `hr.e2e` (sandi `sandi-e2e-panjang`) lewat `python -m src.cli create-user --password-stdin`, lalu jalankan `E2E_BASE_URL=http://127.0.0.1:8010 npx playwright test`. Tes e2e hanya lolos di database yang masih bersih.
 - Uji ke layanan luar (Jev, Gemini) hanya dengan data sintetis. Hapus data uji dari database production setelah selesai.

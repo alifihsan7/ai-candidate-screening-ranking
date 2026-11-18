@@ -367,7 +367,7 @@ export function App() {
             <p className="text-xs text-[#385145]">
               {vacancyLoadError
                 ? `${vacancyLoadError} Muat ulang halaman ini beberapa saat lagi.`
-                : 'Lowongan baru akan tampil di sini setelah dibuka oleh admin.'}
+                : 'Lowongan baru akan tampil di sini setelah dibuka oleh tim HR.'}
             </p>
           </div>
         ) : activePortal === 'applicant' && applicantView === 'mine' ? (
@@ -495,7 +495,7 @@ export function App() {
           <HrLoginForm onLoggedIn={handleLoggedIn} />
         ) : activePortal === 'admin' ? (
           <div className="space-y-5">
-            <div role="tablist" aria-label="Menu admin" className="inline-flex p-1 rounded-xl bg-[#EBF1EE] border border-[#D5DFD9]">
+            <div role="tablist" aria-label="Menu kelola lowongan" className="inline-flex p-1 rounded-xl bg-[#EBF1EE] border border-[#D5DFD9]">
               {(['lowongan', 'kampus'] as const).map((tab) => (
                 <button
                   key={tab}

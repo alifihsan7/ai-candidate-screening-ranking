@@ -16,9 +16,9 @@ const CARDS = [
   {
     portal: 'hr' as const,
     icon: BarChart3,
-    title: 'HR / Admin',
-    text: 'Tinjau daftar kandidat, ubah tahap seleksi, dan kelola lowongan. Perlu akun dari admin.',
-    action: 'Masuk sebagai HR atau admin',
+    title: 'HR',
+    text: 'Tinjau daftar kandidat, ubah tahap seleksi, dan kelola lowongan. Perlu akun HR.',
+    action: 'Masuk sebagai HR',
   },
 ];
 

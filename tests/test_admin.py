@@ -11,7 +11,7 @@ ADMIN = ("admin.uji", "sandi-admin-panjang")
 
 
 def admin_client() -> TestClient:
-    ensure_user(*ADMIN, role="admin")
+    ensure_user(*ADMIN)
     client = TestClient(app)
     assert client.post("/api/v1/auth/login", json={"username": ADMIN[0], "password": ADMIN[1]}).status_code == 200
     return client

@@ -208,7 +208,7 @@ export interface VacancySaveResult {
 export interface AuthUser {
   username: string;
   display_name: string;
-  role: 'hr' | 'admin' | string;
+  role: 'hr';
 }
 
 export interface QuarantinedPersonalInfo {

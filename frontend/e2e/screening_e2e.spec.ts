@@ -1,10 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 
-// Akun uji dibuat sebelum e2e: python -m src.cli create-user --username <...> --role hr --password-stdin
+// Akun uji dibuat sebelum e2e: python -m src.cli create-user --username <...> --password-stdin
 const HR_USER = process.env.E2E_HR_USER ?? 'hr.e2e';
 const HR_PASSWORD = process.env.E2E_HR_PASSWORD ?? 'sandi-e2e-panjang';
-const ADMIN_USER = process.env.E2E_ADMIN_USER ?? 'admin.e2e';
-const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? 'sandi-admin-e2e';
 
 const SAMPLE_CV = `Pengalaman Kerja:
 PT Contoh Teknologi (Backend Engineer, 30 bulan)
@@ -220,7 +218,7 @@ test.describe('Rekrutmen TIG - E2E', () => {
     await expect(page.getByRole('alert')).toContainText('Username atau kata sandi salah');
 
     await loginHr(page);
-    // Breakdown 2.4: HR dan admin digabung, jadi HR juga melihat Kelola Lowongan
+    // Breakdown 2.4: peran admin digabung ke HR, jadi HR melihat Kelola Lowongan
     await expect(page.getByRole('button', { name: 'Kelola Lowongan' })).toBeVisible();
     await page.reload();
     await page.getByRole('button', { name: /Halaman HR/i }).click();
@@ -230,8 +228,8 @@ test.describe('Rekrutmen TIG - E2E', () => {
     await expect(page.getByText('Masuk Halaman HR')).toBeVisible();
   });
 
-  test('TC-07: Admin creates a vacancy; weights must total 100%', async ({ page }) => {
-    await loginHr(page, ADMIN_USER, ADMIN_PASSWORD);
+  test('TC-07: HR creates a vacancy; weights must total 100%', async ({ page }) => {
+    await loginHr(page);
     await page.getByRole('button', { name: 'Kelola Lowongan' }).click();
     await expect(page.getByRole('heading', { name: 'Kelola Lowongan' })).toBeVisible();
 
@@ -262,7 +260,7 @@ test.describe('Rekrutmen TIG - E2E', () => {
   });
 
   test('TC-08: Campus list entry is suggested in the applicant form', async ({ page }) => {
-    await loginHr(page, ADMIN_USER, ADMIN_PASSWORD);
+    await loginHr(page);
     await page.getByRole('button', { name: 'Kelola Lowongan' }).click();
     await page.getByRole('tab', { name: 'Daftar Kampus' }).click();
     await expect(page.getByRole('heading', { name: 'Daftar Kampus' })).toBeVisible();
@@ -284,7 +282,7 @@ test.describe('Rekrutmen TIG - E2E', () => {
     await expect(campus).toHaveValue('Politeknik Uji Saran E2E');
   });
 
-  test('TC-09: HR account has the same vacancy and campus menus as admin', async ({ page }) => {
+  test('TC-09: HR edits vacancy weights and campus tiers, and opens the campus list', async ({ page }) => {
     await loginHr(page);
     await page.getByRole('button', { name: 'Kelola Lowongan' }).click();
     await expect(page.getByRole('button', { name: 'Tambah lowongan' })).toBeVisible();
@@ -301,10 +299,10 @@ test.describe('Rekrutmen TIG - E2E', () => {
     await expect(page.getByRole('heading', { name: 'Daftar Kampus' })).toBeVisible();
   });
 
-  test('TC-PORTAL: front page offers applicant and HR/admin entrances', async ({ page }) => {
+  test('TC-PORTAL: front page offers applicant and HR entrances', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('button', { name: /Saya Pelamar/ })).toBeVisible();
-    await page.getByRole('button', { name: /HR \/ Admin/ }).click();
+    await page.getByRole('button', { name: /Masuk sebagai HR/ }).click();
     await expect(page.getByText('Masuk Halaman HR')).toBeVisible();
     await page.getByRole('button', { name: 'Ke halaman depan' }).click();
     await expect(page.getByRole('button', { name: /Saya Pelamar/ })).toBeVisible();

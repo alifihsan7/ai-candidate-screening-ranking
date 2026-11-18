@@ -168,6 +168,12 @@ MIGRATIONS: List[str] = [
     );
     CREATE INDEX applicant_applications_idx ON applicant_applications (applicant_id, created_at);
     """,
+    # 6: peran HR dan admin digabung menjadi satu peran "hr" (breakdown 2.4)
+    """
+    UPDATE users SET role = 'hr' WHERE role <> 'hr';
+    ALTER TABLE users DROP CONSTRAINT users_role_check;
+    ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role = 'hr');
+    """,
 ]
 
 

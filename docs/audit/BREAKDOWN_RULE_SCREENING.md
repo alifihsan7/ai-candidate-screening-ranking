@@ -32,7 +32,7 @@ Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Te
 | 2.1 | Bobot default: Keahlian 40%, Pengalaman 35%, Pendidikan 15%, Preferensi 10% | Sama | ✅ |
 | 2.2 | Isi yang dinilai pada tiap kriteria | Pertanyaan ke Jev mengikuti teks aturan | ✅ |
 | 2.3 | Fresh graduate pada posisi junior dinilai dari potensi dan proyek yang relevan | Centang "fresh graduate" di formulir dikirim ke Jev sebagai `lulusan_baru` | ✅ |
-| 2.4 | Bobot diatur admin per posisi, total wajib 100% | Ada. Ditolak bila total bukan 100%. Peran HR dan admin digabung: semua akun bisa mengatur bobot, lowongan, dan daftar kampus. Keputusan pemilik produk, 18 November 2026 | ⚠️ disengaja |
+| 2.4 | Bobot diatur admin per posisi, total wajib 100% | Ada. Ditolak bila total bukan 100%. Peran admin digabung ke HR: hanya ada satu peran, HR, yang mengatur bobot, lowongan, dan daftar kampus. Keputusan pemilik produk, 18 November 2026 | ⚠️ disengaja |
 | 2.5 | Skor akhir ditentukan AI, bukan rumus; bisa sedikit berbeda bila dinilai ulang | Skor akhir adalah jawaban Jev untuk pertanyaan `skor_akhir`. Bobot disebut sebagai pedoman | ✅ |
 | 2.6 | — | Bila `SCORING_ENGINE` bukan `jev`, sistem memakai mesin rumus lama. Production memakai `jev` | ➕ |
 
@@ -50,7 +50,7 @@ Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Te
 | :-- | :--- | :--- | :--: |
 | 4.1 | Nama kampus diambil dari riwayat pendidikan pelamar | Ada | ✅ |
 | 4.2 | Kampus dinilai hanya pada lowongan reguler yang daftar Tier 1–3-nya diisi | Sesuai. Di luar itu nama kampus tidak dikirim ke Jev | ✅ |
-| 4.3 | **HR** mengisi daftar tier di menu Lowongan > Target Pendidikan | Akun HR membuka menu Kelola Lowongan > Target Pendidikan (HR dan admin digabung, lihat 2.4). Perubahan tier menandai skor kandidat usang, dan HR bisa menilai ulang lowongan itu | ✅ |
+| 4.3 | **HR** mengisi daftar tier di menu Lowongan > Target Pendidikan | HR membuka menu Kelola Lowongan > Target Pendidikan (satu peran HR, lihat 2.4). Perubahan tier menandai skor kandidat usang, dan HR bisa menilai ulang lowongan itu | ✅ |
 | 4.4 | Tier 1 tertinggi, lalu Tier 2, lalu Tier 3; kampus di luar daftar mendapat nilai dasar | Instruksi ke Jev mengikuti teks aturan | ✅ |
 | 4.5 | Daftar tier kosong = nama kampus tidak berpengaruh | Sesuai | ✅ |
 | 4.6 | Pencocokan nama atau singkatan kampus dilakukan AI, tanpa aturan tetap | Jev yang mencocokkan | ✅ |
