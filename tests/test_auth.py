@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from starlette.testclient import TestClient
 
-from auth_helpers import TEST_HR_PASSWORD, TEST_HR_USERNAME, ensure_user, login_as_hr
+from auth_helpers import TEST_HR_PASSWORD, TEST_HR_USERNAME, ensure_user, login_as_applicant, login_as_hr
 from src.api.main import app
 from src.auth.passwords import hash_password, verify_password
 from src.auth.store import auth_store
@@ -36,10 +36,27 @@ def test_hr_endpoints_require_login(method, path):
     assert res.status_code == 401
 
 
-def test_applicant_endpoints_stay_public():
+APPLY_ENDPOINTS = [
+    ("/api/v1/candidates/submit", FORM),
+    ("/api/v1/candidates/submit-multi", {"candidate_form": FORM}),
+    ("/api/v1/extract-draft-text", {"raw_text": "CV", "vacancy_id": "VAC-BE-01"}),
+]
+
+
+def test_vacancies_stay_public_but_applying_needs_an_applicant_account():
     client = TestClient(app)
     assert client.get("/api/v1/vacancies").status_code == 200
+    for path, body in APPLY_ENDPOINTS:
+        assert client.post(path, json=body).status_code == 401, path
+    assert client.post("/api/v1/extract-draft", files={"file": ("cv.txt", b"CV", "text/plain")}).status_code == 401
+    login_as_applicant(client)
     assert client.post("/api/v1/candidates/submit", json=FORM).status_code == 200
+
+
+def test_hr_account_cannot_apply():
+    client = TestClient(app)
+    login_as_hr(client)
+    assert client.post("/api/v1/candidates/submit", json=FORM).status_code == 401
 
 
 def test_login_me_logout_and_cookie_flags():
@@ -81,6 +98,7 @@ def test_wrong_password_and_unknown_user_fail_then_lockout():
 def test_cross_origin_change_is_rejected():
     client = TestClient(app)
     login_as_hr(client)
+    login_as_applicant(client)
     app_id = client.post("/api/v1/candidates/submit", json=FORM).json()["application_id"]
     res = client.patch(
         f"/api/v1/dossiers/{app_id}/stage",
@@ -95,6 +113,7 @@ def test_cross_origin_change_is_rejected():
 def test_contact_access_is_logged():
     client = TestClient(app)
     login_as_hr(client)
+    login_as_applicant(client)
     app_id = client.post("/api/v1/candidates/submit", json=FORM).json()["application_id"]
     before = len(auth_store.contact_log)
     res = client.get(f"/api/v1/hr/contact/{app_id}")

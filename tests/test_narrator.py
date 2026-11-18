@@ -170,7 +170,7 @@ def test_program_facts_include_options():
 def test_api_flow_uses_narrator(monkeypatch):
     from starlette.testclient import TestClient
 
-    from auth_helpers import login_as_hr
+    from auth_helpers import login_as_hr, login_as_applicant
     from src.api import routes
     from src.api.main import app
 
@@ -181,6 +181,7 @@ def test_api_flow_uses_narrator(monkeypatch):
     monkeypatch.setattr(routes, "_narrator_loaded", True)
 
     with TestClient(app) as api:
+        login_as_applicant(api)
         login_as_hr(api)
         app_id = api.post("/api/v1/candidates/submit", json=copy.deepcopy(RAW_FORM)).json()["application_id"]
         dossier = api.get(f"/api/v1/dossiers/{app_id}").json()

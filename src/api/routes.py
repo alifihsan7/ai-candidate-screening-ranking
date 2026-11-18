@@ -9,7 +9,7 @@ import logging
 import os
 import uuid
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Request, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field
 
 from src.domain.schemas import (
@@ -45,7 +45,8 @@ from src.ingestion.llm_extractor import extract_with_genai, extractor_settings
 from src.ingestion.sanitizer import (
     sanitize_and_isolate_pii,
 )
-from src.applicants.routes import current_applicant
+from src.applicants.routes import require_applicant
+from src.applicants.store import Applicant
 from src.applicants.store import applicant_store
 from src.auth.routes import require_hr
 from src.auth.store import User, auth_store
@@ -343,7 +344,8 @@ async def resume_assessments(*, include_failed: bool) -> int:
 )
 async def extract_cv_to_draft_form(
     file: UploadFile = File(...),
-    vacancy_id: str = Query(default="VAC-BE-01", description="ID lowongan tujuan")
+    vacancy_id: str = Query(default="VAC-BE-01", description="ID lowongan tujuan"),
+    applicant: Applicant = Depends(require_applicant),
 ) -> Dict[str, Any]:
     # Validasi eksistensi lowongan
     vac = vacancy_repo.get_by_id(vacancy_id)
@@ -396,7 +398,9 @@ async def extract_cv_to_draft_form(
     "/extract-draft-text",
     summary="Ekstraksi Teks Mentah CV menjadi Draf Formulir Digital"
 )
-async def extract_raw_text_to_draft_form(payload: ExtractTextPayload) -> Dict[str, Any]:
+async def extract_raw_text_to_draft_form(
+    payload: ExtractTextPayload, applicant: Applicant = Depends(require_applicant)
+) -> Dict[str, Any]:
     app_id = ""
     vac_id = payload.vacancy_id or "VAC-BE-01"
 
@@ -415,13 +419,6 @@ async def extract_raw_text_to_draft_form(payload: ExtractTextPayload) -> Dict[st
     }
 
 
-def _link_to_applicant(request: Request, application_id: str) -> None:
-    """Bila pelamar sedang masuk, lamaran ini muncul di daftar 'Lamaran Saya'. Tanpa akun tetap bisa melamar."""
-    applicant = current_applicant(request)
-    if applicant:
-        applicant_store.link_application(applicant.id, application_id)
-
-
 # Submit formulir terstruktur & penilaian 4-dimensi deterministik
 
 @router.post(
@@ -436,7 +433,7 @@ def _link_to_applicant(request: Request, application_id: str) -> None:
 def submit_and_evaluate_candidate(
     form_payload: Dict[str, Any],
     background_tasks: BackgroundTasks,
-    request: Request,
+    applicant: Applicant = Depends(require_applicant),
 ) -> SubmissionReceipt:
     form_payload = {**form_payload, "application_id": _new_application_id()}
     form_payload.pop("candidate_id", None)
@@ -465,7 +462,7 @@ def submit_and_evaluate_candidate(
         dossier = evaluate_candidate(clean_submission, vac)
 
     dossier_repo.save_dossier(dossier.model_copy(update={"applied_vacancy_id": vac.vacancy_id}))
-    _link_to_applicant(request, clean_submission.application_id)
+    applicant_store.link_application(applicant.id, clean_submission.application_id)
     return SubmissionReceipt(application_id=clean_submission.application_id, vacancy_id=vac.vacancy_id)
 
 
@@ -482,7 +479,7 @@ def submit_and_evaluate_candidate(
 def submit_and_evaluate_multi_position(
     req: MultiPositionSubmissionRequest,
     background_tasks: BackgroundTasks,
-    request: Request,
+    applicant: Applicant = Depends(require_applicant),
 ) -> SubmissionReceipt:
     form = {**req.candidate_form, "application_id": _new_application_id()}
     form.pop("candidate_id", None)
@@ -523,7 +520,7 @@ def submit_and_evaluate_multi_position(
         dossier = _legacy_program_dossier(clean_submission, options, list(req.priority_ids), vac.vacancy_id)
 
     dossier_repo.save_dossier(dossier)
-    _link_to_applicant(request, clean_submission.application_id)
+    applicant_store.link_application(applicant.id, clean_submission.application_id)
     return SubmissionReceipt(application_id=clean_submission.application_id, vacancy_id=vac.vacancy_id)
 
 

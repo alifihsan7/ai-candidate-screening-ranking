@@ -12,6 +12,7 @@ Status di branch `claude/sleepy-goldberg-nghh76`, yang sudah ter-deploy di produ
 | Pembacaan CV | Docling (+ OCR Tesseract untuk CV gambar). Gemini menyusun isian dari bagian CV tanpa nama dan kontak, dan setiap nilai wajib ada di teks CV. Bila Gemini gagal, dipakai pembaca kode. Ada pengaman: selama 2 menit setelah Gemini timeout, ekstraksi langsung memakai pembaca kode |
 | Data pribadi | Hanya data dari daftar izin yang dikirim ke Jev/Gemini. Kontak dienkripsi di database, dan setiap pembukaan kontak oleh HR dicatat |
 | Login | HR dan admin; akun dibuat lewat `python -m src.cli create-user` |
+| Portal | Halaman depan memilih pelamar atau HR/admin. Pelamar wajib punya akun untuk membaca CV dan mengirim lamaran; akunnya terpisah dari akun HR. Di "Lamaran Saya" pelamar hanya melihat posisi dan tahap, tanpa skor |
 | Admin | Kelola lowongan (bobot wajib 100%, tier kampus, opsi program, buka/tutup) dan daftar kampus |
 | Tampilan | Bahasa umum, tanpa klaim keliru; sudah diaudit dengan panduan antislop |
 

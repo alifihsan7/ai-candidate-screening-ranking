@@ -16,3 +16,17 @@ def login_as_hr(client) -> None:
     ensure_user()
     res = client.post("/api/v1/auth/login", json={"username": TEST_HR_USERNAME, "password": TEST_HR_PASSWORD})
     assert res.status_code == 200, res.text
+
+
+TEST_APPLICANT_PASSWORD = "sandi-pelamar-uji"
+_applicant_seq = iter(range(1, 1_000_000))
+
+
+def login_as_applicant(client) -> None:
+    """Daftarkan akun pelamar baru (email unik) dan masuk di klien ini. Melamar wajib punya akun."""
+    email = f"pelamar.uji{next(_applicant_seq)}@contoh.test"
+    res = client.post(
+        "/api/v1/applicant/register",
+        json={"full_name": "Pelamar Uji", "email": email, "password": TEST_APPLICANT_PASSWORD},
+    )
+    assert res.status_code == 201, res.text

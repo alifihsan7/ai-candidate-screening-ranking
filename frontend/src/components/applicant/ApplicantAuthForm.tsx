@@ -45,8 +45,8 @@ export const ApplicantAuthForm: React.FC<ApplicantAuthFormProps> = ({ onSignedIn
           <span>{mode === 'masuk' ? 'Masuk Akun Pelamar' : 'Buat Akun Pelamar'}</span>
         </h1>
         <p className="text-xs text-[#385145]">
-          Dengan akun, lamaran yang Anda kirim tercatat di &quot;Lamaran Saya&quot; dan tahapnya bisa dipantau. Melamar
-          tanpa akun tetap bisa.
+          Untuk melamar, masuk atau buat akun dulu. Lamaran yang Anda kirim tercatat di &quot;Lamaran Saya&quot; dan
+          tahapnya bisa dipantau.
         </p>
       </div>
 

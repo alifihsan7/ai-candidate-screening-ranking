@@ -46,7 +46,7 @@ import {
 export function App() {
   const [activePortal, setActivePortal] = useState<'home' | 'applicant' | 'hr' | 'admin'>('home');
   const [applicantUser, setApplicantUser] = useState<ApplicantUser | null>(null);
-  const [applicantView, setApplicantView] = useState<'apply' | 'mine' | 'auth'>('apply');
+  const [applicantView, setApplicantView] = useState<'apply' | 'mine'>('apply');
   const [adminTab, setAdminTab] = useState<'lowongan' | 'kampus'>('lowongan');
   const [applicantStep, setApplicantStep] = useState<
     'select-vacancy' | 'extract-cv' | 'digital-form'
@@ -188,6 +188,7 @@ export function App() {
       if (hrUser) await refreshDossiers();
       showToast('Formulir berhasil dikirim.');
     } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 401) return handleApplicantSessionExpired();
       const msg = err instanceof Error ? err.message : 'Gagal mengirim formulir';
       showToast(msg, 'error');
     } finally {
@@ -203,6 +204,7 @@ export function App() {
       if (hrUser) await refreshDossiers();
       showToast('Formulir berhasil dikirim.');
     } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 401) return handleApplicantSessionExpired();
       const msg = err instanceof Error ? err.message : 'Gagal mengirim formulir multi-posisi';
       showToast(msg, 'error');
     } finally {
@@ -229,7 +231,7 @@ export function App() {
 
   const handleApplicantSignedIn = (user: ApplicantUser) => {
     setApplicantUser(user);
-    setApplicantView('mine');
+    setApplicantView('apply');
     showToast('Anda sudah masuk.');
   };
 
@@ -237,11 +239,15 @@ export function App() {
     await logoutApplicant();
     setApplicantUser(null);
     setApplicantView('apply');
+    // Isian formulir berisi data pribadi; jangan tertinggal untuk orang berikutnya di perangkat yang sama
+    setDraftForm(null);
+    setApplicantStep(openedFromPortal ? 'extract-cv' : 'select-vacancy');
   };
 
+  // Sesi pelamar habis: minta masuk lagi; isian formulir yang sudah ada tetap disimpan
   const handleApplicantSessionExpired = useCallback(() => {
     setApplicantUser(null);
-    setApplicantView('auth');
+    showToast('Sesi Anda sudah habis. Masuk lagi untuk melanjutkan; isian formulir tidak hilang.', 'error');
   }, []);
 
   const handleLogout = async () => {
@@ -351,6 +357,8 @@ export function App() {
             <div className="w-8 h-8 border-2 border-[#1B4938]/20 border-t-[#1B4938] rounded-full animate-spin" />
             <p className="text-xs text-[#385145]">Memuat lowongan...</p>
           </div>
+        ) : activePortal === 'applicant' && !applicantUser ? (
+          <ApplicantAuthForm onSignedIn={handleApplicantSignedIn} onCancel={() => setActivePortal('home')} />
         ) : activePortal === 'applicant' && applicantView === 'apply' && vacancies.length === 0 ? (
           <div className="p-10 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] text-center space-y-2">
             <h2 className="text-sm font-bold text-[#13221C]">
@@ -362,14 +370,9 @@ export function App() {
                 : 'Lowongan baru akan tampil di sini setelah dibuka oleh admin.'}
             </p>
           </div>
-        ) : activePortal === 'applicant' && applicantView === 'auth' ? (
-          <ApplicantAuthForm
-            onSignedIn={handleApplicantSignedIn}
-            onCancel={() => setApplicantView('apply')}
-          />
-        ) : activePortal === 'applicant' && applicantView === 'mine' && applicantUser ? (
+        ) : activePortal === 'applicant' && applicantView === 'mine' ? (
           <div className="space-y-5">
-            <ApplicantAccountBar view="mine" signedIn onChangeView={setApplicantView} />
+            <ApplicantAccountBar view="mine" onChangeView={setApplicantView} />
             <MyApplications
               onSessionExpired={handleApplicantSessionExpired}
               onApply={() => setApplicantView('apply')}
@@ -377,7 +380,7 @@ export function App() {
           </div>
         ) : activePortal === 'applicant' ? (
           <div className="space-y-6">
-            <ApplicantAccountBar view="apply" signedIn={!!applicantUser} onChangeView={setApplicantView} />
+            <ApplicantAccountBar view="apply" onChangeView={setApplicantView} />
             <nav aria-label="Langkah melamar" className="p-2.5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] flex flex-wrap items-center gap-1 sm:justify-between text-xs">
               {!openedFromPortal && (
                 <>
@@ -470,6 +473,7 @@ export function App() {
                 <CvExtractorDropzone
                   vacancyId={selectedVacancyId}
                   onExtracted={handleCvExtracted}
+                  onSessionExpired={handleApplicantSessionExpired}
                   onSkipToManual={handleSkipToBlankForm}
                 />
               </div>

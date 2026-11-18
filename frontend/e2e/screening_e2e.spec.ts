@@ -18,6 +18,20 @@ TOEFL ITP: 560
 Keahlian:
 Golang, PostgreSQL, Docker, Git`;
 
+const APPLICANT_PASSWORD = 'sandi-pelamar-panjang';
+
+// Melamar wajib punya akun: setiap tes pelamar mulai dengan akun baru
+async function registerApplicant(page: Page, email = `pelamar.${Date.now()}.${Math.random().toString(36).slice(2, 8)}@contoh.test`) {
+  await expect(page.getByRole('heading', { name: 'Masuk Akun Pelamar' })).toBeVisible();
+  await page.getByRole('button', { name: /Belum punya akun/ }).click();
+  await page.getByLabel('Nama lengkap').fill('Pelamar Uji E2E');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Kata sandi').fill(APPLICANT_PASSWORD);
+  await page.getByRole('button', { name: 'Buat Akun' }).click();
+  await expect(page.getByRole('tab', { name: 'Lamar Kerja' })).toBeVisible();
+  return email;
+}
+
 async function loginHr(page: Page, user = HR_USER, password = HR_PASSWORD) {
   await page.getByRole('button', { name: /Halaman HR/i }).click();
   await expect(page.getByText('Masuk Halaman HR')).toBeVisible();
@@ -31,6 +45,7 @@ test.describe('Rekrutmen TIG - E2E', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: /Saya Pelamar/ }).click();
+    await registerApplicant(page);
   });
 
   test('TC-01: App Header, Branding & Vacancy Selection', async ({ page }) => {
@@ -78,6 +93,11 @@ test.describe('Rekrutmen TIG - E2E', () => {
     await expect(page.getByText('Lamaran Berhasil Dikirim')).toBeVisible();
     await expect(page.getByText('Backend Developer', { exact: true }).last()).toBeVisible();
     await page.getByRole('button', { name: 'Selesai' }).click();
+
+    // Lamaran tercatat di akun pelamar, dengan tahap tanpa skor
+    await page.getByRole('tab', { name: 'Lamaran Saya' }).click();
+    await expect(page.getByText('Backend Developer', { exact: true })).toBeVisible();
+    await expect(page.getByText('Lamaran sedang diseleksi')).toBeVisible();
 
     // Halaman HR butuh login
     await page.getByRole('button', { name: /Halaman HR/i }).click();
@@ -272,18 +292,24 @@ test.describe('Rekrutmen TIG - E2E', () => {
     await expect(page.getByRole('button', { name: /Saya Pelamar/ })).toBeVisible();
   });
 
-  test('TC-ACCOUNT: applicant registers, applies, sees own application, and logs out', async ({ page }) => {
-    const email = `pelamar.${Date.now()}@contoh.test`;
-    await page.getByRole('button', { name: /Masuk atau daftar/ }).click();
-    await page.getByRole('button', { name: /Belum punya akun/ }).click();
-    await page.getByLabel('Nama lengkap').fill('Pelamar Uji E2E');
-    await page.getByLabel('Email').fill(email);
-    await page.getByLabel('Kata sandi').fill('sandi-pelamar-panjang');
-    await page.getByRole('button', { name: 'Buat Akun' }).click();
+  test('TC-ACCOUNT: applying needs an account; applicant sees own applications, logs out and back in', async ({ page }) => {
+    await page.getByRole('tab', { name: 'Lamaran Saya' }).click();
     await expect(page.getByRole('heading', { name: 'Lamaran Saya' })).toBeVisible();
     await expect(page.getByText('Belum ada lamaran di akun ini.')).toBeVisible();
 
     await page.getByRole('button', { name: 'Keluar' }).click();
-    await expect(page.getByRole('button', { name: /Masuk atau daftar/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Masuk Akun Pelamar' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Lamar Kerja' })).toHaveCount(0);
+
+    const email = await (async () => {
+      await page.getByRole('button', { name: 'Kembali' }).click();
+      await page.getByRole('button', { name: /Saya Pelamar/ }).click();
+      return registerApplicant(page);
+    })();
+    await page.getByRole('button', { name: 'Keluar' }).click();
+    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Kata sandi').fill(APPLICANT_PASSWORD);
+    await page.getByRole('button', { name: 'Masuk' }).click();
+    await expect(page.getByRole('tab', { name: 'Lamar Kerja' })).toBeVisible();
   });
 });

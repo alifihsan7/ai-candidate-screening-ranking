@@ -17,6 +17,7 @@ import httpx2
 import pytest
 from typesafe_sdk import AsyncTypeSafeClient, RetryPolicy
 
+from auth_helpers import login_as_applicant
 from src.domain.schemas import CampusTierConfig, JobPositionRequirement
 from src.ingestion.sanitizer import sanitize_and_isolate_pii
 from src.screening.assessment_log import InMemoryAssessmentStore
@@ -579,6 +580,7 @@ def test_api_jev_engine_returns_pending_then_scores_in_background(monkeypatch):
 
     form = copy.deepcopy(RAW_FORM)
     with TestClient(app) as api:
+        login_as_applicant(api)
         from auth_helpers import login_as_hr
 
         login_as_hr(api)
@@ -620,6 +622,7 @@ def test_failed_assessment_is_marked_and_retried(monkeypatch):
     monkeypatch.setattr(routes, "_assessor", JevAssessor(failing.client(), InMemoryAssessmentStore()))
 
     with TestClient(app) as api:
+        login_as_applicant(api)
         login_as_hr(api)
         app_id = api.post("/api/v1/candidates/submit", json=copy.deepcopy(RAW_FORM)).json()["application_id"]
         dossier = api.get(f"/api/v1/dossiers/{app_id}").json()
@@ -646,6 +649,7 @@ def test_retries_stop_after_max_attempts(monkeypatch):
     monkeypatch.setenv("SCORING_ENGINE", "jev")
     monkeypatch.setattr(routes, "_assessor", JevAssessor(FakeJev(status_code=503).client(), InMemoryAssessmentStore()))
     with TestClient(app) as api:
+        login_as_applicant(api)
         login_as_hr(api)
         app_id = api.post("/api/v1/candidates/submit", json=copy.deepcopy(RAW_FORM)).json()["application_id"]
         for _ in range(5):
@@ -671,6 +675,7 @@ def test_interrupted_assessment_resumes(monkeypatch):
     monkeypatch.setenv("SCORING_ENGINE", "jev")
     monkeypatch.setattr(routes, "_assessor", JevAssessor(FakeJev(level_fraction=0.8).client(), InMemoryAssessmentStore()))
     with TestClient(app) as api:
+        login_as_applicant(api)
         login_as_hr(api)
         app_id = api.post("/api/v1/candidates/submit", json=copy.deepcopy(RAW_FORM)).json()["application_id"]
         # Simulasikan layanan berhenti sebelum penilaian selesai

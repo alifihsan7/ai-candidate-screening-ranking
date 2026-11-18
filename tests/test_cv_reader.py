@@ -17,6 +17,7 @@ import pytest
 from typesafe_sdk import AsyncTypeSafeClient, RetryPolicy
 
 from cv_fixtures import EMAIL, NAME, PHONE, image_cv_pdf, text_cv_pdf
+from auth_helpers import login_as_applicant
 from src.ingestion.cv_parser import parse_education, parse_experiences, split_sections, split_title_company
 from src.ingestion.document_reader import read_document
 from src.ingestion.extractor import parse_cv_text_to_draft_form
@@ -162,6 +163,7 @@ def test_extract_endpoint_reads_image_cv_and_adds_ocr_note():
     from src.api.main import app
 
     with TestClient(app) as api:
+        login_as_applicant(api)
         res = api.post(
             "/api/v1/extract-draft?vacancy_id=VAC-BE-01",
             files={"file": ("cv-gambar.pdf", image_cv_pdf(), "application/pdf")},

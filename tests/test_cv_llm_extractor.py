@@ -11,6 +11,7 @@ import httpx
 import pymupdf
 import pytest
 
+from auth_helpers import login_as_applicant
 from src.ingestion.cv_parser import split_sections
 from src.ingestion.extractor import parse_cv_text_to_draft_form
 from src.ingestion.llm_extractor import extract_with_genai, grounded_sections
@@ -234,6 +235,7 @@ def test_extract_endpoint_uses_genai_and_tells_applicant(monkeypatch):
         routes, "extract_with_genai", partial(extract_with_genai, transport=httpx.MockTransport(llm.handler), today=TODAY)
     )
     with TestClient(app) as api:
+        login_as_applicant(api)
         res = api.post(
             "/api/v1/extract-draft?vacancy_id=VAC-BE-01",
             files={"file": ("cv.pdf", _single_column_pdf(CV_TEXT), "application/pdf")},

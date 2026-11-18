@@ -71,6 +71,17 @@ def current_applicant(request: Request) -> Optional[Applicant]:
     return applicant_store.applicant_for_token(token) if token else None
 
 
+def require_applicant(request: Request) -> Applicant:
+    """Dependensi FastAPI: melamar (baca CV dan kirim formulir) wajib masuk akun pelamar."""
+    applicant = current_applicant(request)
+    if not applicant:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Silakan masuk atau buat akun pelamar dulu."
+        )
+    _require_same_origin(request)
+    return applicant
+
+
 def _require_same_origin(request: Request) -> None:
     if not _same_origin(request):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Permintaan dari situs lain ditolak.")

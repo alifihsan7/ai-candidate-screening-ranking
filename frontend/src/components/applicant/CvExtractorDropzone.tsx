@@ -1,12 +1,13 @@
 import React, { useState, useRef } from 'react';
 import { UploadCloud, AlertCircle, FileUp, ArrowRight } from 'lucide-react';
-import { extractDraftFromFile, extractDraftFromText } from '../../services/api';
+import { ApiError, extractDraftFromFile, extractDraftFromText } from '../../services/api';
 import type { CandidateDigitalForm } from '../../types';
 
 interface CvExtractorDropzoneProps {
   vacancyId: string;
   onExtracted: (draftForm: CandidateDigitalForm) => void;
   onSkipToManual: () => void;
+  onSessionExpired: () => void;
 }
 
 
@@ -14,6 +15,7 @@ export const CvExtractorDropzone: React.FC<CvExtractorDropzoneProps> = ({
   vacancyId,
   onExtracted,
   onSkipToManual,
+  onSessionExpired,
 }) => {
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -36,6 +38,7 @@ export const CvExtractorDropzone: React.FC<CvExtractorDropzoneProps> = ({
       const res = await extractDraftFromFile(file, vacancyId);
       onExtracted(res.draft_form);
     } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 401) return onSessionExpired();
       const msg = err instanceof Error ? err.message : 'CV gagal dibaca. Coba lagi, atau isi formulir secara manual.';
       setErrorMessage(msg);
     } finally {
@@ -59,6 +62,7 @@ export const CvExtractorDropzone: React.FC<CvExtractorDropzoneProps> = ({
       const res = await extractDraftFromText(content, vacancyId);
       onExtracted(res.draft_form);
     } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 401) return onSessionExpired();
       const msg = err instanceof Error ? err.message : 'Teks CV gagal dibaca. Coba lagi, atau isi formulir secara manual.';
       setErrorMessage(msg);
     } finally {

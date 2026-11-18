@@ -6,13 +6,14 @@ from __future__ import annotations
 import pytest
 from starlette.testclient import TestClient
 
-from auth_helpers import login_as_hr
+from auth_helpers import login_as_hr, login_as_applicant
 from src.api.main import app
 from src.domain.schemas import VisualScoreBand
 
 
 client = TestClient(app)
 login_as_hr(client)
+login_as_applicant(client)
 
 
 def test_health_check_endpoint():

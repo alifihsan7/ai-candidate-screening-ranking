@@ -57,8 +57,7 @@ def test_my_applications_lists_only_own_without_scores():
     _register(mine, "milik@contoh.test")
     _register(other, "lain@contoh.test")
     assert mine.post("/api/v1/candidates/submit", json=FORM).status_code == 200
-    guest = TestClient(app).post("/api/v1/candidates/submit", json=FORM)
-    assert guest.status_code == 200
+    assert other.post("/api/v1/candidates/submit", json={**FORM, "vacancy_id": "VAC-BA-02"}).status_code == 200
 
     own = mine.get("/api/v1/applicant/applications")
     assert own.status_code == 200
@@ -66,7 +65,8 @@ def test_my_applications_lists_only_own_without_scores():
     assert len(items) == 1
     assert set(items[0]) == {"application_id", "position_title", "stage", "status_label"}
     assert items[0]["position_title"] == "Backend Developer"
-    assert other.get("/api/v1/applicant/applications").json() == []
+    theirs = other.get("/api/v1/applicant/applications").json()
+    assert [i["position_title"] for i in theirs] == ["Business Analyst"]
 
 
 def test_applications_require_applicant_login():
@@ -92,4 +92,11 @@ def test_cross_site_register_is_rejected():
         json={"full_name": "X", "email": "silang@contoh.test", "password": PASSWORD},
         headers={"origin": "https://situs-lain.test"},
     )
+    assert res.status_code == 403
+
+
+def test_cross_site_submit_is_rejected():
+    client = TestClient(app)
+    _register(client, "silangkirim@contoh.test")
+    res = client.post("/api/v1/candidates/submit", json=FORM, headers={"origin": "https://situs-lain.test"})
     assert res.status_code == 403

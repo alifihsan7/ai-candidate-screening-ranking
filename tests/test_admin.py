@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from starlette.testclient import TestClient
 
-from auth_helpers import ensure_user, login_as_hr
+from auth_helpers import ensure_user, login_as_hr, login_as_applicant
 from src.api.main import app
 
 ADMIN = ("admin.uji", "sandi-admin-panjang")
@@ -112,6 +112,7 @@ def test_closed_vacancy_hidden_from_applicants_and_rejects_submissions():
         "skills": ["SQL"],
         "preference": {"expected_salary": 9_000_000, "current_domicile": "Bandung"},
     }
+    login_as_applicant(public)
     assert public.post("/api/v1/candidates/submit", json=form).status_code == 404
     # Admin tetap melihat lowongan yang ditutup
     assert vid in [v["vacancy"]["vacancy_id"] for v in client.get("/api/v1/admin/vacancies").json()]
@@ -128,7 +129,9 @@ def test_changing_requirements_marks_scores_stale_until_reassessed():
         "skills": ["Selenium", "SQL"],
         "preference": {"expected_salary": 10_000_000, "current_domicile": "Bandung"},
     }
-    res = TestClient(app).post("/api/v1/candidates/submit", json=form)
+    applicant = TestClient(app)
+    login_as_applicant(applicant)
+    res = applicant.post("/api/v1/candidates/submit", json=form)
     assert res.status_code == 200
     app_id = res.json()["application_id"]
 
