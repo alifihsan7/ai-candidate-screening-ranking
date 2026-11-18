@@ -180,9 +180,7 @@ def _all_keys(value: Any) -> set:
     return keys
 
 
-# ----------------------------------------------------------------------------
 # Gerbang data pribadi
-# ----------------------------------------------------------------------------
 
 def test_jev_state_contains_only_allowlisted_sections():
     state = build_jev_state(_clean_submission())
@@ -296,9 +294,7 @@ def test_scrub_free_text_keeps_ordinary_work_text():
     assert scrub_free_text(text) == text
 
 
-# ----------------------------------------------------------------------------
 # Lowongan reguler (Rule Bagian 2-4)
-# ----------------------------------------------------------------------------
 
 def test_campus_name_sent_only_when_tier_list_applies():
     """Rule Bagian 4: kampus dinilai hanya pada lowongan reguler dengan daftar tier."""
@@ -389,9 +385,7 @@ def test_assessment_record_and_cache_for_identical_input():
     assert "layanan pembayaran" not in record.model_dump_json()
 
 
-# ----------------------------------------------------------------------------
 # Lowongan program (Rule Bagian 7)
-# ----------------------------------------------------------------------------
 
 def _option(vid: str, title: str) -> JobPositionRequirement:
     return REQUIREMENT.model_copy(
@@ -501,9 +495,7 @@ def test_normalized_score_scales_to_hundred():
     assert normalized(answer) == pytest.approx(75.0)
 
 
-# ----------------------------------------------------------------------------
 # API (penilaian selalu Jev)
-# ----------------------------------------------------------------------------
 
 def test_api_jev_engine_returns_pending_then_scores_in_background(monkeypatch):
     from starlette.testclient import TestClient

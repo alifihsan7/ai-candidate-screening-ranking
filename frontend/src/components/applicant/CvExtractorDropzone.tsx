@@ -146,7 +146,7 @@ export const CvExtractorDropzone: React.FC<CvExtractorDropzoneProps> = ({
               }
             }}
           />
-          <span className="float-y w-16 h-16 rounded-2xl bg-accent text-white flex items-center justify-center shadow-[0_10px_24px_-8px_rgba(37,99,235,.6)]">
+          <span className="w-16 h-16 rounded-2xl bg-accent text-white flex items-center justify-center shadow-[0_10px_24px_-8px_rgba(37,99,235,.6)]">
             <FileUp aria-hidden="true" className="w-7 h-7" />
           </span>
           <div>

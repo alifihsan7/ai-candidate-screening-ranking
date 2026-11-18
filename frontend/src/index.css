@@ -62,14 +62,6 @@ input[type='password']::-ms-clear {
   from { opacity: 0; transform: translateY(16px); }
   to { opacity: 1; transform: none; }
 }
-@keyframes drift {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(60px, -40px) scale(1.15); }
-}
-@keyframes drift2 {
-  0%, 100% { transform: translate(0, 0) scale(1.1); }
-  50% { transform: translate(-80px, 50px) scale(0.95); }
-}
 @keyframes grow {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
@@ -86,14 +78,6 @@ input[type='password']::-ms-clear {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
 }
-@keyframes pulseAmber {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.35); }
-  50% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
-}
-@keyframes pulseDot {
-  0% { box-shadow: 0 0 0 0 rgba(96, 165, 250, 0.7); }
-  100% { box-shadow: 0 0 0 12px rgba(96, 165, 250, 0); }
-}
 @keyframes selectRing {
   0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45); }
   100% { box-shadow: 0 0 0 10px rgba(37, 99, 235, 0); }
@@ -106,18 +90,10 @@ input[type='password']::-ms-clear {
   from { transform: translateX(0); }
   to { transform: translateX(-50%); }
 }
-@keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
-}
 @keyframes pop {
   0% { transform: scale(0.4); }
   70% { transform: scale(1.25); }
   100% { transform: scale(1); }
-}
-@keyframes twinkle {
-  0%, 100% { opacity: 0.5; transform: scale(0.9); }
-  50% { opacity: 1; transform: scale(1.1); }
 }
 @keyframes fadeIn {
   from { opacity: 0; }
@@ -142,33 +118,13 @@ input[type='password']::-ms-clear {
   }
   .band-applicant { background: #0b1b3f; }
   .band-recruiter { background: #0b1220; }
-  .band-dots::before,
-  .band-grid::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: -1;
-  }
-  .band-dots::before {
-    background-image: radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px);
-    background-size: 24px 24px;
-  }
-  .band-grid::before {
-    background-image:
-      linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-    background-size: 40px 40px;
-  }
   .glow {
     position: absolute;
     border-radius: 9999px;
     filter: blur(80px);
     pointer-events: none;
     z-index: -2;
-    animation: drift 18s ease-in-out infinite;
   }
-  .glow-alt { animation: drift2 22s ease-in-out infinite; }
 
   /* Muncul bertahap */
   /* backwards: setelah selesai, animasi lepas sehingga efek hover (transform) tetap jalan */
@@ -278,7 +234,6 @@ input[type='password']::-ms-clear {
   .missing {
     border-color: #f59e0b;
     background: #fffbeb;
-    animation: pulseAmber 2s ease-in-out infinite;
   }
 
   /* Pil dan saringan */
@@ -345,9 +300,6 @@ input[type='password']::-ms-clear {
 
   .grow-x { transform-origin: left; animation: grow 1s 0.3s var(--ease) both; }
   .select-ring { animation: selectRing 1.2s ease-out 1; }
-  .pulse-dot { animation: pulseDot 1.8s ease-out infinite; }
-  .twinkle { animation: twinkle 2.4s ease-in-out infinite; }
-  .float-y { animation: float 5s ease-in-out infinite; }
   .pop svg { animation: pop 0.35s var(--ease); }
   .ticker { display: flex; gap: 48px; width: max-content; animation: ticker 40s linear infinite; }
   .mark { position: relative; white-space: nowrap; z-index: 0; }

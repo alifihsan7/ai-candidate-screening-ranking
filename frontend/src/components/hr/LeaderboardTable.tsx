@@ -17,7 +17,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({ dossiers, on
   if (dossiers.length === 0) {
     return (
       <div className="rv d5 card p-10 sm:p-12 text-center flex flex-col items-center gap-3">
-        <span className="float-y w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-600">
+        <span className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-600">
           <FileText aria-hidden="true" className="w-7 h-7" />
         </span>
         <h2 className="m-0 font-display text-lg font-bold text-slate-900">Belum ada kandidat yang cocok dengan filter</h2>

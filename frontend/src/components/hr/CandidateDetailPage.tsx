@@ -9,7 +9,6 @@ import {
   Mail,
   MessageCircle,
   RefreshCw,
-  Sparkles,
   Unlock,
 } from 'lucide-react';
 import type { CandidateScoreDossier, HRContactInfo, RecruitmentStage, StageHistoryEntry } from '../../types';
@@ -257,8 +256,7 @@ export const CandidateDetailPage: React.FC<CandidateDetailPageProps> = ({
             <div className="flex flex-wrap justify-between gap-2 items-center">
               <h2 id="ringkasan" className={cardTitle}>Ringkasan</h2>
               {dossier.final_score !== null && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-violet-50 text-violet-700 text-[13px] font-semibold">
-                  <Sparkles aria-hidden="true" className="twinkle w-3.5 h-3.5" />
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-violet-50 text-violet-700 text-[13px] font-semibold">
                   {dossier.narrative_source ? 'Ditulis AI' : 'Disusun sistem'}
                 </span>
               )}
@@ -410,7 +408,7 @@ export const CandidateDetailPage: React.FC<CandidateDetailPageProps> = ({
                         <span className="text-slate-700">
                           {h.from_stage ?? '—'} → <strong className="text-slate-900">{h.to_stage}</strong>
                           {h.changed_by ? ` oleh ${h.changed_by}` : ''}
-                          {h.note ? ` — ${h.note}` : ''}
+                          {h.note ? `. ${h.note}` : ''}
                         </span>
                         {h.changed_at && (
                           <span className="text-[13px] text-slate-600 tabular-nums">

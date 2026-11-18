@@ -66,9 +66,7 @@ SMKN 1 Contoh, 2016
 """
 
 
-# ----------------------------------------------------------------------------
 # Parser
-# ----------------------------------------------------------------------------
 
 def test_sections_ignore_entry_headings_that_are_not_section_names():
     sections = split_sections(LINE_BASED_CV)
@@ -135,9 +133,7 @@ def test_skills_skip_sentences_and_bullet_symbols():
     assert not any("analyze" in s or "«" in s for s in draft["skills"])
 
 
-# ----------------------------------------------------------------------------
 # Pembacaan berkas
-# ----------------------------------------------------------------------------
 
 needs_tesseract = pytest.mark.skipif(shutil.which("tesseract") is None, reason="tesseract tidak terpasang")
 
@@ -186,9 +182,7 @@ def test_docling_reads_two_column_image_cv(monkeypatch):
     assert [e["institution_name"] for e in draft["educations"]] == ["Politeknik Negeri Bandung", "SMK Negeri 4 Bandung"]
 
 
-# ----------------------------------------------------------------------------
 # Pengecekan Jev
-# ----------------------------------------------------------------------------
 
 class FakeJev:
     def __init__(self) -> None:

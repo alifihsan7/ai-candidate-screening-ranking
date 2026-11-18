@@ -37,7 +37,7 @@ export const SubmissionReceiptModal: React.FC<SubmissionReceiptModalProps> = ({
       className="dialog-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-sm overflow-y-auto"
     >
       <div className="dialog-panel relative w-full max-w-lg rounded-[20px] bg-white shadow-tactile-lg text-slate-900 overflow-hidden">
-        <div className="band band-applicant band-dots px-6 pt-6 pb-10">
+        <div className="band band-applicant px-6 pt-6 pb-10">
           <div aria-hidden="true">
             <div className="glow" style={{ width: 320, height: 320, background: '#10B981', opacity: 0.35, top: -180, right: -60 }} />
           </div>

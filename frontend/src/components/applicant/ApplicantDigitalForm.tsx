@@ -247,7 +247,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
     }
   };
 
-  // ---------- Tampilan ----------
+  // Tampilan
   const autofilled = new Set(form.autofilled_fields ?? []);
   const usedCv = autofilled.size > 0;
   const fromCv = (path: string) => autofilled.has(path);

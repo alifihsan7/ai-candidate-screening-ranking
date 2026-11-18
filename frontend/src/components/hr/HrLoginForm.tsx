@@ -40,10 +40,7 @@ export const HrLoginForm: React.FC<HrLoginFormProps> = ({ onLoggedIn, onHome, on
 
   return (
     <div className="flex flex-wrap min-h-screen bg-canvas">
-      <section className="band band-recruiter band-grid on-dark flex-[1_1_420px] px-5 py-8 sm:px-12 sm:py-10 flex flex-col gap-8 sm:gap-12">
-        <div aria-hidden="true">
-          <div className="glow" style={{ width: 520, height: 520, background: '#1D4ED8', opacity: 0.45, top: -260, right: -40 }} />
-        </div>
+      <section className="band band-recruiter on-dark flex-[1_1_420px] px-5 py-8 sm:px-12 sm:py-10 flex flex-col gap-8 sm:gap-12">
         <Brand onClick={onHome} subtitle="Portal Recruiter" tone="recruiter" />
         <div className="flex flex-col gap-5 sm:mt-10">
           <p className="rv d1 m-0 font-display font-extrabold text-[32px] sm:text-[44px] leading-[1.1] tracking-[-0.03em]">
@@ -54,11 +51,10 @@ export const HrLoginForm: React.FC<HrLoginFormProps> = ({ onLoggedIn, onHome, on
           </p>
         </div>
         <ul className="rv d3 hidden sm:flex list-none m-0 p-0 flex-col gap-3.5">
-          {POINTS.map(({ icon: Icon, bg, text }, i) => (
+          {POINTS.map(({ icon: Icon, bg, text }) => (
             <li
               key={text}
-              className="float-y flex gap-3.5 items-center px-[18px] py-4 rounded-2xl bg-white/[.06] border border-white/[.12] backdrop-blur"
-              style={{ animationDelay: `${-1.6 * i}s` }}
+              className="flex gap-3.5 items-center px-[18px] py-4 rounded-2xl bg-white/[.06] border border-white/[.12]"
             >
               <span className={`w-9 h-9 rounded-[10px] ${bg} flex items-center justify-center flex-shrink-0`}>
                 <Icon aria-hidden="true" className="w-[18px] h-[18px] text-white" />

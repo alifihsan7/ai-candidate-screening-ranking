@@ -352,7 +352,7 @@ export function App() {
   }, [dossiers, hrVacancyFilter, selectedBand, minScore, searchQuery]);
 
 
-  // ---------- Tampilan ----------
+  // Tampilan
   const navbar = (
     <Navbar
       activePortal={activePortal}

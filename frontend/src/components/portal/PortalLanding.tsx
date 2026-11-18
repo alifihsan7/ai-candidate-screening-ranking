@@ -51,7 +51,6 @@ export const PortalLanding: React.FC<PortalLandingProps> = ({ onSelect, openPosi
       <div className="flex flex-col gap-6">
         {openPositions.length > 0 && (
           <p className="rv d1 self-start inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/20 text-sm font-medium">
-            <span aria-hidden="true" className="w-2 h-2 rounded-full bg-emerald-400" />
             {openPositions.length} lowongan sedang dibuka
           </p>
         )}

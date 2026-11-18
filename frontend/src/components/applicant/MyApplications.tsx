@@ -54,7 +54,7 @@ export const MyApplications: React.FC<MyApplicationsProps> = ({ onSessionExpired
   if (items.length === 0) {
     return (
       <div className="rv d3 card card-raised p-8 sm:p-12 text-center flex flex-col items-center gap-4">
-        <span className="float-y w-14 h-14 rounded-2xl bg-blue-50 text-accent flex items-center justify-center">
+        <span className="w-14 h-14 rounded-2xl bg-blue-50 text-accent flex items-center justify-center">
           <Briefcase aria-hidden="true" className="w-7 h-7" />
         </span>
         <p className="m-0 text-lg text-slate-900 font-semibold">Belum ada lamaran di akun ini.</p>
