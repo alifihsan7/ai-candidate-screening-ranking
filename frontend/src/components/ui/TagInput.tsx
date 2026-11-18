@@ -60,27 +60,27 @@ export const TagInput: React.FC<TagInputProps> = ({
         <div className="flex items-center justify-between">
           <label
             htmlFor={id}
-            className="block text-xs font-semibold text-[#13221C]"
+            className="field-label !mb-0"
           >
-            {label} {required && <span className="text-[#8C1819]">*</span>}
+            {label} {required && <span className="text-[#B91C1C]">*</span>}
           </label>
-          <span className="text-[11px] font-mono text-[#385145]">
+          <span className="text-[13px] font-mono text-[#475569]">
             {tags.length} {countNoun} terdaftar
           </span>
         </div>
       )}
 
-      <div className="min-h-[46px] p-1.5 rounded-lg border border-[#D5DFD9] bg-[#FCFDFC] hover:border-[#1B4938] focus-within:border-[#1B4938] focus-within:ring-2 focus-within:ring-[#1B4938]/15 transition-all flex flex-wrap items-center gap-1.5 shadow-tactile-sm">
+      <div className="min-h-[48px] p-2 rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] hover:border-[#2563EB] focus-within:border-[#2563EB] focus-within:ring-4 focus-within:ring-[#2563EB]/15 transition-all flex flex-wrap items-center gap-2">
         {tags.map((tag, idx) => (
           <span
             key={`${tag}-${idx}`}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-mono font-semibold bg-[#EBF6EF] text-[#124B2E] border border-[#BBE5CD] shadow-tactile-sm"
+            className="pop inline-flex items-center gap-1 pl-3 pr-1 py-1 rounded-full text-sm font-medium bg-[#2563EB] text-white"
           >
             <span>{tag}</span>
             <button
               type="button"
               onClick={() => removeTag(idx)}
-              className="text-[#1B6C47] hover:text-[#8C1819] p-0.5 rounded hover:bg-[#BBE5CD]/40 transition-colors"
+              className="w-7 h-7 flex items-center justify-center rounded-full text-white hover:bg-white/20 transition-colors"
               aria-label={`Hapus ${tag}`}
             >
               <X className="w-3 h-3" />
@@ -96,15 +96,15 @@ export const TagInput: React.FC<TagInputProps> = ({
           onKeyDown={handleKeyDown}
           onBlur={() => inputValue && addTag(inputValue)}
           placeholder={tags.length === 0 ? placeholder : 'Tambah lagi'}
-          className="flex-1 min-w-[130px] bg-transparent text-sm text-[#13221C] placeholder-[#768F83] px-2 py-1 outline-none"
+          className="flex-1 min-w-[130px] min-h-[34px] bg-transparent text-base text-[#0F172A] placeholder-[#64748B] px-2 py-1 outline-none"
         />
       </div>
 
-      {hint && <p className="text-xs text-[#385145]">{hint}</p>}
+      {hint && <p className="text-sm text-[#475569]">{hint}</p>}
 
       {remainingSuggestions.length > 0 && (
         <div className="pt-1">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#385145] mb-1.5">
+          <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[#475569] mb-1.5">
             <span>Kompetensi yang dicari lowongan ini (klik untuk menambahkan):</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -113,9 +113,9 @@ export const TagInput: React.FC<TagInputProps> = ({
                 key={sug}
                 type="button"
                 onClick={() => addTag(sug)}
-                className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded bg-[#EBF1EE] hover:bg-[#D5DFD9] text-[#2D4439] hover:text-[#13221C] border border-[#D5DFD9] transition-colors shadow-tactile-sm"
+                className="inline-flex items-center gap-1 text-[13px] px-3 min-h-[32px] rounded-full bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] hover:text-[#0F172A] border border-[#E2E8F0] transition-colors shadow-tactile-sm"
               >
-                <Plus className="w-2.5 h-2.5 text-[#1B4938]" />
+                <Plus className="w-2.5 h-2.5 text-[#2563EB]" />
                 <span>{sug}</span>
               </button>
             ))}

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   ApiError,
   fetchMe,
@@ -22,9 +22,9 @@ import type {
   JobPositionRequirement,
 } from './types';
 import { Navbar, type Portal } from './components/layout/Navbar';
+import { PageBand, type GlowPreset } from './components/layout/PageBand';
 import { PortalLanding } from './components/portal/PortalLanding';
 import { ApplicantAuthForm } from './components/applicant/ApplicantAuthForm';
-import { ApplicantAccountBar } from './components/applicant/ApplicantAccountBar';
 import { MyApplications } from './components/applicant/MyApplications';
 import { VacancySelector } from './components/applicant/VacancySelector';
 import { CvExtractorDropzone } from './components/applicant/CvExtractorDropzone';
@@ -33,15 +33,7 @@ import { SubmissionReceiptModal } from './components/applicant/SubmissionReceipt
 import { HrLeaderboardFilter } from './components/hr/HrLeaderboardFilter';
 import { LeaderboardTable } from './components/hr/LeaderboardTable';
 import { DossierModal } from './components/hr/DossierModal';
-import {
-  Briefcase,
-  UploadCloud,
-  FileCheck2,
-  CheckCircle2,
-  AlertCircle,
-  ArrowRight,
-  ShieldCheck,
-} from 'lucide-react';
+import { Briefcase, CheckCircle2, AlertCircle, ArrowLeft, ArrowRight, ShieldCheck } from 'lucide-react';
 
 // Setiap portal punya alamat sendiri; pintu masuk ke keduanya hanya di halaman depan.
 const PORTAL_PATHS: Record<Portal, string> = {
@@ -49,6 +41,7 @@ const PORTAL_PATHS: Record<Portal, string> = {
   applicant: '/lamar',
   hr: '/recruiter',
   admin: '/recruiter/lowongan',
+  candidate: '/recruiter/kandidat',
 };
 
 function portalFromLocation(): Portal {
@@ -346,256 +339,321 @@ export function App() {
     });
   }, [dossiers, hrVacancyFilter, selectedBand, minScore, searchQuery]);
 
+
+  // ---------- Tampilan ----------
+  const navbar = (
+    <Navbar
+      activePortal={activePortal}
+      applicantUser={applicantUser}
+      onApplicantLogout={handleApplicantLogout}
+      applicantView={applicantView}
+      onChangeApplicantView={setApplicantView}
+      onSelectPortal={(portal) => {
+        navigate(portal);
+        if (portal === 'hr' && hrUser) refreshDossiers();
+      }}
+      dossierCount={dossiers.length}
+      hrUser={hrUser}
+      onLogout={handleLogout}
+    />
+  );
+  const tone = activePortal === 'applicant' || activePortal === 'home' ? 'applicant' : 'recruiter';
+
+  /** Halaman berpita: judul di pita gelap, kartu putih menumpuk ke pita. */
+  const bandPage = (hero: React.ReactNode, body: React.ReactNode, opts: { overlap?: string; glow?: GlowPreset; after?: React.ReactNode } = {}) => (
+    <>
+      <PageBand
+        tone={tone}
+        glow={opts.glow ?? (tone === 'applicant' ? 'right' : 'top')}
+        header={navbar}
+        width={tone === 'recruiter' ? 'wide' : 'normal'}
+        bottomSpace="pt-4 sm:pt-8 pb-20 sm:pb-24"
+      >
+        {hero}
+      </PageBand>
+      <main
+        id="konten"
+        className={`relative ${tone === 'recruiter' ? 'max-w-[1280px]' : 'max-w-[1200px]'} w-full mx-auto px-4 sm:px-6 pb-16 flex-1 ${
+          opts.overlap ?? '-mt-12 sm:-mt-14'
+        }`}
+      >
+        {body}
+      </main>
+      {opts.after}
+    </>
+  );
+
+  const heroTitle = (title: React.ReactNode, text?: React.ReactNode, kicker?: React.ReactNode) => (
+    <div className="flex flex-col gap-2.5">
+      {kicker && <div className="rv d1 text-[15px] text-blue-200">{kicker}</div>}
+      <h1 className="rv d2 m-0 font-display font-extrabold text-[32px] sm:text-[44px] leading-[1.1] tracking-[-0.03em]">{title}</h1>
+      {text && <p className="rv d3 m-0 max-w-[680px] text-base sm:text-[17px] leading-relaxed text-slate-300">{text}</p>}
+    </div>
+  );
+
+  // Langkah melamar: tombol tetap bisa diklik untuk berpindah langkah
+  const steps = [
+    ...(!openedFromPortal ? [{ id: 'select-vacancy' as const, label: 'Pilih Lowongan', enabled: true }] : []),
+    { id: 'extract-cv' as const, label: '1. Unggah CV (opsional)', enabled: true },
+    { id: 'digital-form' as const, label: '2. Tinjau & Kirim Formulir', enabled: !!draftForm },
+  ];
+  const currentStep = steps.findIndex((s) => s.id === applicantStep);
+  const stepNav = (
+    <nav aria-label="Langkah melamar" className="rv d1">
+      <ol className="list-none m-0 p-0 grid gap-3 max-w-[720px]" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
+        {steps.map((s, i) => (
+          <li key={s.id} className="flex flex-col gap-2.5 min-w-0">
+            <span aria-hidden="true" className="h-1 rounded bg-white/20 overflow-hidden">
+              {i <= currentStep && (
+                <span key={`${s.id}-${applicantStep}`} className={`block h-full w-full bg-blue-400 ${i === currentStep ? 'grow-x' : ''}`} />
+              )}
+            </span>
+            <button
+              type="button"
+              onClick={() => s.enabled && setApplicantStep(s.id)}
+              disabled={!s.enabled}
+              aria-current={i === currentStep ? 'step' : undefined}
+              className={`text-left min-h-[44px] -my-2 py-2 rounded-lg text-sm leading-snug transition-colors ${
+                i === currentStep ? 'font-semibold text-white' : 'text-blue-200 hover:text-white disabled:opacity-60 disabled:hover:text-blue-200'
+              }`}
+            >
+              {s.label}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+
+  const applicantPage = () => {
+    if (applicantView === 'apply' && vacancies.length === 0) {
+      return bandPage(
+        heroTitle(
+          vacancyLoadError ? 'Lowongan gagal dimuat' : 'Belum ada lowongan yang dibuka',
+          vacancyLoadError
+            ? `${vacancyLoadError} Muat ulang halaman ini beberapa saat lagi.`
+            : 'Lowongan baru akan tampil di sini setelah dibuka oleh Recruiter.'
+        ),
+        <div className="rv d3 card card-raised p-8 text-center text-[15px] text-slate-600">
+          Pilih &quot;Lamaran Saya&quot; di atas untuk melihat lamaran yang sudah Anda kirim.
+        </div>
+      );
+    }
+    if (applicantView === 'mine') {
+      return bandPage(
+        heroTitle('Lamaran Saya', 'Tahap lamaran diubah oleh Recruiter, jadi bisa berubah sewaktu-waktu.'),
+        <MyApplications onSessionExpired={handleApplicantSessionExpired} onApply={() => setApplicantView('apply')} />
+      );
+    }
+    if (applicantStep === 'select-vacancy') {
+      return bandPage(
+        <div className="flex flex-col gap-7">
+          {stepNav}
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            {heroTitle('Lowongan yang Dibuka', 'Pilih posisi yang ingin kamu lamar.')}
+            <span className="rv d3 px-3 py-1.5 rounded-full bg-white/10 border border-white/20 text-sm font-medium">
+              {vacancies.length} lowongan
+            </span>
+          </div>
+        </div>,
+        <VacancySelector vacancies={vacancies} selectedVacancyId={selectedVacancyId} onSelectVacancy={(id) => setSelectedVacancyId(id)} />,
+        {
+          after: (
+            <div className="dock">
+              <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+                <span className="text-[15px] text-slate-700 min-w-0">
+                  Dipilih: <strong className="text-slate-900">{activeVacancy.position_title}</strong>
+                </span>
+                <button type="button" onClick={() => setApplicantStep('extract-cv')} className="btn btn-primary w-full sm:w-auto">
+                  <span>Lanjut ke Unggah CV ({activeVacancy.position_title})</span>
+                  <ArrowRight aria-hidden="true" className="arr w-4 h-4 flex-shrink-0" />
+                </button>
+              </div>
+            </div>
+          ),
+        }
+      );
+    }
+    if (applicantStep === 'extract-cv') {
+      return bandPage(
+        <div className="flex flex-col gap-7">
+          {stepNav}
+          {heroTitle('Unggah CV')}
+        </div>,
+        <div className="flex flex-col gap-5">
+          <div className="rv d2 card card-raised !rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 text-[15px]">
+              <span aria-hidden="true" className="w-10 h-10 rounded-xl bg-blue-50 text-accent flex items-center justify-center">
+                <Briefcase className="w-5 h-5" />
+              </span>
+              <span className="text-slate-600">Lowongan:</span>
+              <span className="font-display font-bold text-lg text-slate-900">{activeVacancy.position_title}</span>
+            </div>
+            {!openedFromPortal && (
+              <button type="button" onClick={() => setApplicantStep('select-vacancy')} className="btn btn-secondary btn-sm">
+                Ubah Pilihan
+              </button>
+            )}
+          </div>
+          <CvExtractorDropzone
+            vacancyId={selectedVacancyId}
+            onExtracted={handleCvExtracted}
+            onSessionExpired={handleApplicantSessionExpired}
+            onSkipToManual={handleSkipToBlankForm}
+          />
+        </div>
+      );
+    }
+    if (applicantStep === 'digital-form' && draftForm) {
+      return bandPage(
+        <div className="flex flex-col gap-7">
+          {stepNav}
+          <div className="flex flex-col gap-4">
+            <button
+              type="button"
+              onClick={() => setApplicantStep('extract-cv')}
+              className="rv d1 self-start inline-flex items-center gap-2 min-h-[44px] -my-2 text-[15px] text-blue-200 hover:text-white"
+            >
+              <ArrowLeft aria-hidden="true" className="w-4 h-4" />
+              <span>Kembali ke Unggah CV</span>
+            </button>
+            {heroTitle(
+              'Formulir Lamaran',
+              'Periksa dan lengkapi isian di bawah. Yang dinilai adalah isi formulir ini, bukan berkas CV.',
+              <span className="inline-flex flex-wrap items-center gap-2">
+                <span>Melamar:</span>
+                <span className="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/20 font-semibold text-white">
+                  {activeVacancy.position_title}
+                </span>
+              </span>
+            )}
+          </div>
+        </div>,
+        <ApplicantDigitalForm
+          initialData={draftForm}
+          vacancy={activeVacancy}
+          allVacancies={vacancies}
+          onSubmitSingle={handleSubmitSingle}
+          onSubmitMulti={handleSubmitMulti}
+          onBackToExtract={() => setApplicantStep('extract-cv')}
+          isSubmitting={isSubmitting}
+        />,
+        { overlap: '-mt-10 sm:-mt-12' }
+      );
+    }
+    return null;
+  };
+
+  const recruiterPage = () => {
+    if (!hrUser) {
+      return bandPage(null, <HrLoginForm onLoggedIn={handleLoggedIn} />, { overlap: 'mt-8' });
+    }
+    if (activePortal === 'admin') {
+      return bandPage(
+        null,
+        <div className="flex flex-col gap-5">
+          <div role="tablist" aria-label="Menu kelola lowongan" className="inline-flex self-start gap-1 p-1 rounded-xl bg-white border border-slate-200 shadow-tactile-sm">
+            {(['lowongan', 'kampus'] as const).map((tab) => (
+              <button key={tab} type="button" role="tab" aria-selected={adminTab === tab} onClick={() => setAdminTab(tab)} className="pill !border-0">
+                {tab === 'lowongan' ? 'Lowongan' : 'Daftar Kampus'}
+              </button>
+            ))}
+          </div>
+          {adminTab === 'lowongan' ? (
+            <AdminVacancies
+              onVacanciesChanged={async () => {
+                setVacancies(await fetchVacancies());
+                await refreshDossiers();
+              }}
+            />
+          ) : (
+            <AdminCampuses />
+          )}
+        </div>
+      );
+    }
+    return bandPage(
+      heroTitle(
+        <span className="inline-flex items-center gap-3">
+          <ShieldCheck aria-hidden="true" className="w-9 h-9 text-blue-300" />
+          <span>Daftar Kandidat</span>
+        </span>,
+        'Diurutkan dari skor tertinggi. Tidak ada penolakan otomatis; status kandidat diubah oleh Recruiter.'
+      ),
+      <div className="flex flex-col gap-6">
+        <HrLeaderboardFilter
+          vacancies={vacancies}
+          selectedVacancyId={hrVacancyFilter}
+          onSelectVacancy={setHrVacancyFilter}
+          selectedBand={selectedBand}
+          onSelectBand={setSelectedBand}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          minScore={minScore}
+          onMinScoreChange={setMinScore}
+          dossiers={dossiers}
+        />
+        <LeaderboardTable
+          dossiers={filteredDossiers}
+          onOpenDossier={(dos) => setActiveDossierDetail(dos)}
+          positionTitles={Object.fromEntries(vacancies.map((v) => [v.vacancy_id, v.position_title]))}
+        />
+      </div>
+    );
+  };
+
+  let page: React.ReactNode;
+  if (activePortal === 'home') {
+    page = <PortalLanding onSelect={navigate} openPositions={vacancies.map((v) => v.position_title)} />;
+  } else if (isLoadingVacancies) {
+    page = bandPage(
+      heroTitle('Memuat lowongan...'),
+      <div role="status" className="card card-raised p-8 flex flex-col gap-4" aria-busy="true">
+        <span className="sr-only">Memuat lowongan...</span>
+        {[0, 1, 2].map((i) => (
+          <span key={i} className="skeleton h-5" style={{ width: `${80 - i * 15}%` }} />
+        ))}
+      </div>
+    );
+  } else if (activePortal === 'applicant' && !applicantUser) {
+    page = <ApplicantAuthForm onSignedIn={handleApplicantSignedIn} onCancel={() => navigate('home')} />;
+  } else if (activePortal === 'applicant') {
+    page = applicantPage();
+  } else {
+    page = recruiterPage();
+  }
+
   return (
-    <div className="min-h-screen bg-[#F2F5F3] text-[#13221C] flex flex-col font-sans selection:bg-[#1B4938]/15 selection:text-[#13221C]">
-      <Navbar
-        activePortal={activePortal}
-        applicantUser={applicantUser}
-        onApplicantLogout={handleApplicantLogout}
-        onSelectPortal={(portal) => {
-          navigate(portal);
-          if (portal === 'hr' && hrUser) refreshDossiers();
-        }}
-        dossierCount={dossiers.length}
-        hrUser={hrUser}
-        onLogout={handleLogout}
-      />
+    <div className="min-h-screen bg-canvas text-slate-900 flex flex-col font-sans selection:bg-blue-200">
+      <a href="#konten" className="sr-only-focusable fixed top-3 left-3 z-[60] btn btn-primary btn-sm">
+        Langsung ke isi
+      </a>
 
       {toast && (
-        <div className="fixed top-20 right-6 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+        <div className="fixed top-4 sm:top-24 inset-x-4 sm:inset-x-auto sm:right-6 z-[55] flex justify-center sm:justify-end pointer-events-none">
           <div
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border shadow-tactile-lg text-xs font-semibold ${
-              toast.type === 'success'
-                ? 'bg-[#EBF6EF] text-[#124B2E] border-[#BBE5CD]'
-                : 'bg-[#FCEBEB] text-[#8C1819] border-[#F6C1C1]'
+            role={toast.type === 'error' ? 'alert' : 'status'}
+            className={`dialog-panel pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl border shadow-tactile-lg text-[15px] font-medium max-w-md ${
+              toast.type === 'success' ? 'bg-white text-slate-900 border-emerald-200' : 'bg-white text-red-800 border-red-200'
             }`}
           >
             {toast.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 text-[#1B6C47]" />
+              <CheckCircle2 aria-hidden="true" className="w-5 h-5 text-emerald-600 flex-shrink-0" />
             ) : (
-              <AlertCircle className="w-4 h-4 text-[#9E2A2B]" />
+              <AlertCircle aria-hidden="true" className="w-5 h-5 text-red-600 flex-shrink-0" />
             )}
             <span>{toast.message}</span>
           </div>
         </div>
       )}
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {activePortal === 'home' ? (
-          <PortalLanding onSelect={navigate} />
-        ) : isLoadingVacancies ? (
-          <div className="flex flex-col items-center justify-center p-16 space-y-3">
-            <div className="w-8 h-8 border-2 border-[#1B4938]/20 border-t-[#1B4938] rounded-full animate-spin" />
-            <p className="text-xs text-[#385145]">Memuat lowongan...</p>
-          </div>
-        ) : activePortal === 'applicant' && !applicantUser ? (
-          <ApplicantAuthForm onSignedIn={handleApplicantSignedIn} onCancel={() => navigate('home')} />
-        ) : activePortal === 'applicant' && applicantView === 'apply' && vacancies.length === 0 ? (
-          <div className="p-10 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] text-center space-y-2">
-            <h2 className="text-sm font-bold text-[#13221C]">
-              {vacancyLoadError ? 'Lowongan gagal dimuat' : 'Belum ada lowongan yang dibuka'}
-            </h2>
-            <p className="text-xs text-[#385145]">
-              {vacancyLoadError
-                ? `${vacancyLoadError} Muat ulang halaman ini beberapa saat lagi.`
-                : 'Lowongan baru akan tampil di sini setelah dibuka oleh Recruiter.'}
-            </p>
-          </div>
-        ) : activePortal === 'applicant' && applicantView === 'mine' ? (
-          <div className="space-y-5">
-            <ApplicantAccountBar view="mine" onChangeView={setApplicantView} />
-            <MyApplications
-              onSessionExpired={handleApplicantSessionExpired}
-              onApply={() => setApplicantView('apply')}
-            />
-          </div>
-        ) : activePortal === 'applicant' ? (
-          <div className="space-y-6">
-            <ApplicantAccountBar view="apply" onChangeView={setApplicantView} />
-            <nav aria-label="Langkah melamar" className="p-2.5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] flex flex-wrap items-center gap-1 sm:justify-between text-xs">
-              {!openedFromPortal && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setApplicantStep('select-vacancy')}
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${
-                      applicantStep === 'select-vacancy'
-                        ? 'bg-[#1B4938] text-white font-bold shadow-tactile'
-                        : 'text-[#2D4439] hover:text-[#13221C] hover:bg-[#EBF1EE]'
-                    }`}
-                  >
-                    <Briefcase className="w-4 h-4" />
-                    <span>Pilih Lowongan</span>
-                  </button>
-
-                  <ArrowRight aria-hidden="true" className="hidden sm:block w-4 h-4 text-[#768F83] flex-shrink-0 mx-2" />
-                </>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setApplicantStep('extract-cv')}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${
-                  applicantStep === 'extract-cv'
-                    ? 'bg-[#1B4938] text-white font-bold shadow-tactile'
-                    : 'text-[#2D4439] hover:text-[#13221C] hover:bg-[#EBF1EE]'
-                }`}
-              >
-                <UploadCloud className="w-4 h-4" />
-                <span>1. Unggah CV (opsional)</span>
-              </button>
-
-              <ArrowRight aria-hidden="true" className="hidden sm:block w-4 h-4 text-[#768F83] flex-shrink-0 mx-2" />
-
-              <button
-                type="button"
-                onClick={() => draftForm && setApplicantStep('digital-form')}
-                disabled={!draftForm}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${
-                  applicantStep === 'digital-form'
-                    ? 'bg-[#1B4938] text-white font-bold shadow-tactile'
-                    : 'text-[#2D4439] disabled:opacity-40 disabled:hover:text-[#2D4439]'
-                }`}
-              >
-                <FileCheck2 className="w-4 h-4" />
-                <span>2. Tinjau &amp; Kirim Formulir</span>
-              </button>
-            </nav>
-
-            {applicantStep === 'select-vacancy' && (
-              <div className="space-y-6">
-                <VacancySelector
-                  vacancies={vacancies}
-                  selectedVacancyId={selectedVacancyId}
-                  onSelectVacancy={(id) => setSelectedVacancyId(id)}
-                />
-
-                <div className="flex justify-end pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setApplicantStep('extract-cv')}
-                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#1B4938] hover:bg-[#265B46] text-white text-xs font-bold transition-all shadow-tactile"
-                  >
-                    <span>Lanjut ke Unggah CV ({activeVacancy.position_title})</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {applicantStep === 'extract-cv' && (
-              <div className="space-y-6">
-                <div className="p-3.5 rounded-xl border border-[#BBE5CD] bg-[#EBF6EF] flex items-center justify-between text-xs shadow-tactile-sm">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[#385145]">Lowongan:</span>
-                    <span className="font-bold text-[#124B2E]">{activeVacancy.position_title}</span>
-                  </div>
-                  {!openedFromPortal && (
-                    <button
-                      type="button"
-                      onClick={() => setApplicantStep('select-vacancy')}
-                      className="text-[#1B4938] hover:text-[#265B46] font-semibold underline"
-                    >
-                      Ubah Pilihan
-                    </button>
-                  )}
-                </div>
-
-                <CvExtractorDropzone
-                  vacancyId={selectedVacancyId}
-                  onExtracted={handleCvExtracted}
-                  onSessionExpired={handleApplicantSessionExpired}
-                  onSkipToManual={handleSkipToBlankForm}
-                />
-              </div>
-            )}
-
-            {applicantStep === 'digital-form' && draftForm && (
-              <ApplicantDigitalForm
-                initialData={draftForm}
-                vacancy={activeVacancy}
-                allVacancies={vacancies}
-                onSubmitSingle={handleSubmitSingle}
-                onSubmitMulti={handleSubmitMulti}
-                onBackToExtract={() => setApplicantStep('extract-cv')}
-                isSubmitting={isSubmitting}
-              />
-            )}
-          </div>
-        ) : !hrUser ? (
-          <HrLoginForm onLoggedIn={handleLoggedIn} />
-        ) : activePortal === 'admin' ? (
-          <div className="space-y-5">
-            <div role="tablist" aria-label="Menu kelola lowongan" className="inline-flex p-1 rounded-xl bg-[#EBF1EE] border border-[#D5DFD9]">
-              {(['lowongan', 'kampus'] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  role="tab"
-                  aria-selected={adminTab === tab}
-                  onClick={() => setAdminTab(tab)}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold ${
-                    adminTab === tab ? 'bg-[#1B4938] text-white' : 'text-[#2D4439]'
-                  }`}
-                >
-                  {tab === 'lowongan' ? 'Lowongan' : 'Daftar Kampus'}
-                </button>
-              ))}
-            </div>
-            {adminTab === 'lowongan' ? (
-              <AdminVacancies
-                onVacanciesChanged={async () => {
-                  setVacancies(await fetchVacancies());
-                  await refreshDossiers();
-                }}
-              />
-            ) : (
-              <AdminCampuses />
-            )}
-          </div>
-        ) : (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#D5DFD9] pb-3">
-              <div>
-                <h1 className="text-xl font-bold text-[#13221C] flex items-center gap-2.5">
-                  <ShieldCheck className="w-6 h-6 text-[#1B4938]" />
-                  <span>Daftar Kandidat</span>
-                </h1>
-                <p className="text-xs text-[#385145] mt-0.5">
-                  Diurutkan dari skor tertinggi. Tidak ada penolakan otomatis; status kandidat diubah oleh Recruiter.
-                </p>
-              </div>
-
-            </div>
-
-            <HrLeaderboardFilter
-              vacancies={vacancies}
-              selectedVacancyId={hrVacancyFilter}
-              onSelectVacancy={setHrVacancyFilter}
-              selectedBand={selectedBand}
-              onSelectBand={setSelectedBand}
-              searchQuery={searchQuery}
-              onSearchChange={setSearchQuery}
-              minScore={minScore}
-              onMinScoreChange={setMinScore}
-              dossiers={dossiers}
-            />
-
-            <LeaderboardTable
-              dossiers={filteredDossiers}
-              onOpenDossier={(dos) => setActiveDossierDetail(dos)}
-              positionTitles={Object.fromEntries(vacancies.map((v) => [v.vacancy_id, v.position_title]))}
-            />
-          </div>
-        )}
-      </main>
+      {page}
 
       {submissionReceipt && (
         <SubmissionReceiptModal
           receipt={submissionReceipt}
           positionTitle={
-            vacancies.find((v) => v.vacancy_id === submissionReceipt.vacancy_id)?.position_title ??
-            submissionReceipt.vacancy_id
+            vacancies.find((v) => v.vacancy_id === submissionReceipt.vacancy_id)?.position_title ?? submissionReceipt.vacancy_id
           }
           onClose={() => setSubmissionReceipt(null)}
         />
@@ -610,9 +668,10 @@ export function App() {
         />
       )}
 
-      <footer className="mt-auto border-t border-[#D5DFD9] py-4 bg-[#FCFDFC]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-xs text-[#385145]">
-          Rekrutmen TIG. Usia, jenis kelamin, agama, kontak, dan media sosial tidak dipakai dalam penilaian.
+      <footer className="mt-auto bg-white border-t border-slate-200">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 flex flex-wrap justify-between gap-3 text-sm text-slate-600">
+          <span>Rekrutmen TIG.</span>
+          <span>Usia, jenis kelamin, agama, kontak, dan media sosial tidak dipakai dalam penilaian.</span>
         </div>
       </footer>
     </div>

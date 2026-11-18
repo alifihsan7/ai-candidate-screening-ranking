@@ -1,8 +1,8 @@
 import React from 'react';
-import { ShieldCheck, BarChart3, LogOut, Settings } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import type { ApplicantUser, AuthUser } from '../../types';
 
-export type Portal = 'home' | 'applicant' | 'hr' | 'admin';
+export type Portal = 'home' | 'applicant' | 'hr' | 'admin' | 'candidate';
 
 interface NavbarProps {
   activePortal: Portal;
@@ -12,6 +12,8 @@ interface NavbarProps {
   onLogout?: () => void;
   applicantUser?: ApplicantUser | null;
   onApplicantLogout?: () => void;
+  applicantView?: 'apply' | 'mine';
+  onChangeApplicantView?: (view: 'apply' | 'mine') => void;
 }
 
 const SUBTITLE: Record<Portal, string> = {
@@ -19,11 +21,47 @@ const SUBTITLE: Record<Portal, string> = {
   applicant: 'Portal Pelamar',
   hr: 'Portal Recruiter',
   admin: 'Portal Recruiter',
+  candidate: 'Portal Recruiter',
 };
 
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const letters = (parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '');
+  return letters.toUpperCase() || '?';
+}
+
+/** Logo dan nama; dipakai di semua pita header. */
+export const Brand: React.FC<{ subtitle?: string; onClick: () => void; tone?: 'applicant' | 'recruiter' }> = ({
+  subtitle,
+  onClick,
+  tone = 'applicant',
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    aria-label="Ke halaman depan"
+    className="flex items-center gap-2.5 text-left text-white rounded-xl min-h-[44px]"
+  >
+    <span
+      aria-hidden="true"
+      className={`w-9 h-9 rounded-[10px] bg-white flex items-center justify-center font-display font-extrabold text-base ${
+        tone === 'applicant' ? 'text-[#0B1B3F]' : 'text-[#0B1220]'
+      }`}
+    >
+      T
+    </span>
+    <span className="flex flex-col">
+      <span className="font-display font-bold text-base leading-tight">Rekrutmen TIG</span>
+      {subtitle && (
+        <span className={`text-[13px] ${tone === 'applicant' ? 'text-blue-200' : 'text-slate-400'}`}>{subtitle}</span>
+      )}
+    </span>
+  </button>
+);
+
 /**
- * Portal pelamar dan portal Recruiter terpisah: masing-masing hanya menampilkan menunya sendiri.
- * Pintu masuk ke keduanya hanya ada di halaman depan.
+ * Header di dalam pita gelap. Portal pelamar dan portal Recruiter terpisah: masing-masing hanya
+ * menampilkan menunya sendiri. Pintu masuk ke keduanya hanya ada di halaman depan.
  */
 export const Navbar: React.FC<NavbarProps> = ({
   activePortal,
@@ -33,80 +71,88 @@ export const Navbar: React.FC<NavbarProps> = ({
   onLogout,
   applicantUser = null,
   onApplicantLogout,
+  applicantView,
+  onChangeApplicantView,
 }) => {
-  const inRecruiter = activePortal === 'hr' || activePortal === 'admin';
-  const tab = (active: boolean) =>
-    `flex flex-1 sm:flex-none justify-center items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 ${
-      active ? 'bg-[#1B4938] text-white shadow-tactile' : 'text-[#2D4439] hover:text-[#13221C] hover:bg-[#D5DFD9]/40'
-    }`;
+  const inRecruiter = activePortal === 'hr' || activePortal === 'admin' || activePortal === 'candidate';
+  const tone = inRecruiter ? 'recruiter' : 'applicant';
+
   const account = (name: string, onClick?: () => void) => (
-    <div className="flex items-center gap-2 text-xs text-[#2D4439]">
-      <span className="hidden md:inline">{name}</span>
-      <button
-        type="button"
-        onClick={onClick}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D5DFD9] bg-[#FCFDFC] hover:bg-[#EBF1EE] font-semibold"
+    <div className="flex items-center gap-3">
+      <span
+        aria-hidden="true"
+        className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-semibold text-white ${
+          inRecruiter ? 'bg-slate-700' : 'bg-blue-500'
+        }`}
       >
-        <LogOut className="w-3.5 h-3.5" />
+        {initials(name)}
+      </span>
+      <span className="hidden md:inline text-[15px] text-slate-200">{name}</span>
+      <button type="button" onClick={onClick} className="btn btn-ghost-dark btn-sm !min-h-[40px] !px-3.5">
+        <LogOut aria-hidden="true" className="w-4 h-4" />
         <span>Keluar</span>
       </button>
     </div>
   );
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-[#D5DFD9] bg-[#FCFDFC]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2 py-2 min-h-14">
+    <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4">
+      <Brand subtitle={SUBTITLE[activePortal]} onClick={() => onSelectPortal('home')} tone={tone} />
+
+      {inRecruiter && hrUser && (
+        <nav aria-label="Menu Recruiter" className="seg-nav order-last md:order-none w-full md:w-auto">
           <button
             type="button"
-            onClick={() => onSelectPortal('home')}
-            aria-label="Ke halaman depan"
-            className="flex items-center gap-3 text-left"
+            onClick={() => onSelectPortal('hr')}
+            aria-current={activePortal === 'hr' || activePortal === 'candidate' ? 'page' : undefined}
+            className="flex-1 md:flex-none"
           >
-            <div className="w-8 h-8 rounded-lg bg-[#EBF6EF] border border-[#BBE5CD] flex items-center justify-center text-[#1B4938] shadow-tactile-sm">
-              <ShieldCheck className="w-5 h-5 text-[#1B4938]" />
-            </div>
-            <div>
-              <span className="block font-bold tracking-tight text-[#13221C] text-sm">Rekrutmen TIG</span>
-              <span className="block text-[11px] text-[#385145]">{SUBTITLE[activePortal]}</span>
-            </div>
+            <span>Daftar Kandidat</span>
+            {dossierCount > 0 && (
+              <span className="px-2 rounded-full text-[13px] tabular-nums font-bold bg-blue-500/20 text-inherit">
+                {dossierCount}
+              </span>
+            )}
           </button>
+          <button
+            type="button"
+            onClick={() => onSelectPortal('admin')}
+            aria-current={activePortal === 'admin' ? 'page' : undefined}
+            className="flex-1 md:flex-none"
+          >
+            Kelola Lowongan
+          </button>
+        </nav>
+      )}
 
-          {inRecruiter && hrUser && (
-            <nav aria-label="Menu Recruiter" className="order-last sm:order-none w-full sm:w-auto flex items-center p-1 rounded-xl bg-[#EBF1EE] border border-[#D5DFD9] shadow-inner">
-              <button
-                type="button"
-                onClick={() => onSelectPortal('hr')}
-                aria-current={activePortal === 'hr' ? 'page' : undefined}
-                className={tab(activePortal === 'hr')}
-              >
-                <BarChart3 className="w-3.5 h-3.5" />
-                <span>Daftar Kandidat</span>
-                {dossierCount > 0 && (
-                  <span className="px-1.5 rounded-full text-[11px] font-mono bg-[#EBF6EF] text-[#124B2E] border border-[#BBE5CD] font-bold">
-                    {dossierCount}
-                  </span>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => onSelectPortal('admin')}
-                aria-current={activePortal === 'admin' ? 'page' : undefined}
-                className={tab(activePortal === 'admin')}
-              >
-                <Settings className="w-3.5 h-3.5" />
-                <span>Kelola Lowongan</span>
-              </button>
-            </nav>
-          )}
-
-          {inRecruiter && hrUser
-            ? account(hrUser.display_name, onLogout)
-            : activePortal === 'applicant' && applicantUser
-              ? account(applicantUser.display_name, onApplicantLogout)
-              : null}
+      {activePortal === 'applicant' && applicantUser && applicantView && onChangeApplicantView && (
+        <div role="tablist" aria-label="Menu pelamar" className="seg-nav order-last md:order-none w-full md:w-auto">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={applicantView === 'apply'}
+            onClick={() => onChangeApplicantView('apply')}
+            className="flex-1 md:flex-none"
+          >
+            Lamar Kerja
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={applicantView === 'mine'}
+            onClick={() => onChangeApplicantView('mine')}
+            className="flex-1 md:flex-none"
+          >
+            Lamaran Saya
+          </button>
         </div>
-      </div>
+      )}
+
+      {inRecruiter && hrUser
+        ? account(hrUser.display_name, onLogout)
+        : activePortal === 'applicant' && applicantUser
+          ? account(applicantUser.display_name, onApplicantLogout)
+          : null}
     </header>
   );
 };

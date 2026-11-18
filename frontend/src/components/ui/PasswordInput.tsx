@@ -16,16 +16,16 @@ export const PasswordInput: React.FC<PasswordInputProps> = ({ invalid, className
         ref={ref}
         type={visible ? 'text' : 'password'}
         aria-invalid={invalid || undefined}
-        className={`${className} pr-10`}
+        className={`${className} !pr-[52px]`}
       />
       <button
         type="button"
         onClick={() => setVisible((v) => !v)}
         aria-label={visible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
         aria-pressed={visible}
-        className="absolute inset-y-0 right-0 flex items-center px-3 text-[#385145] hover:text-[#13221C]"
+        className="absolute top-0.5 right-0.5 w-11 h-11 rounded-lg flex items-center justify-center text-slate-600 hover:text-slate-900"
       >
-        {visible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+        {visible ? <EyeOff aria-hidden="true" className="w-[18px] h-[18px]" /> : <Eye aria-hidden="true" className="w-[18px] h-[18px]" />}
       </button>
     </div>
   );

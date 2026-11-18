@@ -27,75 +27,75 @@ export const SubmissionReceiptModal: React.FC<SubmissionReceiptModalProps> = ({
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const row = 'flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 border-b border-slate-100 last:border-0';
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="receipt-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
+      className="dialog-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-sm overflow-y-auto"
     >
-      <div className="relative w-full max-w-lg rounded-2xl border border-[#BBE5CD] bg-[#FCFDFC] p-6 shadow-tactile-lg text-[#13221C] space-y-5">
-        <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-xl bg-[#EBF6EF] border border-[#BBE5CD] flex items-center justify-center flex-shrink-0">
-            <CheckCircle2 className="w-7 h-7 text-[#1B6C47]" />
+      <div className="dialog-panel relative w-full max-w-lg rounded-[20px] bg-white shadow-tactile-lg text-slate-900 overflow-hidden">
+        <div className="band band-applicant band-dots px-6 pt-6 pb-10">
+          <div aria-hidden="true">
+            <div className="glow" style={{ width: 320, height: 320, background: '#10B981', opacity: 0.35, top: -180, right: -60 }} />
           </div>
-          <div>
-            <span className="text-xs text-[#1B6C47] font-semibold">Tanda terima lamaran</span>
-            <h3 id="receipt-title" className="text-xl font-bold text-[#13221C]">
-              Lamaran Berhasil Dikirim
-            </h3>
+          <div className="flex items-center gap-4">
+            <span className="pop w-14 h-14 rounded-2xl bg-emerald-500 flex items-center justify-center flex-shrink-0 shadow-[0_10px_24px_-8px_rgba(16,185,129,.7)]">
+              <CheckCircle2 aria-hidden="true" className="w-8 h-8 text-white" />
+            </span>
+            <div>
+              <span className="text-sm text-emerald-300 font-semibold">Tanda terima lamaran</span>
+              <h3 id="receipt-title" className="m-0 font-display text-2xl font-bold text-white">
+                Lamaran Berhasil Dikirim
+              </h3>
+            </div>
           </div>
         </div>
 
-        <div className="p-4 rounded-xl border border-[#D5DFD9] bg-[#F5F8F6] space-y-3 text-xs">
-          <div className="flex items-center justify-between pb-2 border-b border-[#E2E9E5]">
-            <span className="text-[#385145]">Nomor lamaran</span>
-            <div className="flex items-center gap-2">
-              <span className="font-mono font-bold text-[#1B4938] text-sm">{receipt.application_id}</span>
+        <div className="relative -mt-6 mx-4 sm:mx-6 px-5 py-1 rounded-2xl border border-slate-200 bg-white shadow-card text-[15px]">
+          <div className={row}>
+            <span className="text-slate-600">Nomor lamaran</span>
+            <div className="flex items-center gap-1">
+              <span className="font-mono font-bold text-accent">{receipt.application_id}</span>
               <button
                 type="button"
                 onClick={copyAppId}
-                className="p-1 rounded hover:bg-[#EBF1EE] text-[#385145] hover:text-[#13221C] transition-colors"
+                className="w-10 h-10 rounded-lg flex items-center justify-center hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition-colors"
                 aria-label="Salin nomor lamaran"
                 title="Salin nomor lamaran"
               >
-                {copied ? <Check className="w-3.5 h-3.5 text-[#1B6C47]" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied ? <Check aria-hidden="true" className="w-4 h-4 text-emerald-700" /> : <Copy aria-hidden="true" className="w-4 h-4" />}
               </button>
             </div>
           </div>
-
-          <div className="flex items-center justify-between pb-2 border-b border-[#E2E9E5]">
-            <span className="text-[#385145]">Posisi</span>
-            <span className="text-[#13221C] font-semibold text-right">{positionTitle}</span>
+          <div className={row}>
+            <span className="text-slate-600">Posisi</span>
+            <span className="text-slate-900 font-semibold text-right">{positionTitle}</span>
           </div>
-
-          <div className="flex items-center justify-between pb-2 border-b border-[#E2E9E5]">
-            <span className="text-[#385145]">Status</span>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#EBF6EF] text-[#124B2E] border border-[#BBE5CD]">
+          <div className={row}>
+            <span className="text-slate-600">Status</span>
+            <span className="px-3 py-1 rounded-full text-[13px] font-semibold bg-blue-50 text-blue-700">
               {receipt.evaluation_stage || 'Seleksi'}
             </span>
           </div>
-
-          <div className="flex items-center justify-between">
-            <span className="text-[#385145]">Waktu kirim</span>
-            <span className="text-[#2D4439] font-medium">{submissionTime}</span>
+          <div className={row}>
+            <span className="text-slate-600">Waktu kirim</span>
+            <span className="text-slate-700 font-medium">{submissionTime}</span>
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl border border-[#BBE5CD] bg-[#EBF6EF] flex items-start gap-3 text-xs">
-          <ShieldCheck className="w-4 h-4 text-[#1B6C47] flex-shrink-0 mt-0.5" />
-          <p className="text-[#124B2E] leading-relaxed">
+        <div className="mx-4 sm:mx-6 mt-4 p-4 rounded-2xl bg-emerald-50 flex items-start gap-3 text-[15px]">
+          <ShieldCheck aria-hidden="true" className="w-5 h-5 text-emerald-700 flex-shrink-0 mt-0.5" />
+          <p className="m-0 text-emerald-900 leading-relaxed">
             Simpan nomor lamaran ini. Nama dan kontak kamu disimpan terpisah dan tidak dipakai dalam penilaian.
             Recruiter akan menghubungi kamu bila lamaran berlanjut.
           </p>
         </div>
 
-        <div className="pt-2 flex justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-[#1B4938] hover:bg-[#265B46] text-white text-xs font-bold transition-colors"
-          >
+        <div className="p-4 sm:p-6 flex justify-end">
+          <button type="button" onClick={onClose} autoFocus className="btn btn-primary w-full sm:w-auto">
             Selesai
           </button>
         </div>

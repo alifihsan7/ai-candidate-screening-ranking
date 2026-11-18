@@ -1,13 +1,5 @@
 import React from 'react';
-import {
-  Briefcase,
-  MapPin,
-  GraduationCap,
-  Clock,
-  Layers,
-  CheckCircle2,
-  Banknote,
-} from 'lucide-react';
+import { Check, MapPin } from 'lucide-react';
 import type { JobPositionRequirement } from '../../types';
 import { formatRupiah, formatDurationMonths } from '../../utils/formatters';
 
@@ -23,127 +15,81 @@ export const VacancySelector: React.FC<VacancySelectorProps> = ({
   vacancies,
   selectedVacancyId,
   onSelectVacancy,
-}) => {
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#D5DFD9] pb-3">
-        <div>
-          <h2 className="text-lg font-bold text-[#13221C] flex items-center gap-2">
-            <Briefcase className="w-5 h-5 text-[#1B4938]" />
-            <span>Lowongan yang Dibuka</span>
-          </h2>
-          <p className="text-xs text-[#385145] mt-0.5">
-            Pilih posisi yang ingin kamu lamar.
-          </p>
-        </div>
-        <span className="text-xs px-2.5 py-1 rounded bg-[#EBF1EE] border border-[#D5DFD9] text-[#2D4439] font-medium self-start sm:self-auto">
-          {vacancies.length} lowongan
-        </span>
-      </div>
+}) => (
+  <div className="grid gap-5 grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))]">
+    {vacancies.map((vac, i) => {
+      const isSelected = vac.vacancy_id === selectedVacancyId;
+      const shownSkills = vac.key_competencies.slice(0, 3);
+      const moreSkills = vac.key_competencies.length - shownSkills.length;
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-        {vacancies.map((vac) => {
-          const isSelected = vac.vacancy_id === selectedVacancyId;
-
-          return (
-            <div
-              key={vac.vacancy_id}
-              role="button"
-              tabIndex={0}
-              aria-pressed={isSelected}
-              onClick={() => onSelectVacancy(vac.vacancy_id)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onSelectVacancy(vac.vacancy_id);
-                }
-              }}
-              className={`group relative p-4 rounded-xl border text-left cursor-pointer transition-all duration-150 flex flex-col justify-between ${
-                isSelected
-                  ? 'bg-[#EBF6EF] border-[#1B4938] ring-2 ring-[#1B4938]/20 shadow-tactile'
-                  : 'bg-[#FCFDFC] border-[#D5DFD9] hover:border-[#1B4938]/60 hover:bg-[#F5F8F6] shadow-tactile-sm'
+      return (
+        <div
+          key={vac.vacancy_id}
+          role="button"
+          tabIndex={0}
+          aria-pressed={isSelected}
+          onClick={() => onSelectVacancy(vac.vacancy_id)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onSelectVacancy(vac.vacancy_id);
+            }
+          }}
+          style={{ animationDelay: `${0.2 + Math.min(i, 8) * 0.06}s` }}
+          className={`rv lift group cursor-pointer bg-white rounded-[20px] p-6 sm:p-[26px] flex flex-col gap-[18px] text-left ${
+            isSelected
+              ? 'border-2 border-accent shadow-[0_20px_40px_-22px_rgba(37,99,235,.55)]'
+              : 'border border-slate-200 m-px'
+          }`}
+        >
+          <div className={`flex justify-between gap-3 items-start ${isSelected ? 'select-ring rounded-xl' : ''}`}>
+            <div className="flex flex-col gap-1.5 min-w-0">
+              <h3 className="m-0 font-display font-bold text-xl tracking-[-0.01em] text-slate-900 break-words">
+                {vac.position_title}
+              </h3>
+              <span className="flex items-center gap-1.5 text-sm text-slate-600">
+                <MapPin aria-hidden="true" className="w-4 h-4 flex-shrink-0" />
+                {vac.work_location}
+              </span>
+            </div>
+            <span
+              aria-hidden="true"
+              className={`flex-shrink-0 w-[26px] h-[26px] rounded-full flex items-center justify-center transition-all duration-200 ${
+                isSelected ? 'bg-accent text-white scale-100' : 'bg-slate-100 text-transparent scale-[.85]'
               }`}
             >
-              <div>
-                <div className="flex items-center gap-1.5 mb-2">
-                  {vac.is_program_vacancy && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded bg-[#FEF6E8] text-[#7A3E02] border border-[#F8D8A7]">
-                      <Layers className="w-3 h-3" />
-                      Program
-                    </span>
-                  )}
-                  <span className="text-[11px] px-2 py-0.5 rounded bg-[#F5F8F6] text-[#385145] border border-[#E2E9E5]">
-                    {WORK_MODEL_LABEL[vac.work_model] ?? vac.work_model}
-                  </span>
-                </div>
+              <Check className="w-3.5 h-3.5" strokeWidth={3} />
+            </span>
+          </div>
 
-                <h3 className="text-base font-bold text-[#13221C] group-hover:text-[#1B4938] transition-colors line-clamp-2 mb-2">
-                  {vac.position_title}
-                </h3>
+          <div className="flex flex-wrap gap-2">
+            <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-[13px] font-semibold">
+              {WORK_MODEL_LABEL[vac.work_model] ?? vac.work_model}
+            </span>
+            <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[13px] font-medium">
+              {formatDurationMonths(vac.required_experience_months)}
+            </span>
+            <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[13px] font-medium">
+              Min. {vac.required_education_level} (IPK {vac.minimum_gpa})
+            </span>
+            {vac.is_program_vacancy && (
+              <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 text-[13px] font-semibold">Program</span>
+            )}
+          </div>
 
-                <div className="space-y-1.5 text-xs mb-3">
-                  <div className="flex items-center gap-1.5 text-[#385145]">
-                    <MapPin className="w-3.5 h-3.5 text-[#2D4439] flex-shrink-0" />
-                    <span className="truncate">{vac.work_location}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-[#1B6C47] font-semibold">
-                    <Banknote className="w-3.5 h-3.5 text-[#1B6C47] flex-shrink-0" />
-                    <span>
-                      {formatRupiah(vac.salary_bracket_min)} - {formatRupiah(vac.salary_bracket_max)}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 text-[11px] text-[#2D4439] bg-[#F5F8F6] p-2 rounded-lg border border-[#E2E9E5] mb-3 font-medium">
-                  <div className="flex items-center gap-1.5">
-                    <GraduationCap className="w-3.5 h-3.5 text-[#1B4938] flex-shrink-0" />
-                    <span className="truncate">Min. {vac.required_education_level} (IPK {vac.minimum_gpa})</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-[#8A4C05] flex-shrink-0" />
-                    <span className="truncate">{formatDurationMonths(vac.required_experience_months)}</span>
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <span className="text-[11px] font-semibold text-[#385145]">
-                    Kompetensi yang dicari
-                  </span>
-                  <div className="flex flex-wrap gap-1">
-                    {vac.key_competencies.slice(0, 4).map((comp) => (
-                      <span
-                        key={comp}
-                        className="text-[11px] px-2 py-0.5 rounded bg-[#EBF1EE] text-[#2D4439] border border-[#D5DFD9]"
-                      >
-                        {comp}
-                      </span>
-                    ))}
-                    {vac.key_competencies.length > 4 && (
-                      <span className="text-[11px] px-1.5 py-0.5 rounded bg-[#F5F8F6] text-[#385145] border border-[#E2E9E5]">
-                        +{vac.key_competencies.length - 4}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-4 pt-2.5 border-t border-[#E2E9E5] flex items-center justify-between">
-                <span className="text-xs font-medium">
-                  {isSelected ? (
-                    <span className="text-[#1B4938] font-bold flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#1B6C47]" /> Dipilih
-                    </span>
-                  ) : (
-                    <span className="text-[#768F83] group-hover:text-[#13221C] transition-colors">
-                      Pilih posisi ini
-                    </span>
-                  )}
-                </span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-};
+          <div className="mt-auto flex flex-wrap justify-between items-center gap-x-3 gap-y-1 pt-4 border-t border-slate-100">
+            <span className="text-[15px] font-semibold text-slate-900">
+              {formatRupiah(vac.salary_bracket_min)} - {formatRupiah(vac.salary_bracket_max)}
+            </span>
+            <span className="text-[13px] text-slate-600">
+              <span className="sr-only">Kompetensi yang dicari: </span>
+              {shownSkills.join(' · ')}
+              {moreSkills > 0 && ` · +${moreSkills}`}
+            </span>
+          </div>
+          <span className="sr-only">{isSelected ? 'Dipilih' : 'Pilih posisi ini'}</span>
+        </div>
+      );
+    })}
+  </div>
+);

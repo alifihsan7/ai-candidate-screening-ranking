@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { ScoreRing } from '../ui/motion';
+import { prefersReducedMotion } from '../../utils/motion';
 import {
   ShieldAlert,
   User,
@@ -11,7 +13,7 @@ import {
   Plus,
   Trash2,
   CheckCircle2,
-  ArrowLeft,
+  Check,
   Layers,
 } from 'lucide-react';
 import type {
@@ -245,714 +247,701 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
     }
   };
 
-  return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#D5DFD9] pb-4">
-        <div>
-          <button
-            type="button"
-            onClick={onBackToExtract}
-            className="inline-flex items-center gap-1.5 text-xs text-[#385145] hover:text-[#13221C] mb-1.5 transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Kembali ke Unggah CV</span>
-          </button>
-          <h2 className="text-xl font-bold text-[#13221C] flex items-center gap-2">
-            <span>Formulir Lamaran</span>
-          </h2>
-          <p className="text-xs text-[#385145] mt-0.5">
-            Periksa dan lengkapi isian di bawah. Yang dinilai adalah isi formulir ini, bukan berkas CV.
-          </p>
-        </div>
+  // ---------- Tampilan ----------
+  const autofilled = new Set(form.autofilled_fields ?? []);
+  const usedCv = autofilled.size > 0;
+  const fromCv = (path: string) => autofilled.has(path);
+  /** Kelas kolom: kilau bila terisi dari CV, kuning bila wajib tapi tidak ditemukan di CV. */
+  const fieldCls = (path: string, empty: boolean, extra = '') =>
+    `field${fromCv(path) && !empty ? ' from-cv' : ''}${usedCv && empty ? ' missing' : ''}${extra ? ` ${extra}` : ''}`;
 
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-[#385145]">Melamar:</span>
-          <span className="text-xs font-semibold px-2.5 py-1 rounded bg-[#EBF1EE] text-[#124B2E] border border-[#D5DFD9]">
-            {vacancy.position_title}
-          </span>
-        </div>
-      </div>
+  type SectionId = 'diri' | 'pendidikan' | 'pengalaman' | 'keahlian' | 'bahasa' | 'gaji' | 'program';
+  const required: { section: SectionId; ok: boolean }[] = [
+    { section: 'diri', ok: !!form.full_name?.trim() },
+    { section: 'diri', ok: !!form.email_address?.trim() },
+    { section: 'diri', ok: !!form.phone_number?.trim() },
+    { section: 'diri', ok: !!form.preference.current_domicile?.trim() },
+    ...form.educations.flatMap((edu) => [
+      { section: 'pendidikan' as const, ok: !!edu.institution_name?.trim() },
+      { section: 'pendidikan' as const, ok: !!edu.degree_level },
+      { section: 'pendidikan' as const, ok: edu.gpa !== null && !isNaN(edu.gpa) },
+      { section: 'pendidikan' as const, ok: edu.graduation_year !== null && !isNaN(edu.graduation_year) },
+    ]),
+    ...form.experiences.flatMap((exp) => [
+      { section: 'pengalaman' as const, ok: !!exp.job_title?.trim() },
+      { section: 'pengalaman' as const, ok: !!exp.company_name?.trim() },
+      { section: 'pengalaman' as const, ok: exp.duration_months !== null && !isNaN(exp.duration_months) },
+    ]),
+    { section: 'keahlian', ok: form.skills.length > 0 },
+    { section: 'gaji', ok: (form.preference.expected_salary ?? 0) > 0 },
+  ];
+  const doneCount = required.filter((r) => r.ok).length;
+  const percent = Math.round((doneCount / required.length) * 100);
+  const emptyIn = (id: SectionId) => required.filter((r) => r.section === id && !r.ok).length;
 
-      {Object.keys(errors).length > 0 && (
-        <div
-          role="alert"
-          className="p-4 rounded-xl bg-[#FDEEEE] border border-[#F2C4C4] text-xs text-[#8C1819] space-y-1"
-        >
-          <p className="font-bold">Lengkapi kolom berikut sebelum mengirim:</p>
-          <ul className="list-disc pl-5 space-y-0.5">
-            {Object.entries(errors).map(([key, msg]) => (
-              <li key={key}>{msg}</li>
-            ))}
-          </ul>
-        </div>
-      )}
+  const sections: { id: SectionId; label: string }[] = [
+    { id: 'diri', label: 'Data Diri & Kontak' },
+    { id: 'pendidikan', label: 'Riwayat Pendidikan' },
+    { id: 'pengalaman', label: 'Pengalaman Kerja & Proyek' },
+    { id: 'keahlian', label: 'Keahlian' },
+    { id: 'bahasa', label: 'Sertifikat Bahasa' },
+    { id: 'gaji', label: 'Gaji & Penempatan' },
+    ...(isProgram ? [{ id: 'program' as const, label: 'Urutan Prioritas' }] : []),
+  ];
 
-      {(form.autofilled_fields?.length ?? 0) > 0 && (
-        <p className="text-xs text-[#385145]">
-          Sebagian kolom diisi otomatis dari CV. Kolom yang kosong tidak ditemukan di CV dan perlu
-          kamu isi sendiri.
-        </p>
-      )}
+  const jumpTo = (id: SectionId) => (e: React.MouseEvent) => {
+    e.preventDefault();
+    const el = document.getElementById(`form-${id}`);
+    el?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    el?.querySelector<HTMLElement>('h3')?.focus({ preventScroll: true });
+  };
 
-      {(form.autofill_notes?.length ?? 0) > 0 && (
-        <div className="p-4 rounded-xl bg-[#FEF6E8] border border-[#F8D8A7] text-xs text-[#7A3E02] space-y-1">
-          <p className="font-bold">Periksa hasil pembacaan CV:</p>
-          <ul className="list-disc pl-5 space-y-0.5">
-            {form.autofill_notes!.map((note, idx) => (
-              <li key={idx}>{note}</li>
-            ))}
-          </ul>
-        </div>
-      )}
+  const cvTag = (path: string) =>
+    fromCv(path) ? (
+      <span className="whitespace-nowrap px-2 py-px rounded-full bg-blue-100 text-blue-700 text-xs font-bold">Dari CV</span>
+    ) : null;
+  const missingHint = (empty: boolean) =>
+    usedCv && empty ? <p className="m-0 mt-1.5 text-[13px] text-amber-800">Tidak ditemukan di CV, isi manual</p> : null;
+  const fieldErr = (msg?: string) => (msg ? <p className="m-0 mt-1.5 text-sm text-red-700">{msg}</p> : null);
+  const label = (htmlFor: string, text: React.ReactNode, path?: string, required = false) => (
+    <label htmlFor={htmlFor} className="field-label flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span>
+        {text}
+        {required && (
+          <>
+            {' '}
+            <span className="text-red-700" aria-hidden="true">*</span>
+          </>
+        )}
+      </span>
+      {path && cvTag(path)}
+    </label>
+  );
 
-      <div className="p-4 rounded-xl bg-[#EBF6EF] border border-[#BBE5CD] flex items-start gap-3.5">
-        <div className="w-9 h-9 rounded-lg bg-[#EBF1EE] border border-[#BBE5CD] flex items-center justify-center flex-shrink-0 text-[#124B2E]">
-          <ShieldAlert className="w-5 h-5 text-[#1B4938]" />
-        </div>
-        <div className="space-y-1 text-xs">
-          <h4 className="font-bold text-[#124B2E]">Data pribadi tidak ikut dinilai</h4>
-          <p className="text-[#2D4439] leading-relaxed">
-            Nama, nomor HP, dan email disimpan terpisah dan hanya bisa dibuka Recruiter. Penilaian AI hanya memakai
-            pendidikan, pengalaman, keahlian, kemampuan bahasa, dan preferensi kerja. Usia, jenis kelamin,
-            agama, dan media sosial tidak dipakai.
-          </p>
-        </div>
-      </div>
-
-      <div className="p-5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-4">
-        <div className="flex items-center justify-between border-b border-[#E2E9E5] pb-2.5">
-          <h3 className="text-sm font-bold text-[#13221C] flex items-center gap-2">
-            <User className="w-4 h-4 text-[#1B4938]" />
-            <span>1. Data Diri &amp; Kontak</span>
+  const sectionCls = (delay: string) => `rv ${delay} lift-soft card p-5 sm:p-7 flex flex-col gap-5 scroll-mt-6`;
+  const sectionHead = (Icon: React.ElementType, title: string, hint?: React.ReactNode, side?: React.ReactNode) => (
+    <div className="flex flex-wrap justify-between gap-3 items-start">
+      <div className="flex gap-3 items-start min-w-0">
+        <span aria-hidden="true" className="w-10 h-10 rounded-xl bg-blue-50 text-accent flex items-center justify-center flex-shrink-0">
+          <Icon className="w-5 h-5" />
+        </span>
+        <div className="min-w-0">
+          <h3 tabIndex={-1} className="m-0 font-display text-[21px] font-bold text-slate-900 outline-none">
+            {title}
           </h3>
-          <span className="text-[11px] text-[#7A3E02]">Hanya dilihat Recruiter</span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-semibold text-[#2D4439] mb-1.5">
-              Nama Lengkap <span className="text-[#8C1819]">*</span>
-            </label>
-            <input
-              type="text"
-              value={form.full_name}
-              onChange={(e) => updateField('full_name', e.target.value)}
-              placeholder="Nama lengkap sesuai KTP"
-              className="w-full px-3.5 py-2 rounded-lg bg-[#F5F8F6] border border-[#D5DFD9] text-sm text-[#13221C] placeholder-[#768F83] focus:border-[#1B4938] focus:ring-1 focus:ring-[#1B4938] outline-none"
-            />
-            {errors.full_name && (
-              <p className="mt-1 text-xs text-[#8C1819]">{errors.full_name}</p>
-            )}
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-[#2D4439] mb-1.5">
-              Alamat Email Aktif <span className="text-[#8C1819]">*</span>
-            </label>
-            <input
-              type="email"
-              value={form.email_address}
-              onChange={(e) => updateField('email_address', e.target.value)}
-              placeholder="nama@email.com"
-              className="w-full px-3.5 py-2 rounded-lg bg-[#F5F8F6] border border-[#D5DFD9] text-sm text-[#13221C] placeholder-[#768F83] focus:border-[#1B4938] focus:ring-1 focus:ring-[#1B4938] outline-none font-mono"
-            />
-            {errors.email_address && (
-              <p className="mt-1 text-xs text-[#8C1819]">{errors.email_address}</p>
-            )}
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-[#2D4439] mb-1.5">
-              Nomor WhatsApp / HP <span className="text-[#8C1819]">*</span>
-            </label>
-            <input
-              type="tel"
-              value={form.phone_number}
-              onChange={(e) => updateField('phone_number', e.target.value)}
-              placeholder="08xxxxxxxxxx"
-              className="w-full px-3.5 py-2 rounded-lg bg-[#F5F8F6] border border-[#D5DFD9] text-sm text-[#13221C] placeholder-[#768F83] focus:border-[#1B4938] focus:ring-1 focus:ring-[#1B4938] outline-none font-mono"
-            />
-            {errors.phone_number && (
-              <p className="mt-1 text-xs text-[#8C1819]">{errors.phone_number}</p>
-            )}
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-[#2D4439] mb-1.5">
-              Kota / Domisili Saat Ini <span className="text-[#8C1819]">*</span>
-            </label>
-            <input
-              type="text"
-              value={form.preference.current_domicile}
-              onChange={(e) =>
-                updateField('preference', {
-                  ...form.preference,
-                  current_domicile: e.target.value,
-                })
-              }
-              placeholder="Kota tempat tinggal sekarang"
-              className="w-full px-3.5 py-2 rounded-lg bg-[#F5F8F6] border border-[#D5DFD9] text-sm text-[#13221C] placeholder-[#768F83] focus:border-[#1B4938] focus:ring-1 focus:ring-[#1B4938] outline-none"
-            />
-            {errors.domicile && (
-              <p className="mt-1 text-xs text-[#8C1819]">{errors.domicile}</p>
-            )}
-          </div>
+          {hint && <p className="m-0 mt-0.5 text-sm text-slate-600">{hint}</p>}
         </div>
       </div>
+      {side}
+    </div>
+  );
+  const addBtn = 'btn btn-secondary btn-sm';
+  const removeBtn =
+    'inline-flex items-center justify-center gap-1.5 min-h-[40px] min-w-[40px] px-3 rounded-lg text-sm font-medium text-slate-600 hover:text-red-700 hover:bg-red-50 transition-colors';
+  const entryCls = 'p-4 sm:p-5 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-col gap-4';
+  const salaryEmpty = !(form.preference.expected_salary ?? 0);
 
-      <div className="p-5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-4">
-        <div className="flex items-center justify-between border-b border-[#E2E9E5] pb-2.5">
-          <div>
-            <h3 className="text-sm font-bold text-[#13221C] flex items-center gap-2">
-              <GraduationCap className="w-4 h-4 text-[#1B4938]" />
-              <span>2. Riwayat Pendidikan</span>
-            </h3>
-            <p className="text-[11px] text-[#385145]">
-              Isi mulai dari pendidikan terakhir.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={addEducation}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EBF1EE] hover:bg-[#D5DFD9] text-[#2D4439] text-xs font-semibold border border-[#D5DFD9] transition-colors"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Tambah Pendidikan</span>
-          </button>
-        </div>
-
-        {form.educations.map((edu, idx) => (
-          <div
-            key={idx}
-            className="p-4 rounded-lg border border-[#D5DFD9] bg-[#F5F8F6] space-y-3 relative group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-mono font-semibold text-[#1B4938]">
-                Pendidikan #{idx + 1}
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+      <div className="flex flex-wrap gap-7 items-start">
+        <aside className="rv d2 w-full lg:w-[280px] lg:flex-shrink-0 lg:sticky lg:top-6 flex flex-col gap-4">
+          <div className="card card-raised p-5 lg:p-6 flex lg:flex-col items-center gap-4 lg:gap-3 lg:text-center">
+            <ScoreRing
+              value={percent}
+              size={96}
+              stroke={10}
+              color={percent === 100 ? '#10B981' : '#2563EB'}
+              label={`Formulir ${percent} persen lengkap`}
+            >
+              <span className="font-display font-extrabold text-2xl text-slate-900 tabular-nums">{percent}%</span>
+            </ScoreRing>
+            <div className="flex flex-col gap-1">
+              <span className="text-[15px] font-semibold text-slate-900">
+                {percent === 100 ? 'Kolom wajib sudah lengkap' : 'Kolom wajib belum lengkap'}
               </span>
-              {form.educations.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => removeEducation(idx)}
-                  className="text-[#768F83] hover:text-[#8C1819] text-xs flex items-center gap-1 transition-colors"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Hapus</span>
-                </button>
-              )}
+              <span className="text-sm text-slate-600">
+                {percent === 100 ? 'Periksa lagi, lalu kirim lamaran.' : `${required.length - doneCount} kolom wajib belum diisi`}
+              </span>
             </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="lg:col-span-2">
-                <label
-                  htmlFor={`edu-inst-${idx}`}
-                  className="block text-xs font-semibold text-[#2D4439] mb-1"
+          </div>
+          <nav aria-label="Bagian formulir" className="hidden lg:flex card p-2 flex-col">
+            {sections.map(({ id, label: text }) => {
+              const empty = emptyIn(id);
+              return (
+                <a
+                  key={id}
+                  href={`#form-${id}`}
+                  onClick={jumpTo(id)}
+                  className="flex items-center justify-between gap-2 min-h-[44px] px-3.5 rounded-xl text-[15px] text-slate-700 hover:bg-slate-50 hover:text-slate-900 no-underline"
                 >
-                  Nama Perguruan Tinggi / Sekolah <span className="text-[#8C1819]">*</span>
-                </label>
-                <CampusInput
-                  id={`edu-inst-${idx}`}
-                  value={edu.institution_name}
-                  onChange={(val) => updateEducation(idx, { institution_name: val })}
-                  placeholder="Nama kampus atau sekolah"
-                  className="w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] placeholder-[#768F83] focus:border-[#1B4938] outline-none"
-                />
-                <p className="mt-1 text-[11px] text-[#385145]">
-                  Pilih dari saran atau ketik sendiri bila kampus tidak ada di daftar.
-                </p>
-              </div>
+                  <span>{text}</span>
+                  {empty > 0 ? (
+                    <span className="text-xs font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">{empty} kosong</span>
+                  ) : (
+                    <Check role="img" aria-label="lengkap" className="w-4 h-4 text-emerald-600" strokeWidth={2.6} />
+                  )}
+                </a>
+              );
+            })}
+          </nav>
+        </aside>
 
-              <div>
-                <CustomSelect
-                  label="Jenjang Pendidikan"
-                  options={EDUCATION_LEVEL_OPTIONS}
-                  placeholder="Pilih jenjang..."
-                  value={edu.degree_level}
-                  onChange={(val) => updateEducation(idx, { degree_level: val })}
-                />
-              </div>
+        <div className="flex-[999_1_560px] min-w-0 flex flex-col gap-5">
+          {Object.keys(errors).length > 0 && (
+            <div role="alert" className="rv p-5 rounded-2xl bg-red-50 border border-red-200 text-[15px] text-red-800 flex flex-col gap-1.5">
+              <p className="m-0 font-bold">Lengkapi kolom berikut sebelum mengirim:</p>
+              <ul className="m-0 list-disc pl-5 flex flex-col gap-0.5">
+                {Object.entries(errors).map(([key, msg]) => (
+                  <li key={key}>{msg}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
+          {usedCv && (
+            <div role="status" className="rv d3 card card-raised !rounded-2xl p-[18px] sm:px-5 flex gap-3.5 items-center">
+              <span aria-hidden="true" className="w-10 h-10 rounded-xl bg-blue-50 text-accent flex items-center justify-center flex-shrink-0">
+                <CheckCircle2 className="w-5 h-5" />
+              </span>
+              <p className="m-0 text-[15px] leading-normal text-slate-700">
+                Sebagian kolom diisi otomatis dari CV. Kolom yang kosong tidak ditemukan di CV dan perlu kamu isi sendiri.
+              </p>
+            </div>
+          )}
+
+          {(form.autofill_notes?.length ?? 0) > 0 && (
+            <div className="rv d3 p-5 rounded-2xl bg-amber-50 border border-amber-200 text-[15px] text-amber-900 flex flex-col gap-1.5">
+              <p className="m-0 font-bold">Periksa hasil pembacaan CV:</p>
+              <ul className="m-0 list-disc pl-5 flex flex-col gap-0.5">
+                {form.autofill_notes!.map((note, idx) => (
+                  <li key={idx}>{note}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="rv d3 p-5 rounded-2xl bg-white border border-slate-200 flex items-start gap-3.5">
+            <span aria-hidden="true" className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0">
+              <ShieldAlert className="w-5 h-5" />
+            </span>
+            <div className="flex flex-col gap-1 text-[15px]">
+              <h4 className="m-0 font-bold text-slate-900">Data pribadi tidak ikut dinilai</h4>
+              <p className="m-0 text-slate-600 leading-relaxed">
+                Nama, nomor HP, dan email disimpan terpisah dan hanya bisa dibuka Recruiter. Penilaian AI hanya memakai
+                pendidikan, pengalaman, keahlian, kemampuan bahasa, dan preferensi kerja. Usia, jenis kelamin,
+                agama, dan media sosial tidak dipakai.
+              </p>
+            </div>
+          </div>
+
+          {/* 1. Data diri */}
+          <section id="form-diri" className={sectionCls('d4')}>
+            {sectionHead(
+              User,
+              '1. Data Diri & Kontak',
+              undefined,
+              <span className="text-[13px] font-medium text-amber-800 bg-amber-50 px-2.5 py-1 rounded-full">Hanya dilihat Recruiter</span>
+            )}
+            <div className="grid gap-4 sm:gap-5 grid-cols-1 md:grid-cols-2">
               <div>
-                <label className="block text-xs font-semibold text-[#2D4439] mb-1">
-                  Program Studi / Jurusan
-                </label>
+                {label('f-name', 'Nama Lengkap', 'full_name', true)}
                 <input
+                  id="f-name"
                   type="text"
-                  value={edu.major}
-                  onChange={(e) => updateEducation(idx, { major: e.target.value })}
-                  placeholder="Nama jurusan"
-                  className="w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] placeholder-[#768F83] focus:border-[#1B4938] outline-none"
+                  value={form.full_name}
+                  onChange={(e) => updateField('full_name', e.target.value)}
+                  placeholder="Nama lengkap sesuai KTP"
+                  autoComplete="name"
+                  aria-invalid={!!errors.full_name || undefined}
+                  className={fieldCls('full_name', !form.full_name?.trim())}
                 />
+                {missingHint(!form.full_name?.trim())}
+                {fieldErr(errors.full_name)}
               </div>
-
               <div>
-                <label className="block text-xs font-semibold text-[#2D4439] mb-1">
-                  IPK (Skala 4.00) <span className="text-[#8C1819]">*</span>
-                </label>
+                {label('f-email', 'Alamat Email Aktif', 'email_address', true)}
                 <input
-                  type="number"
-                  step="0.01"
-                  min="0.0"
-                  max="4.0"
-                  value={edu.gpa ?? ''}
-                  onChange={(e) =>
-                    updateEducation(idx, {
-                      gpa: e.target.value === '' ? null : parseFloat(e.target.value),
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] font-mono focus:border-[#1B4938] outline-none"
+                  id="f-email"
+                  type="email"
+                  value={form.email_address}
+                  onChange={(e) => updateField('email_address', e.target.value)}
+                  placeholder="nama@email.com"
+                  autoComplete="email"
+                  aria-invalid={!!errors.email_address || undefined}
+                  className={fieldCls('email_address', !form.email_address?.trim())}
                 />
+                {missingHint(!form.email_address?.trim())}
+                {fieldErr(errors.email_address)}
               </div>
-
               <div>
-                <label className="block text-xs font-semibold text-[#2D4439] mb-1">
-                  Tahun Kelulusan
-                </label>
+                {label('f-phone', 'Nomor WhatsApp / HP', 'phone_number', true)}
                 <input
-                  type="number"
-                  min="1980"
-                  max="2035"
-                  value={edu.graduation_year ?? ''}
-                  onChange={(e) =>
-                    updateEducation(idx, {
-                      graduation_year:
-                        e.target.value === '' ? null : parseInt(e.target.value, 10),
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] font-mono focus:border-[#1B4938] outline-none"
+                  id="f-phone"
+                  type="tel"
+                  value={form.phone_number}
+                  onChange={(e) => updateField('phone_number', e.target.value)}
+                  placeholder="08xxxxxxxxxx"
+                  autoComplete="tel"
+                  aria-invalid={!!errors.phone_number || undefined}
+                  className={fieldCls('phone_number', !form.phone_number?.trim())}
                 />
+                {missingHint(!form.phone_number?.trim())}
+                {fieldErr(errors.phone_number)}
+              </div>
+              <div>
+                {label('f-domicile', 'Kota / Domisili Saat Ini', 'preference.current_domicile', true)}
+                <input
+                  id="f-domicile"
+                  type="text"
+                  value={form.preference.current_domicile}
+                  onChange={(e) => updateField('preference', { ...form.preference, current_domicile: e.target.value })}
+                  placeholder="Kota tempat tinggal sekarang"
+                  aria-invalid={!!errors.domicile || undefined}
+                  className={fieldCls('preference.current_domicile', !form.preference.current_domicile?.trim())}
+                />
+                {missingHint(!form.preference.current_domicile?.trim())}
+                {fieldErr(errors.domicile)}
               </div>
             </div>
-          </div>
-        ))}
-      </div>
+          </section>
 
-      <div className="p-5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E2E9E5] pb-2.5">
-          <div>
-            <h3 className="text-sm font-bold text-[#13221C] flex items-center gap-2">
-              <Briefcase className="w-4 h-4 text-[#1B4938]" />
-              <span>3. Pengalaman Kerja &amp; Proyek</span>
-            </h3>
-            <p className="text-[11px] text-[#385145]">
-              Bobot Dimensi: 35%. Evaluasi relevansi lingkup pekerjaan dan akumulasi durasi bulan.
-            </p>
-          </div>
+          {/* 2. Pendidikan */}
+          <section id="form-pendidikan" className={sectionCls('d5')}>
+            {sectionHead(
+              GraduationCap,
+              '2. Riwayat Pendidikan',
+              'Isi mulai dari pendidikan terakhir.',
+              <button type="button" onClick={addEducation} className={addBtn}>
+                <Plus aria-hidden="true" className="w-4 h-4" />
+                <span>Tambah Pendidikan</span>
+              </button>
+            )}
+            {form.educations.map((edu, idx) => (
+              <div key={idx} className={entryCls}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-accent">Pendidikan #{idx + 1}</span>
+                  {form.educations.length > 1 && (
+                    <button type="button" onClick={() => removeEducation(idx)} className={removeBtn}>
+                      <Trash2 aria-hidden="true" className="w-4 h-4" />
+                      <span>Hapus</span>
+                    </button>
+                  )}
+                </div>
+                <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
+                  <div className="sm:col-span-2">
+                    {label(`edu-inst-${idx}`, 'Nama Perguruan Tinggi / Sekolah', `educations.${idx}.institution_name`, true)}
+                    <CampusInput
+                      id={`edu-inst-${idx}`}
+                      value={edu.institution_name}
+                      onChange={(val) => updateEducation(idx, { institution_name: val })}
+                      placeholder="Nama kampus atau sekolah"
+                      className={fieldCls(`educations.${idx}.institution_name`, !edu.institution_name?.trim())}
+                    />
+                    {missingHint(!edu.institution_name?.trim())}
+                    <p className="m-0 mt-1.5 text-[13px] text-slate-600">
+                      Pilih dari saran atau ketik sendiri bila kampus tidak ada di daftar.
+                    </p>
+                    {fieldErr(errors[`edu_inst_${idx}`])}
+                  </div>
+                  <div>
+                    <CustomSelect
+                      label="Jenjang Pendidikan"
+                      options={EDUCATION_LEVEL_OPTIONS}
+                      placeholder="Pilih jenjang..."
+                      value={edu.degree_level}
+                      onChange={(val) => updateEducation(idx, { degree_level: val })}
+                    />
+                    {fieldErr(errors[`edu_level_${idx}`])}
+                  </div>
+                  <div>
+                    {label(`edu-major-${idx}`, 'Program Studi / Jurusan', `educations.${idx}.major`)}
+                    <input
+                      id={`edu-major-${idx}`}
+                      type="text"
+                      value={edu.major}
+                      onChange={(e) => updateEducation(idx, { major: e.target.value })}
+                      placeholder="Nama jurusan"
+                      className={fieldCls(`educations.${idx}.major`, false)}
+                    />
+                  </div>
+                  <div>
+                    {label(`edu-gpa-${idx}`, 'IPK (Skala 4.00)', `educations.${idx}.gpa`, true)}
+                    <input
+                      id={`edu-gpa-${idx}`}
+                      type="number"
+                      step="0.01"
+                      min="0.0"
+                      max="4.0"
+                      value={edu.gpa ?? ''}
+                      onChange={(e) => updateEducation(idx, { gpa: e.target.value === '' ? null : parseFloat(e.target.value) })}
+                      className={fieldCls(`educations.${idx}.gpa`, edu.gpa === null, 'tabular-nums')}
+                    />
+                    {missingHint(edu.gpa === null)}
+                    {fieldErr(errors[`edu_gpa_${idx}`])}
+                  </div>
+                  <div>
+                    {label(`edu-year-${idx}`, 'Tahun Kelulusan', `educations.${idx}.graduation_year`)}
+                    <input
+                      id={`edu-year-${idx}`}
+                      type="number"
+                      min="1980"
+                      max="2035"
+                      value={edu.graduation_year ?? ''}
+                      onChange={(e) =>
+                        updateEducation(idx, { graduation_year: e.target.value === '' ? null : parseInt(e.target.value, 10) })
+                      }
+                      className={fieldCls(`educations.${idx}.graduation_year`, edu.graduation_year === null, 'tabular-nums')}
+                    />
+                    {missingHint(edu.graduation_year === null)}
+                    {fieldErr(errors[`edu_year_${idx}`])}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </section>
 
-          <div className="flex items-center gap-3">
-            <label className="flex items-center gap-2 text-xs text-[#2D4439] cursor-pointer">
+          {/* 3. Pengalaman */}
+          <section id="form-pengalaman" className={sectionCls('d6')}>
+            {sectionHead(
+              Briefcase,
+              '3. Pengalaman Kerja & Proyek',
+              'Bobot Dimensi: 35%. Evaluasi relevansi lingkup pekerjaan dan akumulasi durasi bulan.',
+              <button type="button" onClick={addExperience} className={addBtn}>
+                <Plus aria-hidden="true" className="w-4 h-4" />
+                <span>Tambah Pengalaman</span>
+              </button>
+            )}
+            <label className="flex items-center gap-3 min-h-[44px] text-[15px] text-slate-700 cursor-pointer self-start">
               <input
                 type="checkbox"
                 checked={form.is_fresh_graduate}
                 onChange={(e) => updateField('is_fresh_graduate', e.target.checked)}
-                className="rounded border-[#D5DFD9] bg-[#EBF1EE] text-[#1B4938] focus:ring-[#1B4938]"
+                className="w-[18px] h-[18px] accent-accent"
               />
               <span>Saya lulusan baru (fresh graduate)</span>
             </label>
 
-            <button
-              type="button"
-              onClick={addExperience}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#EBF1EE] hover:bg-[#D5DFD9] text-[#2D4439] text-xs font-semibold border border-[#D5DFD9] transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Tambah Pengalaman</span>
-            </button>
-          </div>
-        </div>
+            {form.experiences.length === 0 ? (
+              <div className="p-5 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center text-[15px] text-slate-600">
+                Belum ada pengalaman kerja terdaftar. Jika Anda Fresh Graduate, tambahkan portofolio proyek di bawah.
+              </div>
+            ) : (
+              form.experiences.map((exp, idx) => (
+                <div key={idx} className={`${entryCls} sm:flex-row sm:gap-4`}>
+                  <span
+                    aria-hidden="true"
+                    className="hidden sm:flex w-11 h-11 rounded-xl bg-white border border-slate-200 items-center justify-center flex-shrink-0 font-bold text-slate-700"
+                  >
+                    {(exp.company_name || '#').trim().slice(0, 2).toUpperCase()}
+                  </span>
+                  <div className="flex-1 min-w-0 flex flex-col gap-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-amber-800">Pengalaman Kerja #{idx + 1}</span>
+                      <button type="button" onClick={() => removeExperience(idx)} className={removeBtn}>
+                        <Trash2 aria-hidden="true" className="w-4 h-4" />
+                        <span>Hapus</span>
+                      </button>
+                    </div>
+                    <div className="grid gap-4 grid-cols-1 md:grid-cols-3">
+                      <div>
+                        {label(`exp-company-${idx}`, 'Nama Perusahaan / Organisasi', 'experiences')}
+                        <input
+                          id={`exp-company-${idx}`}
+                          type="text"
+                          value={exp.company_name}
+                          onChange={(e) => updateExperience(idx, { company_name: e.target.value })}
+                          placeholder="Nama perusahaan"
+                          className={fieldCls('experiences', !exp.company_name?.trim())}
+                        />
+                        {fieldErr(errors[`exp_company_${idx}`])}
+                      </div>
+                      <div>
+                        {label(`exp-title-${idx}`, 'Posisi / Jabatan')}
+                        <input
+                          id={`exp-title-${idx}`}
+                          type="text"
+                          value={exp.job_title}
+                          onChange={(e) => updateExperience(idx, { job_title: e.target.value })}
+                          placeholder="Jabatan"
+                          className={fieldCls('experiences', !exp.job_title?.trim())}
+                        />
+                        {fieldErr(errors[`exp_title_${idx}`])}
+                      </div>
+                      <div>
+                        {label(`exp-duration-${idx}`, 'Durasi Pengalaman (Bulan)')}
+                        <input
+                          id={`exp-duration-${idx}`}
+                          type="number"
+                          min="0"
+                          max="600"
+                          value={exp.duration_months ?? ''}
+                          onChange={(e) =>
+                            updateExperience(idx, { duration_months: e.target.value === '' ? null : parseInt(e.target.value, 10) })
+                          }
+                          className={fieldCls('experiences', exp.duration_months === null, 'tabular-nums')}
+                        />
+                        {fieldErr(errors[`exp_duration_${idx}`])}
+                      </div>
+                    </div>
+                    <div>
+                      {label(`exp-desc-${idx}`, 'Uraian Tanggung Jawab & Pencapaian Kerja')}
+                      <textarea
+                        id={`exp-desc-${idx}`}
+                        rows={3}
+                        value={exp.job_scope_description}
+                        onChange={(e) => updateExperience(idx, { job_scope_description: e.target.value })}
+                        placeholder="Tugas, tanggung jawab, dan hasil kerja"
+                        className={fieldCls('experiences', false, 'resize-y')}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
 
-        {form.experiences.length === 0 ? (
-          <div className="p-4 rounded-lg bg-[#EBF1EE] border border-dashed border-[#D5DFD9] text-center text-xs text-[#768F83]">
-            Belum ada pengalaman kerja terdaftar. Jika Anda Fresh Graduate, tambahkan portofolio proyek di bawah.
-          </div>
-        ) : (
-          form.experiences.map((exp, idx) => (
-            <div
-              key={idx}
-              className="p-4 rounded-lg border border-[#D5DFD9] bg-[#F5F8F6] space-y-3"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-mono font-semibold text-[#8A4C05]">
-                  Pengalaman Kerja #{idx + 1}
+            <div className="pt-4 border-t border-slate-100 flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[15px] font-bold text-slate-700 flex items-center gap-2">
+                  <FolderGit2 aria-hidden="true" className="w-4 h-4 text-emerald-700" />
+                  <span>Proyek (dianjurkan untuk lulusan baru)</span>
                 </span>
-                <button
-                  type="button"
-                  onClick={() => removeExperience(idx)}
-                  className="text-[#768F83] hover:text-[#8C1819] text-xs flex items-center gap-1 transition-colors"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Hapus</span>
+                <button type="button" onClick={addPortfolio} className={addBtn}>
+                  <Plus aria-hidden="true" className="w-4 h-4" />
+                  <span>Tambah Proyek</span>
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-[#2D4439] mb-1">
-                    Nama Perusahaan / Organisasi
-                  </label>
-                  <input
-                    type="text"
-                    value={exp.company_name}
-                    onChange={(e) =>
-                      updateExperience(idx, { company_name: e.target.value })
-                    }
-                    placeholder="Nama perusahaan"
-                    className="w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] placeholder-[#768F83] focus:border-[#1B4938] outline-none"
+              {form.portfolios.map((port, idx) => (
+                <div key={idx} className={entryCls}>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold text-emerald-700">Proyek #{idx + 1}</span>
+                    <button type="button" onClick={() => removePortfolio(idx)} className={removeBtn} aria-label={`Hapus proyek ${idx + 1}`}>
+                      <Trash2 aria-hidden="true" className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="grid gap-3 grid-cols-1 md:grid-cols-2">
+                    <input
+                      type="text"
+                      aria-label={`Nama proyek ${idx + 1}`}
+                      placeholder="Nama proyek"
+                      value={port.project_name}
+                      onChange={(e) => updatePortfolio(idx, { project_name: e.target.value })}
+                      className="field"
+                    />
+                    <input
+                      type="url"
+                      aria-label={`Tautan proyek ${idx + 1}`}
+                      placeholder="Tautan proyek (opsional)"
+                      value={port.project_url || ''}
+                      onChange={(e) => updatePortfolio(idx, { project_url: e.target.value })}
+                      className="field"
+                    />
+                  </div>
+                  <textarea
+                    rows={2}
+                    aria-label={`Peran dan hasil proyek ${idx + 1}`}
+                    placeholder="Peran kamu dan hasil proyek"
+                    value={port.role_description}
+                    onChange={(e) => updatePortfolio(idx, { role_description: e.target.value })}
+                    className="field resize-y"
                   />
                 </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#2D4439] mb-1">
-                    Posisi / Jabatan
-                  </label>
-                  <input
-                    type="text"
-                    value={exp.job_title}
-                    onChange={(e) =>
-                      updateExperience(idx, { job_title: e.target.value })
-                    }
-                    placeholder="Jabatan"
-                    className="w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] placeholder-[#768F83] focus:border-[#1B4938] outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#2D4439] mb-1">
-                    Durasi Pengalaman (Bulan)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="600"
-                    value={exp.duration_months ?? ''}
-                    onChange={(e) =>
-                      updateExperience(idx, {
-                        duration_months:
-                          e.target.value === '' ? null : parseInt(e.target.value, 10),
-                      })
-                    }
-                    className="w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] font-mono focus:border-[#1B4938] outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#2D4439] mb-1">
-                  Uraian Tanggung Jawab &amp; Pencapaian Kerja
-                </label>
-                <textarea
-                  rows={3}
-                  value={exp.job_scope_description}
-                  onChange={(e) =>
-                    updateExperience(idx, { job_scope_description: e.target.value })
-                  }
-                  placeholder="Tugas, tanggung jawab, dan hasil kerja"
-                  className="w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] placeholder-[#768F83] focus:border-[#1B4938] outline-none"
-                />
-              </div>
+              ))}
             </div>
-          ))
-        )}
+          </section>
 
-        <div className="pt-3 border-t border-[#D5DFD9]">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-bold text-[#2D4439] flex items-center gap-1.5">
-              <FolderGit2 className="w-3.5 h-3.5 text-[#1B6C47]" />
-              <span>Proyek (dianjurkan untuk lulusan baru)</span>
-            </span>
-            <button
-              type="button"
-              onClick={addPortfolio}
-              className="inline-flex items-center gap-1 text-xs text-[#1B4938] hover:text-[#124B2E] transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Tambah Proyek</span>
-            </button>
-          </div>
-
-          {form.portfolios.map((port, idx) => (
-            <div
-              key={idx}
-              className="p-3.5 rounded-lg border border-[#D5DFD9] bg-[#F5F8F6] space-y-2 mb-2"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-mono text-[#1B6C47]">Proyek #{idx + 1}</span>
-                <button
-                  type="button"
-                  onClick={() => removePortfolio(idx)}
-                  className="text-[#768F83] hover:text-[#8C1819] text-xs"
-                >
-                  <Trash2 className="w-3 h-3" />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                <input
-                  type="text"
-                  placeholder="Nama proyek"
-                  value={port.project_name}
-                  onChange={(e) => updatePortfolio(idx, { project_name: e.target.value })}
-                  className="px-3 py-1.5 rounded-md bg-[#FCFDFC] border border-[#D5DFD9] text-xs text-[#13221C] outline-none"
-                />
-                <input
-                  type="url"
-                  placeholder="Tautan proyek (opsional)"
-                  value={port.project_url || ''}
-                  onChange={(e) => updatePortfolio(idx, { project_url: e.target.value })}
-                  className="px-3 py-1.5 rounded-md bg-[#FCFDFC] border border-[#D5DFD9] text-xs text-[#13221C] font-mono outline-none"
-                />
-              </div>
-
-              <textarea
-                rows={2}
-                placeholder="Peran kamu dan hasil proyek"
-                value={port.role_description}
-                onChange={(e) => updatePortfolio(idx, { role_description: e.target.value })}
-                className="w-full px-3 py-1.5 rounded-md bg-[#FCFDFC] border border-[#D5DFD9] text-xs text-[#13221C] outline-none"
-              />
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="p-5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-4">
-        <div className="border-b border-[#E2E9E5] pb-2.5">
-          <h3 className="text-sm font-bold text-[#13221C] flex items-center gap-2">
-            <Cpu className="w-4 h-4 text-[#1B4938]" />
-            <span>4. Keahlian</span>
-          </h3>
-          <p className="text-[11px] text-[#385145]">
-            Keahlian teknis, alat kerja, atau kemampuan lain yang kamu kuasai.
-          </p>
-        </div>
-
-        <TagInput
-          label="Keahlian"
-          tags={form.skills}
-          onChange={(newTags) => updateField('skills', newTags)}
-          suggestions={vacancy.key_competencies}
-          required
-        />
-        {errors.skills && <p className="text-xs text-[#8C1819]">{errors.skills}</p>}
-      </div>
-
-      <div className="p-5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-4">
-        <div className="flex items-center justify-between border-b border-[#E2E9E5] pb-2.5">
-          <div>
-            <h3 className="text-sm font-bold text-[#13221C] flex items-center gap-2">
-              <Languages className="w-4 h-4 text-[#1B4938]" />
-              <span>5. Sertifikat Bahasa</span>
-            </h3>
-            <p className="text-[11px] text-[#385145]">
-              TOEFL, IELTS, atau TOEIC, kalau ada.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={addLanguage}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#EBF1EE] hover:bg-[#D5DFD9] text-[#2D4439] text-xs font-semibold border border-[#D5DFD9] transition-colors"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Tambah Sertifikasi</span>
-          </button>
-        </div>
-
-        {form.languages.length === 0 ? (
-          <div className="p-4 rounded-lg bg-[#EBF1EE] border border-dashed border-[#D5DFD9] text-center text-xs text-[#768F83]">
-            Belum ada sertifikasi bahasa ditambahkan. Tekan tombol di atas jika Anda memiliki skor TOEFL/IELTS.
-          </div>
-        ) : (
-          form.languages.map((lang, idx) => (
-            <div
-              key={idx}
-              className="p-3.5 rounded-lg border border-[#D5DFD9] bg-[#F5F8F6] flex flex-col md:flex-row md:items-center justify-between gap-3"
-            >
-              <div className="flex-1">
-                <CustomSelect
-                  label="Jenis Tes"
-                  options={LANGUAGE_TYPE_OPTIONS}
-                  value={String(lang.test_type)}
-                  onChange={(val) => updateLanguage(idx, { test_type: val })}
-                />
-              </div>
-
-              <div className="w-full md:w-36">
-                <label className="block text-xs font-semibold text-[#2D4439] mb-1.5">
-                  Skor Perolehan
-                </label>
-                <input
-                  type="number"
-                  step="0.5"
-                  value={lang.score}
-                  onChange={(e) =>
-                    updateLanguage(idx, { score: parseFloat(e.target.value) || 0 })
-                  }
-                  className="w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] font-mono focus:border-[#1B4938] outline-none"
-                />
-              </div>
-
-              <div className="w-full md:w-36">
-                <label className="block text-xs font-semibold text-[#2D4439] mb-1.5">
-                  Tahun Tes
-                </label>
-                <input
-                  type="number"
-                  value={lang.certificate_year || 2023}
-                  onChange={(e) =>
-                    updateLanguage(idx, {
-                      certificate_year: parseInt(e.target.value, 10) || 2023,
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] font-mono focus:border-[#1B4938] outline-none"
-                />
-              </div>
-
-              <div className="pt-5 flex items-center justify-end">
-                <button
-                  type="button"
-                  onClick={() => removeLanguage(idx)}
-                  className="text-[#768F83] hover:text-[#8C1819] p-2 rounded hover:bg-[#EBF1EE]"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
-
-      <div className="p-5 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-4">
-        <div className="border-b border-[#E2E9E5] pb-2.5">
-          <h3 className="text-sm font-bold text-[#13221C] flex items-center gap-2">
-            <DollarSign className="w-4 h-4 text-[#1B4938]" />
-            <span>6. Gaji &amp; Penempatan</span>
-          </h3>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <CurrencyInput
-              label="Gaji yang Diharapkan per Bulan (Rp)"
-              value={form.preference.expected_salary ?? 0}
-              onChange={(val) =>
-                updateField('preference', { ...form.preference, expected_salary: val })
-              }
-              min={1000000}
-              max={100000000}
-              hint={`Kisaran gaji posisi ini: Rp ${vacancy.salary_bracket_min.toLocaleString('id-ID')} - Rp ${vacancy.salary_bracket_max.toLocaleString('id-ID')}`}
+          {/* 4. Keahlian */}
+          <section id="form-keahlian" className={sectionCls('d7')}>
+            {sectionHead(
+              Cpu,
+              '4. Keahlian',
+              'Keahlian teknis, alat kerja, atau kemampuan lain yang kamu kuasai.',
+              fromCv('skills') ? (
+                <span className="px-2 py-px rounded-full bg-blue-100 text-blue-700 text-xs font-bold">Dari CV</span>
+              ) : undefined
+            )}
+            <TagInput
+              label="Keahlian"
+              tags={form.skills}
+              onChange={(newTags) => updateField('skills', newTags)}
+              suggestions={vacancy.key_competencies}
               required
             />
-          </div>
+            {fieldErr(errors.skills)}
+          </section>
 
-          <div className="flex flex-col justify-center space-y-2 pt-2 md:pt-0">
-            <label className="text-xs font-semibold text-[#2D4439]">
-              Penempatan
-            </label>
-            <div className="p-3.5 rounded-lg border border-[#D5DFD9] bg-[#F5F8F6] flex items-center justify-between">
-              <div>
-                <span className="text-xs font-medium text-[#2D4439] block">
-                  Bersedia ditempatkan
-                </span>
-                <span className="text-[11px] text-[#385145]">
-                  Lokasi kerja: {vacancy.work_location}
-                </span>
+          {/* 5. Bahasa */}
+          <section id="form-bahasa" className={sectionCls('d7')}>
+            {sectionHead(
+              Languages,
+              '5. Sertifikat Bahasa',
+              'TOEFL, IELTS, atau TOEIC, kalau ada.',
+              <button type="button" onClick={addLanguage} className={addBtn}>
+                <Plus aria-hidden="true" className="w-4 h-4" />
+                <span>Tambah Sertifikasi</span>
+              </button>
+            )}
+            {form.languages.length === 0 ? (
+              <div className="p-5 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center text-[15px] text-slate-600">
+                Belum ada sertifikasi bahasa ditambahkan. Tekan tombol di atas jika Anda memiliki skor TOEFL/IELTS.
               </div>
-              <input
-                type="checkbox"
-                checked={form.preference.willing_to_relocate}
-                onChange={(e) =>
-                  updateField('preference', {
-                    ...form.preference,
-                    willing_to_relocate: e.target.checked,
-                  })
-                }
-                className="w-5 h-5 rounded border-[#D5DFD9] bg-[#EBF1EE] text-[#1B4938] focus:ring-[#1B4938] cursor-pointer"
-              />
+            ) : (
+              form.languages.map((lang, idx) => (
+                <div key={idx} className={`${entryCls} md:flex-row md:items-end`}>
+                  <div className="flex-1 min-w-0">
+                    <CustomSelect
+                      label="Jenis Tes"
+                      options={LANGUAGE_TYPE_OPTIONS}
+                      value={String(lang.test_type)}
+                      onChange={(val) => updateLanguage(idx, { test_type: val })}
+                    />
+                  </div>
+                  <div className="w-full md:w-36">
+                    {label(`lang-score-${idx}`, 'Skor Perolehan')}
+                    <input
+                      id={`lang-score-${idx}`}
+                      type="number"
+                      step="0.5"
+                      value={lang.score}
+                      onChange={(e) => updateLanguage(idx, { score: parseFloat(e.target.value) || 0 })}
+                      className="field tabular-nums"
+                    />
+                  </div>
+                  <div className="w-full md:w-36">
+                    {label(`lang-year-${idx}`, 'Tahun Tes')}
+                    <input
+                      id={`lang-year-${idx}`}
+                      type="number"
+                      value={lang.certificate_year || 2023}
+                      onChange={(e) => updateLanguage(idx, { certificate_year: parseInt(e.target.value, 10) || 2023 })}
+                      className="field tabular-nums"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removeLanguage(idx)}
+                    aria-label={`Hapus sertifikat bahasa ${idx + 1}`}
+                    className="self-end w-12 h-12 flex items-center justify-center rounded-xl text-slate-600 hover:text-red-700 hover:bg-red-50"
+                  >
+                    <Trash2 aria-hidden="true" className="w-5 h-5" />
+                  </button>
+                </div>
+              ))
+            )}
+          </section>
+
+          {/* 6. Gaji dan penempatan */}
+          <section id="form-gaji" className={sectionCls('d7')}>
+            {sectionHead(DollarSign, '6. Gaji & Penempatan')}
+            <div className="grid gap-5 grid-cols-1 md:grid-cols-2">
+              <div>
+                <CurrencyInput
+                  label="Gaji yang Diharapkan per Bulan (Rp)"
+                  value={form.preference.expected_salary ?? 0}
+                  onChange={(val) => updateField('preference', { ...form.preference, expected_salary: val })}
+                  min={1000000}
+                  max={100000000}
+                  hint={`Kisaran gaji posisi ini: Rp ${vacancy.salary_bracket_min.toLocaleString('id-ID')} - Rp ${vacancy.salary_bracket_max.toLocaleString('id-ID')}`}
+                  required
+                />
+                {missingHint(salaryEmpty)}
+                {fieldErr(errors.expected_salary)}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="field-label !mb-0">Penempatan</span>
+                <label className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-3 cursor-pointer min-h-[64px]">
+                  <span>
+                    <span className="block text-[15px] font-medium text-slate-800">Bersedia ditempatkan</span>
+                    <span className="block text-[13px] text-slate-600">Lokasi kerja: {vacancy.work_location}</span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={form.preference.willing_to_relocate}
+                    onChange={(e) => updateField('preference', { ...form.preference, willing_to_relocate: e.target.checked })}
+                    className="w-5 h-5 accent-accent cursor-pointer flex-shrink-0"
+                  />
+                </label>
+              </div>
             </div>
-          </div>
+          </section>
+
+          {isProgram && (
+            <section
+              id="form-program"
+              className="rv d7 p-5 sm:p-7 rounded-[20px] border border-amber-200 bg-amber-50 flex flex-col gap-5 scroll-mt-6"
+            >
+              <div className="flex gap-3 items-start">
+                <span aria-hidden="true" className="w-10 h-10 rounded-xl bg-white text-amber-700 flex items-center justify-center flex-shrink-0">
+                  <Layers className="w-5 h-5" />
+                </span>
+                <div>
+                  <h3 tabIndex={-1} className="m-0 font-display text-[21px] font-bold text-amber-900 outline-none">
+                    7. Urutan Prioritas Posisi Program (Opsional)
+                  </h3>
+                  <p className="m-0 mt-1 text-sm leading-relaxed text-amber-900">
+                    Kamu dinilai untuk semua {programOptions.length} posisi di program ini. Kalau kamu memilih urutan
+                    prioritas, pilihan pertama jadi posisi utama. Kalau tidak memilih, sistem memakai dua posisi yang
+                    paling cocok.
+                  </p>
+                </div>
+              </div>
+              <div className="grid gap-4 grid-cols-1 md:grid-cols-2">
+                <CustomSelect
+                  label="Prioritas 1"
+                  placeholder="Tidak memilih"
+                  options={[
+                    { value: '', label: 'Tidak memilih' },
+                    ...programOptions.map((v) => ({ value: v.vacancy_id, label: v.position_title })),
+                  ]}
+                  value={priority1}
+                  onChange={(val) => {
+                    setPriority1(val);
+                    if (!val || val === priority2) setPriority2('');
+                  }}
+                />
+                <CustomSelect
+                  label="Prioritas 2"
+                  placeholder="Tidak memilih"
+                  disabled={!priority1}
+                  options={[
+                    { value: '', label: 'Tidak memilih' },
+                    ...programOptions
+                      .filter((v) => v.vacancy_id !== priority1)
+                      .map((v) => ({ value: v.vacancy_id, label: v.position_title })),
+                  ]}
+                  value={priority2}
+                  onChange={(val) => setPriority2(val)}
+                />
+              </div>
+            </section>
+          )}
         </div>
       </div>
 
-      {isProgram && (
-        <div className="p-5 rounded-xl border border-[#F8D8A7] bg-[#FEF6E8] space-y-4">
-          <div className="border-b border-[#F8D8A7] pb-2.5">
-            <h3 className="text-sm font-bold text-[#7A3E02] flex items-center gap-2">
-              <Layers className="w-4 h-4 text-[#8A4C05]" />
-              <span>7. Urutan Prioritas Posisi Program (Opsional)</span>
-            </h3>
-            <p className="text-[11px] text-[#7A3E02]">
-              Kamu dinilai untuk semua {programOptions.length} posisi di program ini. Kalau kamu memilih urutan
-              prioritas, pilihan pertama jadi posisi utama. Kalau tidak memilih, sistem memakai dua posisi yang
-              paling cocok.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <CustomSelect
-              label="Prioritas 1"
-              placeholder="Tidak memilih"
-              options={[
-                { value: '', label: 'Tidak memilih' },
-                ...programOptions.map((v) => ({ value: v.vacancy_id, label: v.position_title })),
-              ]}
-              value={priority1}
-              onChange={(val) => {
-                setPriority1(val);
-                if (!val || val === priority2) setPriority2('');
-              }}
-            />
-            <CustomSelect
-              label="Prioritas 2"
-              placeholder="Tidak memilih"
-              disabled={!priority1}
-              options={[
-                { value: '', label: 'Tidak memilih' },
-                ...programOptions
-                  .filter((v) => v.vacancy_id !== priority1)
-                  .map((v) => ({ value: v.vacancy_id, label: v.position_title })),
-              ]}
-              value={priority2}
-              onChange={(val) => setPriority2(val)}
-            />
-          </div>
-        </div>
-      )}
-
-      <div className="sticky bottom-4 z-30 p-4 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] shadow-tactile-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="hidden sm:flex items-center gap-2 text-xs text-[#2D4439]">
-          <CheckCircle2 className="w-4 h-4 text-[#1B6C47] flex-shrink-0" />
-          <span>
-            Setelah dikirim, kamu mendapat nomor lamaran. Status awal lamaran adalah{' '}
-            <strong className="text-[#13221C]">Seleksi</strong>.
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2.5 self-end sm:self-auto">
-          <button
-            type="button"
-            onClick={onBackToExtract}
-            disabled={isSubmitting}
-            className="px-4 py-2 rounded-lg bg-[#EBF1EE] hover:bg-[#D5DFD9] text-[#2D4439] text-xs font-semibold transition-colors disabled:opacity-50"
-          >
-            Batal
-          </button>
-
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#1B4938] hover:bg-[#265B46] disabled:bg-[#EBF1EE] text-white text-xs font-bold transition-all shadow-tactile disabled:text-[#768F83] disabled:cursor-not-allowed"
-          >
-            {isSubmitting ? (
-              <>
-                <div className="w-3.5 h-3.5 border-2 border-white/20 border-t-white rounded-full animate-spin" />
-                <span>Mengirim...</span>
-              </>
-            ) : (
-              <>
+      <div className="dock mx-[calc(50%-50vw)] -mb-16">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+          <p className="hidden sm:flex m-0 items-center gap-2 text-[15px] text-slate-700">
+            <CheckCircle2 aria-hidden="true" className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+            <span>
+              Setelah dikirim, kamu mendapat nomor lamaran. Status awal lamaran adalah{' '}
+              <strong className="text-slate-900">Seleksi</strong>.
+            </span>
+          </p>
+          <div className="flex items-center gap-3 w-full sm:w-auto">
+            <button type="button" onClick={onBackToExtract} disabled={isSubmitting} className="btn btn-secondary flex-1 sm:flex-none">
+              Batal
+            </button>
+            <button type="submit" disabled={isSubmitting} className="btn btn-primary flex-[2] sm:flex-none">
+              {isSubmitting ? (
+                <>
+                  <span aria-hidden="true" className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  <span>Mengirim...</span>
+                </>
+              ) : (
                 <span>Kirim Lamaran</span>
-              </>
-            )}
-          </button>
+              )}
+            </button>
+          </div>
         </div>
       </div>
     </form>

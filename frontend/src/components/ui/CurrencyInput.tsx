@@ -52,12 +52,12 @@ export const CurrencyInput: React.FC<CurrencyInputProps> = ({
         <div className="flex items-center justify-between">
           <label
             htmlFor={id}
-            className="block text-xs font-semibold text-[#13221C]"
+            className="field-label !mb-0"
           >
-            {label} {required && <span className="text-[#8C1819]">*</span>}
+            {label} {required && <span className="text-[#B91C1C]">*</span>}
           </label>
           {value > 0 && (
-            <span className="text-[11px] font-mono text-[#1B6C47] font-semibold">
+            <span className="text-[13px] font-mono text-[#047857] font-semibold">
               {formatRupiah(value)}
             </span>
           )}
@@ -65,8 +65,8 @@ export const CurrencyInput: React.FC<CurrencyInputProps> = ({
       )}
 
       <div className="relative">
-        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#1B6C47]">
-          <Banknote className="w-4 h-4 text-[#1B6C47]" />
+        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#047857]">
+          <Banknote className="w-4 h-4 text-[#047857]" />
         </div>
 
         <input
@@ -77,23 +77,23 @@ export const CurrencyInput: React.FC<CurrencyInputProps> = ({
           onChange={handleInputChange}
           placeholder={placeholder}
           inputMode="numeric"
-          className={`w-full pl-10 pr-4 py-2.5 rounded-lg border text-sm font-mono font-medium tracking-wide transition-all duration-150 tabular-nums ${
+          className={`w-full min-h-[48px] pl-10 pr-4 py-2 rounded-[10px] border text-base font-medium tracking-wide transition-all duration-150 tabular-nums ${
             disabled
-              ? 'bg-[#EBF1EE] border-[#D5DFD9] text-[#768F83] cursor-not-allowed'
+              ? 'bg-[#F1F5F9] border-[#E2E8F0] text-[#64748B] cursor-not-allowed'
               : isOutOfRange
-              ? 'bg-[#FCFDFC] border-[#F6C1C1] text-[#8C1819] focus:ring-[#8C1819]/20'
-              : 'bg-[#FCFDFC] border-[#D5DFD9] hover:border-[#1B4938] text-[#13221C] focus:border-[#1B4938] focus:ring-2 focus:ring-[#1B4938]/15 shadow-tactile-sm'
+              ? 'bg-[#FFFFFF] border-[#FECACA] text-[#B91C1C] focus:ring-[#B91C1C]/20'
+              : 'bg-[#FFFFFF] border-[#CBD5E1] hover:border-[#2563EB] text-[#0F172A] focus:border-[#2563EB] focus:outline-none focus:ring-4 focus:ring-[#2563EB]/15'
           }`}
         />
       </div>
 
-      <div className="flex items-center justify-between pt-0.5 text-xs">
+      <div className="flex items-center justify-between pt-0.5 text-sm">
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             disabled={disabled}
             onClick={() => addAmount(1_000_000)}
-            className="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-[#EBF1EE] hover:bg-[#D5DFD9] text-[#2D4439] hover:text-[#13221C] border border-[#D5DFD9] transition-colors shadow-tactile-sm"
+            className="px-3 min-h-[32px] rounded-full text-[13px] font-semibold bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] hover:text-[#0F172A] border border-[#E2E8F0] transition-colors shadow-tactile-sm"
           >
             +1 Jt
           </button>
@@ -101,7 +101,7 @@ export const CurrencyInput: React.FC<CurrencyInputProps> = ({
             type="button"
             disabled={disabled}
             onClick={() => addAmount(2_500_000)}
-            className="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-[#EBF1EE] hover:bg-[#D5DFD9] text-[#2D4439] hover:text-[#13221C] border border-[#D5DFD9] transition-colors shadow-tactile-sm"
+            className="px-3 min-h-[32px] rounded-full text-[13px] font-semibold bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] hover:text-[#0F172A] border border-[#E2E8F0] transition-colors shadow-tactile-sm"
           >
             +2.5 Jt
           </button>
@@ -109,14 +109,14 @@ export const CurrencyInput: React.FC<CurrencyInputProps> = ({
             type="button"
             disabled={disabled}
             onClick={() => addAmount(5_000_000)}
-            className="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-[#EBF1EE] hover:bg-[#D5DFD9] text-[#2D4439] hover:text-[#13221C] border border-[#D5DFD9] transition-colors shadow-tactile-sm"
+            className="px-3 min-h-[32px] rounded-full text-[13px] font-semibold bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] hover:text-[#0F172A] border border-[#E2E8F0] transition-colors shadow-tactile-sm"
           >
             +5 Jt
           </button>
         </div>
 
         {hint && (
-          <span className={`text-[11px] ${isOutOfRange ? 'text-[#8C1819]' : 'text-[#385145]'}`}>
+          <span className={`text-[13px] ${isOutOfRange ? 'text-[#B91C1C]' : 'text-[#475569]'}`}>
             {hint}
           </span>
         )}

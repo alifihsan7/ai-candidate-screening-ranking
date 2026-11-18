@@ -94,7 +94,7 @@ export const CampusInput: React.FC<CampusInputProps> = ({
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-50 mt-1 w-full max-h-64 overflow-auto rounded-lg border border-[#D5DFD9] bg-[#FCFDFC] p-1 text-sm shadow-tactile-lg"
+          className="absolute z-50 mt-1.5 w-full max-h-64 overflow-auto rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-1 text-[15px] shadow-tactile-lg"
         >
           {items.map((c, i) => (
             <li
@@ -107,11 +107,11 @@ export const CampusInput: React.FC<CampusInputProps> = ({
                 pick(c);
               }}
               onMouseEnter={() => setActive(i)}
-              className={`px-3 py-2 rounded-md cursor-pointer ${i === active ? 'bg-[#EBF6EF]' : ''}`}
+              className={`px-3 py-2.5 rounded-lg cursor-pointer ${i === active ? "bg-[#EFF6FF]" : ""}`}
             >
-              <span className="text-[#13221C]">{c.name}</span>
+              <span className="text-[#0F172A]">{c.name}</span>
               {c.aliases.length > 0 && (
-                <span className="ml-2 text-[11px] font-mono text-[#385145]">{c.aliases.join(', ')}</span>
+                <span className="ml-2 text-[13px] font-mono text-[#475569]">{c.aliases.join(', ')}</span>
               )}
             </li>
           ))}
@@ -138,15 +138,15 @@ export const CampusTagInput: React.FC<CampusTagInputProps> = ({ label, tags, onC
   };
   return (
     <div className="space-y-1.5">
-      <label htmlFor={inputId} className="block text-xs font-semibold text-[#2D4439]">
-        {label} <span className="font-normal text-[#385145]">({tags.length} kampus)</span>
+      <label htmlFor={inputId} className="field-label !mb-0">
+        {label} <span className="font-normal text-[#475569]">({tags.length} kampus)</span>
       </label>
       {tags.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {tags.map((t, i) => (
-            <span key={t} className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs bg-[#EBF6EF] text-[#124B2E] border border-[#BBE5CD]">
+            <span key={t} className="inline-flex items-center gap-1 pl-3 pr-1 py-1 rounded-full text-sm bg-[#EFF6FF] text-[#1D4ED8]">
               {t}
-              <button type="button" aria-label={`Hapus ${t}`} onClick={() => onChange(tags.filter((_, j) => j !== i))}>
+              <button type="button" aria-label={`Hapus ${t}`} onClick={() => onChange(tags.filter((_, j) => j !== i))} className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-blue-100">
                 <X className="w-3 h-3" />
               </button>
             </span>
@@ -168,7 +168,7 @@ export const CampusTagInput: React.FC<CampusTagInputProps> = ({ label, tags, onC
           onPick={(c) => add(c.name)}
           clearOnPick
           placeholder="Ketik nama atau singkatan kampus"
-          className="w-full px-3 py-2 rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] text-sm text-[#13221C] focus:border-[#1B4938] outline-none"
+          className="field"
         />
       </div>
     </div>

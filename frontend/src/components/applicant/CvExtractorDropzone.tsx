@@ -81,61 +81,43 @@ export const CvExtractorDropzone: React.FC<CvExtractorDropzoneProps> = ({
     }
   };
 
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between border-b border-[#D5DFD9] pb-3">
-        <div>
-          <h2 className="text-lg font-bold text-[#13221C] flex items-center gap-2">
-            <UploadCloud className="w-5 h-5 text-[#1B4938]" />
-            <span>Unggah CV</span>
-          </h2>
-          <p className="text-xs text-[#385145] mt-0.5">
-            Isi CV kamu dipakai untuk mengisi formulir lamaran. Kamu tetap bisa memeriksa dan mengubah semua isian sebelum mengirim.
-          </p>
-        </div>
+  const tabClass = (on: boolean) =>
+    `min-h-[40px] px-4 rounded-[9px] text-[15px] transition-colors ${
+      on ? 'bg-white shadow-tactile-sm font-semibold text-slate-900' : 'font-medium text-slate-600 hover:text-slate-900'
+    }`;
 
-        <div className="flex items-center p-0.5 rounded-lg bg-[#EBF1EE] border border-[#D5DFD9] text-xs">
-          <button
-            type="button"
-            onClick={() => setActiveTab('upload')}
-            className={`px-3 py-1 rounded-md font-semibold transition-colors ${
-              activeTab === 'upload'
-                ? 'bg-[#1B4938] text-white shadow-tactile'
-                : 'text-[#2D4439] hover:text-[#13221C]'
-            }`}
-          >
+  return (
+    <div className="rv d3 card card-raised p-5 sm:p-7 flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="m-0 max-w-[560px] text-[15px] leading-relaxed text-slate-600">
+          Isi CV kamu dipakai untuk mengisi formulir lamaran. Kamu tetap bisa memeriksa dan mengubah semua isian sebelum mengirim.
+        </p>
+        <div className="flex gap-1 p-1 rounded-xl bg-slate-200/70">
+          <button type="button" onClick={() => setActiveTab('upload')} aria-pressed={activeTab === 'upload'} className={tabClass(activeTab === 'upload')}>
             Unggah PDF/Word
           </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('paste')}
-            className={`px-3 py-1 rounded-md font-semibold transition-colors ${
-              activeTab === 'paste'
-                ? 'bg-[#1B4938] text-white shadow-tactile'
-                : 'text-[#2D4439] hover:text-[#13221C]'
-            }`}
-          >
+          <button type="button" onClick={() => setActiveTab('paste')} aria-pressed={activeTab === 'paste'} className={tabClass(activeTab === 'paste')}>
             Tempel Teks CV
           </button>
         </div>
       </div>
 
       {errorMessage && (
-        <div className="p-3 rounded-lg bg-[#FCEBEB] border border-[#F6C1C1] text-[#8C1819] text-xs flex items-center gap-2.5 shadow-tactile-sm">
-          <AlertCircle className="w-4 h-4 flex-shrink-0 text-[#9E2A2B]" />
+        <div role="alert" className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-[15px] flex items-center gap-2.5">
+          <AlertCircle aria-hidden="true" className="w-5 h-5 flex-shrink-0" />
           <span>{errorMessage}</span>
         </div>
       )}
 
       {isProcessing ? (
-        <div className="p-8 rounded-xl border border-[#BBE5CD] bg-[#FCFDFC] text-center space-y-4 shadow-tactile-lg">
-          <div className="w-8 h-8 mx-auto border-2 border-[#1B4938]/20 border-t-[#1B4938] rounded-full animate-spin" />
+        <div role="status" className="p-8 rounded-2xl border border-blue-100 bg-blue-50/40 text-center flex flex-col items-center gap-4">
+          <div className="w-10 h-10 border-[3px] border-accent/20 border-t-accent rounded-full animate-spin" aria-hidden="true" />
           <div>
-            <h4 className="text-sm font-bold text-[#13221C] mb-1">Membaca CV...</h4>
-            <p className="text-xs text-[#385145]">{processStep}</p>
+            <h4 className="m-0 mb-1 text-lg font-bold text-slate-900">Membaca CV...</h4>
+            <p className="m-0 text-[15px] text-slate-600">{processStep}</p>
           </div>
-          <div className="w-64 h-1.5 mx-auto rounded-full bg-[#EBF1EE] overflow-hidden">
-            <div className="h-full bg-[#1B4938] rounded-full animate-[progress_1.5s_ease-in-out_infinite]" />
+          <div aria-hidden="true" className="w-full max-w-[256px] h-1.5 rounded-full bg-slate-200 overflow-hidden">
+            <div className="indeterminate h-full w-2/5 bg-accent rounded-full" />
           </div>
         </div>
       ) : activeTab === 'upload' ? (
@@ -146,17 +128,17 @@ export const CvExtractorDropzone: React.FC<CvExtractorDropzoneProps> = ({
           }}
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
-          onClick={() => fileInputRef.current?.click()}
-          className={`p-8 rounded-xl border-2 border-dashed text-center cursor-pointer transition-all duration-150 flex flex-col items-center justify-center gap-3 ${
+          className={`relative px-5 py-10 sm:p-12 rounded-2xl border-2 border-dashed text-center transition-all duration-200 has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent flex flex-col items-center justify-center gap-4 ${
             isDragging
-              ? 'border-[#1B4938] bg-[#EBF6EF] ring-4 ring-[#1B4938]/10'
-              : 'border-[#D5DFD9] hover:border-[#1B4938] bg-[#FCFDFC] hover:bg-[#F5F8F6] shadow-tactile-sm'
+              ? 'border-accent bg-blue-50 ring-4 ring-accent/10 scale-[1.01]'
+              : 'border-slate-300 bg-slate-50 hover:border-accent hover:bg-blue-50/50'
           }`}
         >
           <input
+            id="cv-file"
             type="file"
             ref={fileInputRef}
-            className="hidden"
+            className="sr-only"
             accept=".pdf,.docx"
             onChange={(e) => {
               if (e.target.files && e.target.files[0]) {
@@ -164,54 +146,42 @@ export const CvExtractorDropzone: React.FC<CvExtractorDropzoneProps> = ({
               }
             }}
           />
-
-          <div className="w-12 h-12 rounded-xl bg-[#EBF1EE] border border-[#D5DFD9] flex items-center justify-center text-[#1B4938] group-hover:scale-105 transition-transform">
-            <FileUp className="w-6 h-6 text-[#1B4938]" />
-          </div>
-
+          <span className="float-y w-16 h-16 rounded-2xl bg-accent text-white flex items-center justify-center shadow-[0_10px_24px_-8px_rgba(37,99,235,.6)]">
+            <FileUp aria-hidden="true" className="w-7 h-7" />
+          </span>
           <div>
-            <p className="text-sm font-bold text-[#13221C]">
+            <label htmlFor="cv-file" className="block text-[17px] font-semibold text-slate-900 cursor-pointer after:absolute after:inset-0 after:rounded-2xl">
               Klik untuk memilih berkas CV, atau seret berkas ke sini
-            </p>
-            <p className="text-xs text-[#385145] mt-1">
-              Format PDF (.pdf) atau Word (.docx)
-            </p>
+            </label>
+            <p className="m-0 mt-1.5 text-[15px] text-slate-600">Format PDF (.pdf) atau Word (.docx)</p>
           </div>
         </div>
       ) : (
-        <div className="p-4 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] space-y-3 shadow-tactile-sm">
-          <label htmlFor="cv-text" className="block text-xs font-semibold text-[#13221C]">
+        <div className="flex flex-col gap-3">
+          <label htmlFor="cv-text" className="field-label !mb-0">
             Tempel isi CV kamu
           </label>
           <textarea
             id="cv-text"
-            rows={7}
+            rows={8}
             value={rawText}
             onChange={(e) => setRawText(e.target.value)}
             placeholder="Salin seluruh isi CV (pendidikan, pengalaman kerja, keahlian) lalu tempel di sini"
-            className="w-full rounded-lg bg-[#FCFDFC] border border-[#D5DFD9] p-3 text-sm text-[#13221C] placeholder-[#768F83] focus:border-[#1B4938] focus:ring-1 focus:ring-[#1B4938] outline-none"
+            className="field"
           />
           <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => handleTextExtract()}
-              disabled={!rawText.trim()}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1B4938] hover:bg-[#265B46] disabled:bg-[#EBF1EE] text-white text-xs font-semibold transition-colors shadow-tactile disabled:text-[#768F83] disabled:cursor-not-allowed"
-            >
+            <button type="button" onClick={() => handleTextExtract()} disabled={!rawText.trim()} className="btn btn-primary">
+              <UploadCloud aria-hidden="true" className="w-[18px] h-[18px]" />
               <span>Isi Formulir dari Teks Ini</span>
             </button>
           </div>
         </div>
       )}
 
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={onSkipToManual}
-          className="text-xs text-[#1B4938] hover:text-[#265B46] font-semibold flex items-center gap-1 hover:underline"
-        >
+      <div className="flex justify-end border-t border-slate-100 pt-4">
+        <button type="button" onClick={onSkipToManual} className="btn btn-secondary btn-sm">
           <span>Isi Formulir Manual Tanpa CV</span>
-          <ArrowRight className="w-3 h-3" />
+          <ArrowRight aria-hidden="true" className="arr w-4 h-4" />
         </button>
       </div>
     </div>
