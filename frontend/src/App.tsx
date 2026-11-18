@@ -21,7 +21,7 @@ import type {
   CandidateScoreDossier,
   JobPositionRequirement,
 } from './types';
-import { Navbar } from './components/layout/Navbar';
+import { Navbar, type Portal } from './components/layout/Navbar';
 import { PortalLanding } from './components/portal/PortalLanding';
 import { ApplicantAuthForm } from './components/applicant/ApplicantAuthForm';
 import { ApplicantAccountBar } from './components/applicant/ApplicantAccountBar';
@@ -43,8 +43,39 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 
+// Setiap portal punya alamat sendiri; pintu masuk ke keduanya hanya di halaman depan.
+const PORTAL_PATHS: Record<Portal, string> = {
+  home: '/',
+  applicant: '/lamar',
+  hr: '/recruiter',
+  admin: '/recruiter/lowongan',
+};
+
+function portalFromLocation(): Portal {
+  const path = window.location.pathname.replace(/\/+$/, '') || '/';
+  if (path === PORTAL_PATHS.admin) return 'admin';
+  if (path === PORTAL_PATHS.hr) return 'hr';
+  // Tautan lama dari portal rekrutmen (/?vacancy=<ID>) tetap membuka portal pelamar
+  if (path === PORTAL_PATHS.applicant || new URLSearchParams(window.location.search).has('vacancy')) return 'applicant';
+  return 'home';
+}
+
 export function App() {
-  const [activePortal, setActivePortal] = useState<'home' | 'applicant' | 'hr' | 'admin'>('home');
+  const [activePortal, setActivePortal] = useState<Portal>(portalFromLocation);
+
+  const navigate = useCallback((portal: Portal) => {
+    setActivePortal(portal);
+    if (window.location.pathname !== PORTAL_PATHS[portal]) {
+      window.history.pushState(null, '', PORTAL_PATHS[portal]);
+    }
+  }, []);
+
+  // Tombol kembali/maju browser
+  useEffect(() => {
+    const onPop = () => setActivePortal(portalFromLocation());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   const [applicantUser, setApplicantUser] = useState<ApplicantUser | null>(null);
   const [applicantView, setApplicantView] = useState<'apply' | 'mine'>('apply');
   const [adminTab, setAdminTab] = useState<'lowongan' | 'kampus'>('lowongan');
@@ -108,6 +139,7 @@ export function App() {
           setOpenedFromPortal(true);
           setApplicantStep('extract-cv');
           setActivePortal('applicant');
+          window.history.replaceState(null, '', `${PORTAL_PATHS.applicant}?vacancy=${encodeURIComponent(linked.vacancy_id)}`);
         } else if (vacList.length > 0) {
           setSelectedVacancyId(vacList[0].vacancy_id);
         }
@@ -252,7 +284,6 @@ export function App() {
 
   const handleLogout = async () => {
     await logout();
-    if (activePortal === 'admin') setActivePortal('hr');
     setHrUser(null);
     setDossiers([]);
     setActiveDossierDetail(null);
@@ -322,7 +353,7 @@ export function App() {
         applicantUser={applicantUser}
         onApplicantLogout={handleApplicantLogout}
         onSelectPortal={(portal) => {
-          setActivePortal(portal);
+          navigate(portal);
           if (portal === 'hr' && hrUser) refreshDossiers();
         }}
         dossierCount={dossiers.length}
@@ -351,14 +382,14 @@ export function App() {
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {activePortal === 'home' ? (
-          <PortalLanding onSelect={(portal) => setActivePortal(portal)} />
+          <PortalLanding onSelect={navigate} />
         ) : isLoadingVacancies ? (
           <div className="flex flex-col items-center justify-center p-16 space-y-3">
             <div className="w-8 h-8 border-2 border-[#1B4938]/20 border-t-[#1B4938] rounded-full animate-spin" />
             <p className="text-xs text-[#385145]">Memuat lowongan...</p>
           </div>
         ) : activePortal === 'applicant' && !applicantUser ? (
-          <ApplicantAuthForm onSignedIn={handleApplicantSignedIn} onCancel={() => setActivePortal('home')} />
+          <ApplicantAuthForm onSignedIn={handleApplicantSignedIn} onCancel={() => navigate('home')} />
         ) : activePortal === 'applicant' && applicantView === 'apply' && vacancies.length === 0 ? (
           <div className="p-10 rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] text-center space-y-2">
             <h2 className="text-sm font-bold text-[#13221C]">
@@ -535,15 +566,6 @@ export function App() {
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setActivePortal('applicant')}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#1B4938] hover:bg-[#265B46] text-white text-xs font-semibold shadow-tactile transition-colors"
-                >
-                  Buka Halaman Lamaran
-                </button>
-              </div>
             </div>
 
             <HrLeaderboardFilter

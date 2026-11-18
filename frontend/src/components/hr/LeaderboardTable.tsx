@@ -36,7 +36,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
 
   return (
     <div className="rounded-xl border border-[#D5DFD9] bg-[#FCFDFC] shadow-tactile overflow-hidden">
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="border-b border-[#D5DFD9] bg-[#EBF1EE] text-xs font-semibold text-[#2D4439]">
