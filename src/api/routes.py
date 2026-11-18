@@ -588,9 +588,14 @@ def search_campuses(q: str = Query("", max_length=100)) -> List[Dict[str, Any]]:
     ]
 
 
+# Bobot penilaian dan daftar tier kampus tidak boleh sampai ke pelamar (breakdown 1.7).
+_PUBLIC_VACANCY_EXCLUDE = {"weights", "campus_tiers"}
+
+
 @router.get(
     "/vacancies",
     response_model=List[JobPositionRequirement],
+    response_model_exclude={"__all__": _PUBLIC_VACANCY_EXCLUDE},
     summary="Daftar Semua Lowongan Pekerjaan Aktif"
 )
 def list_vacancies() -> List[JobPositionRequirement]:
@@ -600,6 +605,7 @@ def list_vacancies() -> List[JobPositionRequirement]:
 @router.get(
     "/vacancies/{vacancy_id}",
     response_model=JobPositionRequirement,
+    response_model_exclude=_PUBLIC_VACANCY_EXCLUDE,
     summary="Detail Persyaratan Lowongan Pekerjaan"
 )
 def get_vacancy(vacancy_id: str) -> JobPositionRequirement:

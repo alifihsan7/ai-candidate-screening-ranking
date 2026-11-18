@@ -125,8 +125,6 @@ export interface JobPositionRequirement {
   work_model: WorkModel | string;
   salary_bracket_min: number;
   salary_bracket_max: number;
-  weights?: DimensionWeights;
-  campus_tiers?: CampusTierConfig;
 }
 
 export interface SubScoreDetail {
