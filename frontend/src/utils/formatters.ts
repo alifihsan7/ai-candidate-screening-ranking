@@ -16,13 +16,13 @@ export const parseRupiah = (str: string): number => {
 };
 
 export const formatDurationMonths = (months: number): string => {
-  if (!months || months <= 0) return 'Fresh Graduate';
+  if (!months || months <= 0) return 'Tanpa syarat pengalaman';
   const years = Math.floor(months / 12);
   const remainingMonths = months % 12;
 
-  if (years === 0) return `${months} bulan`;
-  if (remainingMonths === 0) return `${years} tahun (${months} bln)`;
-  return `${years} thn ${remainingMonths} bln (${months} bln)`;
+  if (years === 0) return `Pengalaman ${months} bulan`;
+  if (remainingMonths === 0) return `Pengalaman ${years} tahun`;
+  return `Pengalaman ${years} tahun ${remainingMonths} bulan`;
 };
 
 export const getVisualBandColor = (
