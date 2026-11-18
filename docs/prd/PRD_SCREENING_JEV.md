@@ -27,7 +27,7 @@ Model AI yang dipakai adalah **Jev** dari TypeSafe (`typesafe-sdk`).
 | Aturan | Kendala atau keputusan | Penanganan |
 | :--- | :--- | :--- |
 | Bagian 1 poin 2: CV hasil scan/gambar tidak dapat dibaca, kandidat mengisi manual | **Penyimpangan yang disengaja** (keputusan pemilik produk, 15 November 2026). Banyak CV desain (misalnya ekspor Canva yang dikompres) berupa gambar tanpa teks | CV gambar dibaca dengan OCR lokal (Docling + Tesseract). Kandidat diberi catatan bahwa CV dibaca dengan OCR dan tetap meninjau semua isian. Bila OCR pun gagal, kandidat diminta mengisi manual |
-| Bagian 1 poin 4: hasil berupa ringkasan, kelebihan, dan kekurangan dari model AI | Jev tidak menghasilkan teks; hanya menjawab `score`, `choice`, `noul` | Jev menilai tiap kompetensi kunci dan kualifikasi (`noul`). Kode menyusun kalimat dari jawaban itu. Setiap butir merujuk ke kompetensi, kualifikasi, atau subskor yang dinilai Jev |
+| Bagian 1 poin 4: hasil berupa ringkasan, kelebihan, dan kekurangan dari model AI | Jev tidak menghasilkan teks; hanya menjawab `score`, `choice`, `noul` | Hybrid (keputusan pemilik produk, 18 November 2026). Jev memberi semua angka dan menilai tiap kompetensi kunci dan kualifikasi (`noul`); kode menyusun temuan dari jawaban itu. Model AI generatif (`NARRATOR_MODEL`) lalu menulis ulang temuan menjadi ringkasan, kelebihan, dan kekurangan, tanpa boleh mengubah angka. Bila penulis mati, gagal, atau tulisannya tidak lolos pengecekan (bagian 7a), dipakai kalimat susunan kode. Dossier menyebut siapa yang menulis |
 | Bagian 7: opsi lain mendapat "alasan singkat" | Sama | Jev memilih faktor ringkasan persyaratan yang paling sesuai dan paling kurang sesuai (`choice`); kode menyusun alasannya |
 
 ## 3. Alur
@@ -103,6 +103,14 @@ Rule Bagian 5: usia/tanggal lahir, jenis kelamin, agama, kontak (email/HP), dan 
 - Penilaian ulang oleh HR selalu memanggil Jev lagi dan menambah catatan baru; catatan lama tetap ada. Aturan menyebut hasil penilaian ulang boleh sedikit berbeda.
 - Penilaian ulang dan perubahan skor tidak mengubah status kandidat.
 
+## 7a. Penulis ringkasan (AI generatif)
+
+- Berjalan setelah Jev selesai dan skor tersedia; tidak berjalan untuk lamaran "Belum dinilai".
+- Masukan: posisi, skor akhir, kategori, subskor, temuan kelebihan dan kekurangan dari kode, persyaratan lowongan, skor opsi program (bila ada), dan data kandidat yang sama dengan `state` Jev (daftar izin data pribadi), **tanpa** nama kampus.
+- Instruksi: tidak menilai ulang atau menambah angka; kelebihan dan kekurangan hanya dari temuan; boleh menyebut bukti dari data kandidat; tidak menyebut nama, usia, jenis kelamin, agama, status pernikahan, penampilan, kontak; tidak memberi rekomendasi terima/tolak.
+- Pengecekan keluaran sebelum dipakai: JSON dengan `ringkasan`, `kelebihan`, `kekurangan` (maks. 5 butir); tidak ada pola kontak; tidak ada kata yang menyinggung data terlarang Rule Bagian 5; setiap angka harus ada di masukan (dengan konversi bulan→tahun dan rupiah→juta). Gagal satu saja = kalimat kode dipakai, kejadian dicatat di log tanpa isi teks.
+- Penyedia diatur lewat format OpenAI chat completions, sehingga bisa berpindah tanpa ubah kode. Saat ini: Gemini 3.8 Flash lewat 9router lokal (`ag/gemini-3.8-flash`, akun Antigravity). **Catatan risiko:** jalur ini bukan API resmi berbayar, sehingga perlakuan data (dipakai melatih model atau tidak) dan ketersediaan tidak dijamin. Untuk data pelamar sungguhan disarankan API resmi Gemini (`https://generativelanguage.googleapis.com/v1beta/openai`, model `gemini-3.8-flash`). Lihat K-10.
+
 ## 8. Konfigurasi dan operasi
 
 | Hal | Ketentuan |
@@ -114,6 +122,10 @@ Rule Bagian 5: usia/tanggal lahir, jenis kelamin, agama, kontak (email/HP), dan 
 | `DATABASE_URL` | Database PostgreSQL `candidate_screening` di server yang sama (socket lokal). Bila kosong, data disimpan di memori dan hilang saat layanan dimulai ulang |
 | `PII_ENCRYPTION_KEY` | Kunci enkripsi data pribadi (`pgp_sym_encrypt`). Wajib bila `DATABASE_URL` diisi. Kehilangan kunci = data pribadi tidak bisa dibuka |
 | `CV_READER` | `basic` mematikan Docling (dipakai uji); selain itu Docling aktif |
+| `NARRATOR_BASE_URL` | Alamat API format OpenAI untuk penulis ringkasan, misalnya `http://127.0.0.1:20128/v1` (9router) atau `https://generativelanguage.googleapis.com/v1beta/openai`. Kosong = penulis mati, kalimat disusun kode |
+| `NARRATOR_MODEL` | Nama model, misalnya `ag/gemini-3.8-flash` (9router) atau `gemini-3.8-flash` (API resmi) |
+| `NARRATOR_API_KEY` | Rahasia di `.env`; kosong bila penyedia tidak memerlukan kunci |
+| `NARRATOR_TIMEOUT` | Batas waktu dalam detik, bawaan 60 |
 | Akun HR/admin | Dibuat dari terminal server: `python -m src.cli create-user --username <nama> --role admin`. Kata sandi diminta interaktif (minimal 10 karakter), di-hash dengan scrypt. Sesi berlaku 12 jam; 5 kali salah sandi dalam 15 menit mengunci sementara |
 | Worker | Satu worker uvicorn (model Docling dimuat per worker, sekitar 0,8 GB) |
 
@@ -124,6 +136,7 @@ Rule Bagian 5: usia/tanggal lahir, jenis kelamin, agama, kontak (email/HP), dan 
 | K-06 | Apakah data kandidat boleh dikirim ke TypeSafe, dan dengan perjanjian apa (UU PDP, transfer ke luar negeri) | **Terbuka.** Syarat untuk `SCORING_ENGINE=jev` di produksi |
 | K-07 | Penyimpanan permanen untuk lamaran, catatan penilaian, dan riwayat status | **Selesai**: PostgreSQL `candidate_screening`; data pribadi terenkripsi di tabel terpisah. Masa simpan data (R-21) belum ditetapkan |
 | K-08 | Autentikasi HR untuk dashboard dan kontak kandidat | **Selesai**: login HR/admin dengan sesi; dashboard, kontak, ubah status, dan penilaian ulang wajib login; setiap pembukaan kontak dicatat. Menu admin lowongan hanya untuk peran admin |
+| K-10 | Penyedia AI generatif untuk penulis ringkasan dan izin mengirim data kandidat (yang sudah disaring) ke sana | **Terbuka.** Sementara lewat 9router (akun Antigravity); disarankan API resmi berbayar sebelum dipakai untuk data pelamar sungguhan |
 | K-09 | Skor kandidat setelah admin mengubah persyaratan atau bobot (aturan tidak mengatur) | Diterapkan: skor lama ditandai "usang" sampai dinilai ulang; admin dapat menilai ulang semua kandidat lowongan itu |
 
 K-01 sampai K-05 dari PRD sebelumnya ditutup: semuanya mengikuti aturan.
@@ -154,4 +167,5 @@ K-01 sampai K-05 dari PRD sebelumnya ditutup: semuanya mengikuti aturan.
 | Skor "usang" saat persyaratan berubah, nilai ulang semua kandidat satu lowongan | Selesai |
 | Peringatan kata bias di persyaratan (usia, gender, agama, status pernikahan, penampilan) | Selesai (peringatan, tidak menolak) |
 | Master daftar kampus: saran isian, kelola dan impor CSV oleh admin | Selesai (isi awal 45 kampus; daftar resmi PDDIKTI belum diimpor) |
+| Ringkasan, kelebihan, kekurangan ditulis AI generatif dengan pengecekan dan cadangan kalimat kode | Selesai (diuji dengan respons tiruan dan dicoba ke Gemini 3.8 Flash dengan data sintetis) |
 | Kelola akun HR/admin lewat web | Belum (masih lewat terminal) |

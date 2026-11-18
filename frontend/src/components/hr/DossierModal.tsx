@@ -204,6 +204,13 @@ export const DossierModal: React.FC<DossierModalProps> = ({ dossier, onClose, on
               <p className="text-xs text-[#385145] max-w-lg leading-relaxed pt-1">
                 {dossier.executive_summary}
               </p>
+              {dossier.final_score !== null && (
+                <p className="text-[11px] text-[#385145] max-w-lg">
+                  {dossier.narrative_source
+                    ? `Ringkasan, kelebihan, dan kekurangan ditulis AI (${dossier.narrative_source}) dari hasil penilaian Jev. Angka tetap dari Jev.`
+                    : 'Ringkasan, kelebihan, dan kekurangan disusun sistem dari hasil penilaian Jev.'}
+                </p>
+              )}
             </div>
           </div>
         </div>

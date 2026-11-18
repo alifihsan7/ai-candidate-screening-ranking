@@ -280,6 +280,10 @@ class CandidateScoreDossier(BaseModel):
     evaluation_stage: RecruitmentStage = Field(default=RecruitmentStage.SELEKSI)
     scoring_engine: str = Field(default="legacy", description="Mesin yang menghasilkan skor: legacy atau jev")
     assessment_id: Optional[str] = Field(default=None, description="ID catatan penilaian Jev")
+    narrative_source: Optional[str] = Field(
+        default=None,
+        description="Model AI generatif yang menulis ringkasan, kelebihan, dan kekurangan; None = disusun kode",
+    )
     is_stale: bool = Field(
         default=False, description="True bila persyaratan lowongan berubah setelah kandidat dinilai"
     )

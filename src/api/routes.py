@@ -23,6 +23,8 @@ from src.domain.schemas import (
 )
 from src.domain.evaluator import evaluate_candidate
 from src.screening.jev_client import JevAssessor, JevClient
+from src.screening.narrator import Narrator, NarratorSettings, narrate
+from src.screening.pii_gate import build_jev_state
 from src.screening.rule_engine import (
     assess_program,
     assess_single,
@@ -73,6 +75,32 @@ def get_jev_client() -> JevClient:
     if _jev_client is None:
         _jev_client = JevClient.from_env()
     return _jev_client
+
+
+_narrator: Optional[Narrator] = None
+_narrator_loaded = False
+
+
+def get_narrator() -> Optional[Narrator]:
+    """Penulis ringkasan AI generatif; None bila NARRATOR_BASE_URL/NARRATOR_MODEL kosong."""
+    global _narrator, _narrator_loaded
+    if not _narrator_loaded:
+        settings = NarratorSettings.from_env()
+        _narrator = Narrator(settings) if settings else None
+        _narrator_loaded = True
+    return _narrator
+
+
+async def _with_narrative(
+    dossier: CandidateScoreDossier, submission: CandidateFormSubmission, requirement: JobPositionRequirement
+) -> CandidateScoreDossier:
+    if dossier.final_score is None:
+        return dossier
+    try:
+        return await narrate(get_narrator(), dossier, requirement, build_jev_state(submission, include_campus=False))
+    except Exception:  # noqa: BLE001 - skor tetap tersimpan dengan kalimat susunan kode
+        logger.exception("Penulis ringkasan gagal untuk %s", submission.application_id)
+        return dossier
 
 
 def get_assessor() -> JevAssessor:
@@ -184,6 +212,7 @@ def _legacy_program_dossier(
 async def _run_jev_single(submission: CandidateFormSubmission, vacancy: JobPositionRequirement, force: bool) -> None:
     try:
         dossier = await assess_single(get_assessor(), submission, vacancy, force=force)
+        dossier = await _with_narrative(dossier, submission, vacancy)
     except Exception as exc:  # noqa: BLE001 - lamaran tetap "Belum dinilai", ditandai gagal
         logger.exception("Penilaian Jev gagal untuk %s", submission.application_id)
         dossier = pending_dossier(submission.application_id, vacancy.vacancy_id, failed=True, error=type(exc).__name__)
@@ -207,6 +236,9 @@ async def _run_jev_program(
             applied_vacancy_id=applied_vacancy_id,
             force=force,
         )
+        primary = next((o for o in options if o.vacancy_id == dossier.vacancy_id), None)
+        if primary is not None:
+            dossier = await _with_narrative(dossier, submission, primary)
     except Exception as exc:  # noqa: BLE001 - lamaran tetap "Belum dinilai", ditandai gagal
         logger.exception("Penilaian Jev program gagal untuk %s", submission.application_id)
         dossier = pending_dossier(submission.application_id, applied_vacancy_id, failed=True, error=type(exc).__name__)

@@ -151,6 +151,7 @@ export interface CandidateScoreDossier {
   evaluation_stage: RecruitmentStage;
   scoring_engine?: 'legacy' | 'jev' | string;
   assessment_id?: string | null;
+  narrative_source?: string | null;
   program_options?: PositionOptionScore[];
   is_stale?: boolean;
   applied_vacancy_id?: string | null;
