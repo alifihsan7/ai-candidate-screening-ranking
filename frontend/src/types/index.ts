@@ -125,6 +125,9 @@ export interface JobPositionRequirement {
   work_model: WorkModel | string;
   salary_bracket_min: number;
   salary_bracket_max: number;
+  // Hanya ada di tampilan Recruiter; endpoint pelamar tidak mengirimnya
+  weights?: DimensionWeights;
+  campus_tiers?: CampusTierConfig;
 }
 
 export interface SubScoreDetail {
