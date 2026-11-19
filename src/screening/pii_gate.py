@@ -160,8 +160,10 @@ def build_jev_state(submission: CandidateFormSubmission, *, include_campus: bool
         item: Dict[str, Any] = {
             "jenjang": edu.degree_level.value,
             "jurusan": _text(edu.major),
-            "ipk": float(edu.gpa),
         }
+        # SMA/SMK tidak punya IPK; kolom yang kosong tidak dikirim, bukan diisi angka
+        if edu.gpa is not None:
+            item["ipk"] = float(edu.gpa)
         if include_campus:
             item["kampus"] = _text(edu.institution_name)
         educations.append(item)

@@ -92,8 +92,14 @@ class EducationHistory(BaseModel):
     degree_level: EducationLevel = Field(..., description="Jenjang gelar pendidikan")
     major: str = Field(default="", description="Program studi / jurusan")
     major_field: Optional[str] = Field(default=None, description="Alias untuk major")
-    gpa: float = Field(..., ge=0.0, le=4.0, description="Indeks Prestasi Kumulatif (skala 4.0)")
+    gpa: Optional[float] = Field(default=None, ge=0.0, le=4.0, description="Indeks Prestasi Kumulatif (skala 4.0); boleh kosong untuk SMA/SMK")
     graduation_year: int = Field(..., ge=1970, le=2035)
+
+    @model_validator(mode="after")
+    def require_gpa_above_high_school(self) -> EducationHistory:
+        if self.gpa is None and self.degree_level != EducationLevel.SMA_SMK:
+            raise ValueError("IPK wajib diisi kecuali untuk jenjang SMA/SMK")
+        return self
 
     @model_validator(mode="before")
     @classmethod

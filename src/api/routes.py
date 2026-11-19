@@ -152,6 +152,9 @@ def _missing_fields(draft: Dict[str, Any]) -> List[str]:
     else:
         top = edus[0]
         for key, label in (("major", "jurusan"), ("gpa", "IPK"), ("graduation_year", "tahun lulus"), ("degree_level", "jenjang")):
+            # SMA/SMK tidak punya IPK, jadi kolom itu tidak ditagih
+            if key == "gpa" and top.get("degree_level") == "SMA/SMK":
+                continue
             if top.get(key) in (None, ""):
                 out.append(f"{label} pendidikan terakhir")
     exps = draft.get("experiences") or []

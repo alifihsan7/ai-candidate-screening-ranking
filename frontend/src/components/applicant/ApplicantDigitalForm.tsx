@@ -56,6 +56,9 @@ const LANGUAGE_TYPE_OPTIONS: Option[] = [
   { value: 'OTHER', label: 'Sertifikasi Bahasa Lainnya' },
 ];
 
+/** SMA/SMK tidak punya IPK, jadi kolom IPK-nya opsional. */
+const gpaOptional = (degreeLevel: string) => degreeLevel === 'SMA/SMK';
+
 export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
   initialData,
   onDraftChange,
@@ -201,7 +204,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
           newErrors[`edu_level_${idx}`] = 'Jenjang pendidikan wajib dipilih.';
         }
         if (edu.gpa === null || isNaN(edu.gpa)) {
-          newErrors[`edu_gpa_${idx}`] = 'IPK wajib diisi.';
+          if (!gpaOptional(edu.degree_level)) newErrors[`edu_gpa_${idx}`] = 'IPK wajib diisi.';
         } else if (edu.gpa < 0 || edu.gpa > 4.0) {
           newErrors[`edu_gpa_${idx}`] = 'IPK harus berada pada rentang 0.00 - 4.00';
         }
@@ -270,7 +273,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
     ...form.educations.flatMap((edu) => [
       { section: 'pendidikan' as const, ok: !!edu.institution_name?.trim() },
       { section: 'pendidikan' as const, ok: !!edu.degree_level },
-      { section: 'pendidikan' as const, ok: edu.gpa !== null && !isNaN(edu.gpa) },
+      { section: 'pendidikan' as const, ok: gpaOptional(edu.degree_level) || (edu.gpa !== null && !isNaN(edu.gpa)) },
       { section: 'pendidikan' as const, ok: edu.graduation_year !== null && !isNaN(edu.graduation_year) },
     ]),
     ...form.experiences.flatMap((exp) => [
@@ -571,7 +574,15 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
                     />
                   </div>
                   <div>
-                    {label(`edu-gpa-${idx}`, 'IPK (Skala 4.00)', `educations.${idx}.gpa`, true)}
+                    {label(
+                      `edu-gpa-${idx}`,
+                      <>
+                        IPK (Skala 4.00)
+                        {gpaOptional(edu.degree_level) && <span className="ml-2 font-normal text-slate-500">(Opsional)</span>}
+                      </>,
+                      `educations.${idx}.gpa`,
+                      !gpaOptional(edu.degree_level)
+                    )}
                     <input
                       id={`edu-gpa-${idx}`}
                       type="number"
@@ -580,9 +591,9 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
                       max="4.0"
                       value={edu.gpa ?? ''}
                       onChange={(e) => updateEducation(idx, { gpa: e.target.value === '' ? null : parseFloat(e.target.value) })}
-                      className={fieldCls(`educations.${idx}.gpa`, edu.gpa === null, 'tabular-nums')}
+                      className={fieldCls(`educations.${idx}.gpa`, edu.gpa === null && !gpaOptional(edu.degree_level), 'tabular-nums')}
                     />
-                    {missingHint(edu.gpa === null)}
+                    {missingHint(edu.gpa === null && !gpaOptional(edu.degree_level))}
                     {fieldErr(errors[`edu_gpa_${idx}`])}
                   </div>
                   <div>

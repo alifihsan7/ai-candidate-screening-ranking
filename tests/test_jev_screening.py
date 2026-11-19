@@ -19,7 +19,7 @@ from typesafe_sdk import AsyncTypeSafeClient, RetryPolicy
 
 from auth_helpers import login_as_applicant
 from fake_jev import FakeJev
-from src.domain.schemas import CampusTierConfig, JobPositionRequirement
+from src.domain.schemas import CampusTierConfig, EducationLevel, JobPositionRequirement
 from src.ingestion.sanitizer import sanitize_and_isolate_pii
 from src.screening.assessment_log import InMemoryAssessmentStore
 from src.screening.jev_client import JevAssessor, JevClient, JevSettings
@@ -189,6 +189,25 @@ def test_jev_state_contains_only_allowlisted_sections():
     assert state.data["pengalaman"][0]["durasi_bulan"] == 40
     assert "teknologi" in state.data["proyek"][0]
     assert state.data["bahasa"] == [{"jenis_tes": "IELTS", "skor": 7.0}]
+
+
+def test_high_school_education_without_gpa_is_allowed_and_not_sent_to_jev():
+    submission = _clean_submission()
+    edu = submission.educations[0].model_copy(update={"degree_level": EducationLevel.SMA_SMK, "gpa": None})
+    state = build_jev_state(submission.model_copy(update={"educations": [edu]}))
+    assert "ipk" not in state.data["pendidikan"][0]
+    assert state.data["pendidikan"][0]["jenjang"] == "SMA/SMK"
+
+
+def test_gpa_is_still_required_above_high_school():
+    from pydantic import ValidationError
+
+    from src.domain.schemas import EducationHistory
+
+    base = {"institution_name": "Universitas Contoh", "major": "Informatika", "graduation_year": 2022}
+    with pytest.raises(ValidationError):
+        EducationHistory(degree_level="D4/S1", gpa=None, **base)
+    assert EducationHistory(degree_level="SMA/SMK", gpa=None, **base).gpa is None
 
 
 def test_fresh_graduate_checkbox_reaches_jev():

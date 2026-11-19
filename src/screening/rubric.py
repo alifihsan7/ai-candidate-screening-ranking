@@ -105,6 +105,8 @@ def _dimension_questions(requirement: JobPositionRequirement, *, with_tier: bool
 
     education_question = (
         "Bandingkan jenjang dan IPK kandidat dengan syarat minimum, dan nilai relevansi jurusannya."
+        " Bila sebuah riwayat pendidikan tidak punya IPK (jenjang SMA/SMK), jangan dihitung sebagai kekurangan;"
+        " nilai dari jenjang dan jurusannya saja."
     )
     education_context: Dict[str, Any] = {
         "pendidikan_minimum": req["pendidikan_minimum"],
