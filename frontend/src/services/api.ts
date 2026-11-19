@@ -139,6 +139,31 @@ export async function extractDraftFromText(
   return await res.json();
 }
 
+const SUBMISSION_SECTIONS: Record<string, string> = {
+  educations: 'Pendidikan',
+  experiences: 'Pengalaman',
+  portfolios: 'Proyek',
+  skills: 'Keahlian',
+  languages: 'Bahasa',
+  preference: 'Preferensi',
+};
+
+/** Galat kirim lamaran. Galat validasi server (422) disebut per bagian formulir, bukan hanya kode HTTP. */
+async function submissionFailure(res: Response, fallback: string): Promise<never> {
+  const data = await res.json().catch(() => ({}));
+  if (Array.isArray(data.detail)) {
+    const lines = data.detail.slice(0, 3).map((d: { loc?: (string | number)[]; msg?: string }) => {
+      const loc = d.loc ?? [];
+      const at = loc.findIndex((part) => typeof part === 'string' && part in SUBMISSION_SECTIONS);
+      const section = at >= 0 ? SUBMISSION_SECTIONS[loc[at] as string] : 'Formulir';
+      const nth = at >= 0 && typeof loc[at + 1] === 'number' ? ` #${Number(loc[at + 1]) + 1}` : '';
+      return `${section}${nth}: ${(d.msg ?? '').replace(/^Value error, /, '')}`;
+    });
+    throw new ApiError(`${fallback}. ${lines.join('; ')}`, res.status);
+  }
+  throw new ApiError(typeof data.detail === 'string' ? data.detail : `${fallback} (${res.status})`, res.status);
+}
+
 export async function submitCandidate(
   form: CandidateDigitalForm
 ): Promise<SubmissionReceipt> {
@@ -148,10 +173,7 @@ export async function submitCandidate(
     body: JSON.stringify(form),
   });
 
-  if (!res.ok) {
-    const errData = await res.json().catch(() => ({}));
-    throw new Error(errData.detail || `Gagal mengirim formulir (${res.status})`);
-  }
+  if (!res.ok) await submissionFailure(res, 'Gagal mengirim formulir');
   return await res.json();
 }
 
@@ -167,10 +189,7 @@ export async function submitMultiPosition(
     body: JSON.stringify({ candidate_form: form, priority_ids: priorityIds }),
   });
 
-  if (!res.ok) {
-    const errData = await res.json().catch(() => ({}));
-    throw new Error(errData.detail || `Gagal mengirim formulir multi-posisi (${res.status})`);
-  }
+  if (!res.ok) await submissionFailure(res, 'Gagal mengirim formulir multi-posisi');
   return await res.json();
 }
 

@@ -140,7 +140,7 @@ class WorkExperience(BaseModel):
 
 class CandidateProjectPortfolio(BaseModel):
     project_name: str = Field(..., min_length=2)
-    role_description: str = Field(..., min_length=5)
+    role_description: str = Field(default="", description="Peran dan hasil proyek; boleh kosong bila CV tidak menyebutnya")
     technologies_used: List[str] = Field(default_factory=list)
     project_url: Optional[str] = None
 

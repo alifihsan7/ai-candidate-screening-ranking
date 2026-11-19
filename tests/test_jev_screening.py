@@ -626,3 +626,10 @@ def test_interrupted_assessment_resumes(monkeypatch):
         dossier_repo.save_dossier(pending_dossier(app_id, "VAC-BE-01").model_copy(update={"applied_vacancy_id": "VAC-BE-01"}))
         assert asyncio.run(routes.resume_assessments(include_failed=False)) >= 1
         assert api.get(f"/api/v1/dossiers/{app_id}").json()["final_score"] == 80
+
+
+def test_project_without_role_is_accepted():
+    from src.domain.schemas import CandidateProjectPortfolio
+
+    project = CandidateProjectPortfolio(project_name="Fin pay Money", role_description="", technologies_used=[])
+    assert project.role_description == ""

@@ -757,7 +757,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
                   <textarea
                     rows={2}
                     aria-label={`Peran dan hasil proyek ${idx + 1}`}
-                    placeholder="Peran kamu dan hasil proyek"
+                    placeholder="Peran kamu dan hasil proyek (opsional)"
                     value={port.role_description}
                     onChange={(e) => updatePortfolio(idx, { role_description: e.target.value })}
                     className="field resize-y"
