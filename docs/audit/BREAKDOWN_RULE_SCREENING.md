@@ -51,6 +51,7 @@ Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Te
 | 3.2 | IPK minimum, jurusan, tier kampus, pengalaman, kualifikasi, kompetensi kunci, lokasi, model kerja, rentang gaji, bobot | Semua dapat diatur di menu Kelola Lowongan | ✅ |
 | 3.2a | — | Lowongan punya daftar "Pengalaman yang dibutuhkan" (deskripsi), selain angka bulan. Diisi di Kelola Lowongan, tampil di detail lowongan pelamar. Hanya tampilan: tidak dikirim ke Jev dan tidak mengubah skor; ikut dicek peringatan data yang dilarang (Bagian 5). Permintaan pemilik produk, 19 November 2026 | ➕ |
 | 3.2b | — | IPK opsional untuk jenjang SMA/SMK, karena SMA tidak punya IPK. Di formulir pelamar kolom IPK diberi tanda "(Opsional)" dan tidak ditagih. Bila kosong, IPK tidak dikirim ke Jev dan instruksi penilaian menyebut bahwa IPK kosong bukan kekurangan. Jenjang lain tetap wajib IPK. Keputusan pemilik produk, 19 November 2026 | ➕ |
+| 3.2c | — | Menempel teks beberapa baris ke kolom daftar (kompetensi, kualifikasi, pengalaman, keahlian, dan sejenisnya) memecahnya jadi satu item per baris; tanda butir di awal baris dibuang dan baris kosong diabaikan. Teks satu baris tetap jadi satu item, tidak dipotong. Permintaan pemilik produk, 19 November 2026 | ➕ |
 | 3.3 | Semua persyaratan adalah bahan pertimbangan, bukan syarat gugur | Tidak ada penolakan otomatis | ✅ |
 
 ## Bagian 4. Nama kampus dan tier kampus

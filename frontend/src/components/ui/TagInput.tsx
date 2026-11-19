@@ -46,6 +46,23 @@ export const TagInput: React.FC<TagInputProps> = ({
     setInputValue('');
   };
 
+  // Teks beberapa baris yang ditempel: satu baris jadi satu item, tanda butir di awal baris dibuang
+  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const pasted = e.clipboardData.getData('text');
+    if (!/\r?\n/.test(pasted)) return;
+    e.preventDefault();
+    const lines = pasted
+      .split(/\r?\n/)
+      .map((line) => line.replace(/^\s*(?:[-*+•·▪◦●○➢>]|\d+[.)])\s*/, '').trim())
+      .filter(Boolean);
+    const next = [...tags];
+    for (const line of lines) {
+      if (!next.some((t) => t.toLowerCase() === line.toLowerCase())) next.push(line);
+    }
+    if (next.length !== tags.length) onChange(next);
+    setInputValue('');
+  };
+
   const removeTag = (index: number) => {
     onChange(tags.filter((_, idx) => idx !== index));
   };
@@ -94,6 +111,7 @@ export const TagInput: React.FC<TagInputProps> = ({
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
           onKeyDown={handleKeyDown}
+          onPaste={handlePaste}
           onBlur={() => inputValue && addTag(inputValue)}
           placeholder={tags.length === 0 ? placeholder : 'Tambah lagi'}
           className="flex-1 min-w-[130px] min-h-[34px] bg-transparent text-base text-[#0F172A] placeholder-[#64748B] px-2 py-1 outline-none"
