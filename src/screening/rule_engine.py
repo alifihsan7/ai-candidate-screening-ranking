@@ -20,6 +20,7 @@ from src.domain.schemas import (
     JobPositionRequirement,
     PositionOptionScore,
     SubScoreDetail,
+    bonus_text,
 )
 from src.screening.assessment_log import AssessmentRecord
 from src.screening.jev_client import JevAssessor, JevUnavailableError
@@ -128,6 +129,7 @@ def dossier_from_single_record(
 
     met: List[str] = []
     unmet: List[str] = []
+    required_total = 0
     items = [("kompetensi", "kompetensi kunci", c) for c in requirement.key_competencies] + [
         ("kualifikasi", "kualifikasi", q) for q in requirement.key_qualifications
     ]
@@ -139,6 +141,13 @@ def dossier_from_single_record(
         if not answer or answer.get("type") != "noul":
             continue
         probability = float(answer["noul"])
+        bonus = bonus_text(text) if prefix == "kualifikasi" else None
+        if bonus is not None:
+            # Nilai tambah hanya bisa menjadi kelebihan; tidak terpenuhi bukan kekurangan
+            if probability >= MET_THRESHOLD:
+                met.append(f"Memiliki nilai tambah: {bonus}")
+            continue
+        required_total += 1
         if probability >= MET_THRESHOLD:
             met.append(f"Memenuhi {label}: {text}")
         elif probability < UNMET_THRESHOLD:
@@ -150,13 +159,13 @@ def dossier_from_single_record(
     kelebihan = [f"Subskor tertinggi: {DIMENSIONS[best_name]} ({best_value:.0f})", *met[:4]]
     kekurangan = [f"Subskor terendah: {DIMENSIONS[worst_name]} ({worst_value:.0f})", *unmet[:4]]
 
-    total_items = len(items)
+    met_required = sum(1 for m in met if not m.startswith("Memiliki nilai tambah:"))
     summary = (
         f"Skor kecocokan {final_score} ({band.value}) untuk posisi {requirement.position_title}. "
         f"Terkuat di {DIMENSIONS[best_name]}, terlemah di {DIMENSIONS[worst_name]}."
     )
-    if total_items:
-        summary += f" {len(met)} dari {total_items} kompetensi dan kualifikasi kunci terpenuhi."
+    if required_total:
+        summary += f" {met_required} dari {required_total} kompetensi dan kualifikasi kunci terpenuhi."
 
     return CandidateScoreDossier(
         application_id=record.application_id,

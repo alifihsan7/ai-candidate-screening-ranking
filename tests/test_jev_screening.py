@@ -633,3 +633,35 @@ def test_project_without_role_is_accepted():
 
     project = CandidateProjectPortfolio(project_name="Fin pay Money", role_description="", technologies_used=[])
     assert project.role_description == ""
+
+
+BONUS_REQUIREMENT = REQUIREMENT.model_copy(
+    update={"key_qualifications": ["Pengalaman membangun API produksi", "Nilai tambah: Pengalaman Docker dan CI/CD"]}
+)
+
+
+def test_bonus_qualification_is_asked_as_bonus_and_never_a_shortfall():
+    fake = FakeJev()
+    dossier = _run(fake, lambda a: assess_single(a, _clean_submission(), BONUS_REQUIREMENT))
+
+    questions = json.loads(fake.requests[0].content)["questions"]
+    assert "bonus, bukan syarat wajib" in questions["kualifikasi_1"]["instructions"]
+    assert "Pengalaman Docker dan CI/CD" in questions["kualifikasi_1"]["instructions"]
+    assert "memenuhi kualifikasi" in questions["kualifikasi_0"]["instructions"]
+    assert "bonus" in questions["skor_keahlian"]["instructions"]["pertanyaan"]
+
+    # FakeJev menjawab kualifikasi_1 "belum terbukti": untuk nilai tambah itu bukan kekurangan
+    assert not any("CI/CD" in item for item in dossier.kekurangan)
+    assert not any("nilai tambah" in item.lower() for item in dossier.kelebihan)
+
+
+def test_met_bonus_is_a_strength_and_not_counted_as_required():
+    from src.domain.schemas import bonus_text
+
+    assert bonus_text("Nilai Tambah: Docker") == "Docker"
+    assert bonus_text("nilai tambah - Docker") == "Docker"
+    assert bonus_text("Mampu membangun API") is None
+    only_bonus = REQUIREMENT.model_copy(update={"key_qualifications": ["Nilai tambah: Docker"]})
+    fake = FakeJev()
+    dossier = _run(fake, lambda a: assess_single(a, _clean_submission(), only_bonus))
+    assert "Memiliki nilai tambah: Docker" in dossier.kelebihan

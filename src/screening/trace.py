@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Mapping, Optional
 
+from src.domain.schemas import bonus_text
 from src.screening.assessment_log import AssessmentRecord
 from src.screening.rubric import DIMENSIONS, PROGRAM_FACTORS, normalized
 
@@ -96,7 +97,12 @@ def build_trace(record: AssessmentRecord) -> Dict[str, Any]:
             prefix, _, idx = name.partition("_")
             source = competencies if prefix == "kompetensi" else qualifications
             text = source[int(idx)] if idx.isdigit() and int(idx) < len(source) else name
-            label = ("Kompetensi kunci: " if prefix == "kompetensi" else "Kualifikasi: ") + str(text)
+            bonus = bonus_text(str(text)) if prefix == "kualifikasi" else None
+            label = (
+                f"Nilai tambah: {bonus}"
+                if bonus is not None
+                else ("Kompetensi kunci: " if prefix == "kompetensi" else "Kualifikasi: ") + str(text)
+            )
             entries.append(_noul_entry(name, label, answer))
         elif name in ("faktor_terkuat", "faktor_terlemah") and kind == "choice":
             title = "Faktor paling sesuai" if name == "faktor_terkuat" else "Faktor paling kurang sesuai"

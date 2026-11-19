@@ -5,6 +5,7 @@ Doktrin: Anti-Slop, High Performance, Type-Safe, Deterministic
 """
 
 from __future__ import annotations
+import re
 from enum import Enum
 from typing import Any, List, Optional
 from pydantic import BaseModel, Field, model_validator
@@ -16,6 +17,20 @@ class WorkModel(str, Enum):
     WFO = "WFO"
     HYBRID = "HYBRID"
     REMOTE = "REMOTE"
+
+
+_BONUS_PREFIX = re.compile(r"^\s*nilai\s+tambah\s*[:\-–—]\s*", re.IGNORECASE)
+
+
+def bonus_text(qualification: str) -> Optional[str]:
+    """Isi kualifikasi berawalan "Nilai tambah:" tanpa awalannya, atau None bila kualifikasi biasa.
+
+    Nilai tambah adalah bonus: boleh menaikkan penilaian, tetapi tidak pernah menjadi kekurangan.
+    """
+    match = _BONUS_PREFIX.match(qualification)
+    if not match:
+        return None
+    return qualification[match.end():].strip() or qualification.strip()
 
 
 class EducationLevel(str, Enum):

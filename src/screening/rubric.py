@@ -20,11 +20,17 @@ from __future__ import annotations
 
 from typing import Any, Dict, Mapping
 
-from src.domain.schemas import JobPositionRequirement
+from src.domain.schemas import JobPositionRequirement, bonus_text
 
 from typesafe_sdk import Choice, Noul, Question, Score
 
-RUBRIC_VERSION = "rule-v4"
+RUBRIC_VERSION = "rule-v5"
+
+# Kualifikasi berawalan "Nilai tambah:" adalah bonus, bukan syarat wajib
+BONUS_NOTE = (
+    " Kualifikasi berawalan \"Nilai tambah:\" adalah bonus: bila terpenuhi boleh menaikkan penilaian,"
+    " tetapi bila tidak terpenuhi jangan menurunkannya."
+)
 
 # Batas API TypeSafe: pertanyaan `score` paling banyak 10 level
 # (422 "List should have at most 10 items" pada rule-v1 dengan 11 level).
@@ -128,6 +134,7 @@ def _dimension_questions(requirement: JobPositionRequirement, *, with_tier: bool
                 "pertanyaan": (
                     "Seberapa sesuai keahlian dan kemampuan bahasa kandidat (termasuk sertifikat seperti"
                     " TOEFL/IELTS/TOEIC) dengan kualifikasi dan kompetensi kunci posisi?"
+                    + BONUS_NOTE
                 ),
                 "posisi": req["posisi"],
                 "kompetensi_kunci": req["kompetensi_kunci"],
@@ -207,7 +214,12 @@ def build_single_questions(requirement: JobPositionRequirement) -> Dict[str, Que
     for i, competency in enumerate(requirement.key_competencies):
         questions[f"kompetensi_{i}"] = Noul(instructions=f"Apakah kandidat menguasai kompetensi kunci: {competency}?")
     for i, qualification in enumerate(requirement.key_qualifications):
-        questions[f"kualifikasi_{i}"] = Noul(instructions=f"Apakah kandidat memenuhi kualifikasi: {qualification}?")
+        bonus = bonus_text(qualification)
+        if bonus is not None:
+            instructions = f"Apakah kandidat memiliki nilai tambah berikut? Ini bonus, bukan syarat wajib: {bonus}?"
+        else:
+            instructions = f"Apakah kandidat memenuhi kualifikasi: {qualification}?"
+        questions[f"kualifikasi_{i}"] = Noul(instructions=instructions)
 
     return questions
 
@@ -225,7 +237,7 @@ def build_program_option_questions(requirement: JobPositionRequirement) -> Dict[
     return {
         "skor_posisi": Score(
             instructions={
-                "pertanyaan": "Seberapa cocok kandidat dengan posisi ini berdasarkan ringkasan persyaratan berikut?",
+                "pertanyaan": "Seberapa cocok kandidat dengan posisi ini berdasarkan ringkasan persyaratan berikut?" + BONUS_NOTE,
                 "ringkasan_persyaratan": summary,
             },
             criteria=OVERALL_LEVELS,
