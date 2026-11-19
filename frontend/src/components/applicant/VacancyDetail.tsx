@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowLeft, ArrowRight, MapPin } from 'lucide-react';
 import type { JobPositionRequirement } from '../../types';
 import { formatDurationMonths, formatRupiah } from '../../utils/formatters';
+import { splitQualifications } from '../../utils/qualifications';
 
 const WORK_MODEL_LABEL: Record<string, string> = { WFO: 'Kerja di kantor', HYBRID: 'Hybrid', REMOTE: 'Remote' };
 
@@ -61,7 +62,16 @@ export const VacancyDetail: React.FC<VacancyDetailProps> = ({ vacancy, onBack, o
 
     <Section title="Kompetensi yang dicari" items={vacancy.key_competencies} />
     <Section title="Pengalaman yang dicari" items={vacancy.experience_requirements ?? []} />
-    <Section title="Kualifikasi" items={vacancy.key_qualifications ?? []} />
+    {(() => {
+      const { duties, main, bonus } = splitQualifications(vacancy.key_qualifications ?? []);
+      return (
+        <>
+          <Section title="Tanggung jawab" items={duties} />
+          <Section title="Kualifikasi" items={main} />
+          <Section title="Nilai tambah" items={bonus} />
+        </>
+      );
+    })()}
     <Section title="Jurusan yang direkomendasikan" items={vacancy.recommended_majors} />
 
     <div className="flex flex-wrap gap-3 pt-5 border-t border-slate-100">

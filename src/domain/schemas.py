@@ -33,6 +33,19 @@ def bonus_text(qualification: str) -> Optional[str]:
     return qualification[match.end():].strip() or qualification.strip()
 
 
+_DUTY_PREFIX = re.compile(r"^\s*tanggung\s+jawab\s*[:\-–—]\s*", re.IGNORECASE)
+
+
+def is_duty(qualification: str) -> bool:
+    """Item berawalan "Tanggung jawab:" adalah deskripsi peran untuk pelamar, bukan bukti yang dinilai dari kandidat."""
+    return bool(_DUTY_PREFIX.match(qualification))
+
+
+def scored_qualifications(qualifications: List[str]) -> List[str]:
+    """Kualifikasi yang dikirim ke Jev sebagai konteks: tanpa tanggung jawab."""
+    return [q for q in qualifications if not is_duty(q)]
+
+
 class EducationLevel(str, Enum):
     SMA_SMK = "SMA/SMK"
     D3 = "D3"

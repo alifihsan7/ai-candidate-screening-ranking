@@ -665,3 +665,23 @@ def test_met_bonus_is_a_strength_and_not_counted_as_required():
     fake = FakeJev()
     dossier = _run(fake, lambda a: assess_single(a, _clean_submission(), only_bonus))
     assert "Memiliki nilai tambah: Docker" in dossier.kelebihan
+
+
+def test_duty_items_are_display_only_and_keep_question_numbers_stable():
+    from src.domain.schemas import is_duty, scored_qualifications
+
+    assert is_duty("Tanggung jawab: Rancang API") and not is_duty("Mampu membangun API")
+    requirement = REQUIREMENT.model_copy(
+        update={"key_qualifications": ["Tanggung jawab: Rancang API", "Mampu membangun backend", "Nilai tambah: Docker"]}
+    )
+    assert scored_qualifications(requirement.key_qualifications) == ["Mampu membangun backend", "Nilai tambah: Docker"]
+
+    fake = FakeJev()
+    dossier = _run(fake, lambda a: assess_single(a, _clean_submission(), requirement))
+    request = json.loads(fake.requests[0].content)
+    questions = request["questions"]
+    assert "kualifikasi_0" not in questions  # tanggung jawab tidak ditanyakan
+    assert "memenuhi kualifikasi: Mampu membangun backend" in questions["kualifikasi_1"]["instructions"]
+    assert "bonus" in questions["kualifikasi_2"]["instructions"]
+    assert "Rancang API" not in json.dumps(request, ensure_ascii=False)
+    assert not any("Rancang API" in item for item in [*dossier.kelebihan, *dossier.kekurangan])

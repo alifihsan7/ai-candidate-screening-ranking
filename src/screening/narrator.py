@@ -26,7 +26,7 @@ from typing import Any, Dict, Iterable, List, Optional, Set
 import httpx
 from pydantic import BaseModel, Field, ValidationError
 
-from src.domain.schemas import CandidateScoreDossier, JobPositionRequirement
+from src.domain.schemas import CandidateScoreDossier, JobPositionRequirement, scored_qualifications
 from src.screening.genai_client import GenAiClient, GenAiError, GenAiSettings
 from src.screening.pii_gate import JevState, find_contact_patterns
 from src.screening.rubric import DIMENSIONS
@@ -100,7 +100,7 @@ def build_facts(
             "jurusan_direkomendasikan": requirement.recommended_majors,
             "pengalaman_dibutuhkan_bulan": requirement.required_experience_months,
             "kompetensi_kunci": requirement.key_competencies,
-            "kualifikasi": requirement.key_qualifications,
+            "kualifikasi": scored_qualifications(requirement.key_qualifications),
             "lokasi": requirement.work_location,
             "model_kerja": requirement.work_model.value,
         },

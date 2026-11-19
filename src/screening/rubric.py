@@ -20,11 +20,11 @@ from __future__ import annotations
 
 from typing import Any, Dict, Mapping
 
-from src.domain.schemas import JobPositionRequirement, bonus_text
+from src.domain.schemas import JobPositionRequirement, bonus_text, is_duty, scored_qualifications
 
 from typesafe_sdk import Choice, Noul, Question, Score
 
-RUBRIC_VERSION = "rule-v5"
+RUBRIC_VERSION = "rule-v6"
 
 # Kualifikasi berawalan "Nilai tambah:" adalah bonus, bukan syarat wajib
 BONUS_NOTE = (
@@ -93,7 +93,7 @@ def _requirements(requirement: JobPositionRequirement) -> Dict[str, Any]:
         "jurusan_direkomendasikan": requirement.recommended_majors,
         "pengalaman_dibutuhkan_bulan": requirement.required_experience_months,
         "kompetensi_kunci": requirement.key_competencies,
-        "kualifikasi": requirement.key_qualifications,
+        "kualifikasi": scored_qualifications(requirement.key_qualifications),
         "lokasi": requirement.work_location,
         "model_kerja": requirement.work_model.value,
         "rentang_gaji": [requirement.salary_bracket_min, requirement.salary_bracket_max],
@@ -214,6 +214,8 @@ def build_single_questions(requirement: JobPositionRequirement) -> Dict[str, Que
     for i, competency in enumerate(requirement.key_competencies):
         questions[f"kompetensi_{i}"] = Noul(instructions=f"Apakah kandidat menguasai kompetensi kunci: {competency}?")
     for i, qualification in enumerate(requirement.key_qualifications):
+        if is_duty(qualification):
+            continue  # nomor i tetap mengikuti urutan di lowongan
         bonus = bonus_text(qualification)
         if bonus is not None:
             instructions = f"Apakah kandidat memiliki nilai tambah berikut? Ini bonus, bukan syarat wajib: {bonus}?"
@@ -231,7 +233,7 @@ def build_program_option_questions(requirement: JobPositionRequirement) -> Dict[
         "pendidikan_minimum": requirement.required_education_level.value,
         "ipk_minimum": requirement.minimum_gpa,
         "kompetensi_kunci": requirement.key_competencies,
-        "kualifikasi": requirement.key_qualifications,
+        "kualifikasi": scored_qualifications(requirement.key_qualifications),
         "jurusan_direkomendasikan": requirement.recommended_majors,
     }
     return {

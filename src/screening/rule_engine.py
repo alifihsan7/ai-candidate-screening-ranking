@@ -21,6 +21,7 @@ from src.domain.schemas import (
     PositionOptionScore,
     SubScoreDetail,
     bonus_text,
+    is_duty,
 )
 from src.screening.assessment_log import AssessmentRecord
 from src.screening.jev_client import JevAssessor, JevUnavailableError
@@ -137,6 +138,8 @@ def dossier_from_single_record(
     for prefix, label, text in items:
         idx = counters[prefix]
         counters[prefix] += 1
+        if prefix == "kualifikasi" and is_duty(text):
+            continue  # tanggung jawab hanya tampilan, tidak dinilai
         answer = record.answers.get(f"{prefix}_{idx}")
         if not answer or answer.get("type") != "noul":
             continue
