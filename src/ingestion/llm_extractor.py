@@ -4,9 +4,11 @@ Pengisian formulir dari teks CV dengan model AI generatif.
 Alur:
 1. Docling/OCR mengubah berkas menjadi teks, lalu kode memecahnya per bagian.
 2. Data diri (nama, email, HP) tetap diambil kode dan tidak dikirim.
-3. Hanya bagian pengalaman, pendidikan, keahlian, sertifikat, bahasa, dan proyek
-   yang dikirim, setelah dibersihkan dari kontak, nama kandidat, dan baris data
-   terlarang (`build_cv_text_state`).
+3. Bagian pengalaman, pendidikan, keahlian, sertifikat, bahasa, dan proyek dikirim
+   berlabel; sisa teks (kepala, profil, organisasi, bagian yang judulnya tidak
+   dikenali) ikut sebagai "teks_cv". Bagian kontak tidak dikirim. Semua dibersihkan
+   dulu dari kontak, nama kandidat, alamat, usia, dan baris data terlarang
+   (`build_cv_text_state`).
 4. Model menjawab JSON berbentuk isian formulir.
 5. Setiap nilai dicek ada di teks CV (G-02: tidak boleh ada data karangan).
    Nilai yang tidak ditemukan dikosongkan; entri tanpa nilai yang terbukti dibuang.
@@ -46,8 +48,6 @@ EXTRACT_TIMEOUT_SECONDS = 30.0
 # Nama bagian dari `split_sections` -> kunci potongan teks yang dikirim
 # Bersama untuk semua permintaan ekstraksi di proses ini
 EXTRACT_BREAKER = CircuitBreaker(cooldown=120.0)
-
-LANGUAGE_TEST_LINE = re.compile(r"\b(?:toefl|ielts|toeic)\b", re.IGNORECASE)
 
 SECTION_MAP = {
     "experience": "pengalaman",
@@ -334,22 +334,14 @@ async def extract_with_genai(
 ) -> Dict[str, Any]:
     """Memperbarui draf dengan hasil model. Gagal = draf pembaca kode apa adanya."""
     name_terms = (draft.get("full_name") or "").split()
+    # Bagian yang dikenali dikirim berlabel; sisanya (kepala, profil, organisasi, penghargaan, bagian
+    # yang judulnya tidak dikenali) ikut sebagai "teks_cv" agar isi CV tidak hilang karena judul yang
+    # tidak dikenali. Bagian kontak tidak pernah dikirim. Semua lewat penyaring yang sama: kontak,
+    # nama, alamat, usia, baris data terlarang, dan (khusus teks_cv) tanggal lengkap dibuang.
     targeted = {SECTION_MAP[k]: v for k, v in cv_sections.items() if k in SECTION_MAP}
-    # Baris skor tes bahasa bisa berada di bagian yang tidak dikirim (misalnya
-    # "Seminar & Training" yang tergabung ke organisasi); kirim barisnya saja.
-    language_lines = [
-        ln for k, v in cv_sections.items() if k not in SECTION_MAP and k != "contact"
-        for ln in v.splitlines() if LANGUAGE_TEST_LINE.search(ln)
-    ]
-    if targeted and language_lines:
-        targeted["bahasa"] = "\n".join(filter(None, [targeted.get("bahasa", ""), *language_lines]))
-    if targeted:
-        state = build_cv_text_state(targeted, remove_terms=name_terms)
-    else:
-        # Tidak ada judul bagian yang dikenali: kirim seluruh teks setelah disaring
-        # ketat (kontak, nama, alamat, tanggal lengkap, baris data terlarang dibuang).
-        whole = "\n".join(v for k, v in cv_sections.items() if k not in ("contact",))
-        state = build_cv_text_state({"teks_cv": whole}, remove_terms=name_terms)
+    rest = "\n".join(v for k, v in cv_sections.items() if k not in SECTION_MAP and k != "contact")
+    parts = {**targeted, "teks_cv": rest} if rest.strip() else targeted
+    state = build_cv_text_state(parts, remove_terms=name_terms)
     if not state.data:
         logger.info("Ekstraksi CV AI generatif dilewati: tidak ada teks yang boleh dikirim")
         return draft

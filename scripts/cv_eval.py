@@ -28,6 +28,8 @@ from src.ingestion.extractor import parse_cv_text_to_draft_form  # noqa: E402
 from src.ingestion.llm_extractor import SECTION_MAP  # noqa: E402
 from src.screening.pii_gate import (  # noqa: E402
     _ADDRESS_LINE,
+    _AGE_PHRASE,
+    _PERSONAL_WORD_LINE,
     _FULL_DATE,
     PiiLeakError,
     build_cv_text_state,
@@ -72,9 +74,10 @@ def words(text: str) -> int:
 def gemini_input(sections: Dict[str, str], name_terms: List[str]) -> Dict[str, Any]:
     """Berapa banyak teks CV yang sampai ke Gemini: mode bagian (sekarang) vs seluruh teks tersaring."""
     targeted = {SECTION_MAP[k]: v for k, v in sections.items() if k in SECTION_MAP}
-    whole = "\n".join(v for k, v in sections.items() if k != "contact")
+    rest = "\n".join(v for k, v in sections.items() if k not in SECTION_MAP and k != "contact")
+    combined = {**targeted, "teks_cv": rest} if rest.strip() else dict(targeted)
     out: Dict[str, Any] = {}
-    for mode, parts in (("bagian", targeted), ("seluruh", {"teks_cv": whole})):
+    for mode, parts in (("bagian", targeted), ("seluruh", combined)):
         try:
             state = build_cv_text_state(parts, remove_terms=name_terms) if parts else None
             text = "\n".join(state.data.values()) if state else ""
@@ -100,6 +103,10 @@ def leak_checks(text: str, name_terms: List[str], email: str, phone: str, true_t
         leaks.append("alamat")
     if _FULL_DATE.search(text):
         leaks.append("tanggal lengkap")
+    if _AGE_PHRASE.search(text) or re.search(r"(?i)\b\d{1,2}\s*[-–—]?\s*years?\s*[-–—]?\s*old\b", text):
+        leaks.append("usia")
+    if any(_PERSONAL_WORD_LINE.match(ln) for ln in text.splitlines()):
+        leaks.append("jenis kelamin/agama/status")
     return leaks
 
 

@@ -105,6 +105,21 @@ SCHEMAS: Dict[str, Dict[str, Any]] = {
 }
 
 # Baris yang menyebut data Rule Bagian 5 dibuang dari potongan teks CV
+# Usia di tengah kalimat ("a 27-year-old developer", "berusia 25 tahun"): frasanya dihapus, kalimatnya tetap
+_AGE_PHRASE = re.compile(
+    r"\b\d{1,2}\s*[-–—]?\s*(?:years?|yrs?|y\.?o\.?)\s*[-–—]?\s*old\b|\b\d{1,2}\s*[-–—]?\s*y\.?o\b"
+    r"|\b(?:berusia|berumur|usia|umur|aged?)\s*:?\s*\d{1,2}(?:\s*(?:tahun|thn|th|years?))?\b",
+    re.IGNORECASE,
+)
+# Baris pendek yang hanya berisi jenis kelamin, agama, status nikah, atau kewarganegaraan ("Male", "Islam").
+# Hanya baris pendek, agar "Universitas Islam Indonesia" atau "Single Page Application" tidak ikut terbuang.
+_PERSONAL_WORD_LINE = re.compile(
+    r"^\W*(?:male|female|laki[-\s]?laki|perempuan|pria|wanita|islam|muslim|moslem|kristen|protestan|katolik|catholic|"
+    r"christian|hindu|buddha|budha|konghucu|single|married|menikah|belum\s+menikah|lajang|kawin|belum\s+kawin|"
+    r"wni|indonesian)(?:\W+(?:male|female|islam|muslim|single|married|menikah|lajang|wni|indonesian))*\W*$",
+    re.IGNORECASE,
+)
+
 _SENSITIVE_LINE = re.compile(
     r"\b(?:lahir|tanggal\s+lahir|tempat\s*,?\s*tanggal\s+lahir|date\s+of\s+birth|birth|usia|umur|age"
     r"|agama|religion|jenis\s+kelamin|gender|sex|status\s+(?:pernikahan|perkawinan)|marital|alamat|address)\b",
@@ -251,7 +266,11 @@ def build_cv_text_state(sections: Mapping[str, str], *, remove_terms: Optional[L
         raw = sections.get(key, "")
         if not raw.strip():
             continue
-        lines = [ln for ln in raw.splitlines() if not _SENSITIVE_LINE.search(ln) and not _ADDRESS_LINE.search(ln)]
+        lines = [
+            _AGE_PHRASE.sub(REDACTED, ln)
+            for ln in raw.splitlines()
+            if not _SENSITIVE_LINE.search(ln) and not _ADDRESS_LINE.search(ln) and not _PERSONAL_WORD_LINE.match(ln)
+        ]
         if key == "teks_cv":
             lines = [ln for ln in lines if not _FULL_DATE.search(ln)]
         text = scrub_free_text("\n".join(lines))

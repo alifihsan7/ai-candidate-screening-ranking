@@ -360,7 +360,8 @@ def test_comma_heading_in_caps_starts_a_section():
     assert section_of_heading("Leadership, Teamwork") is None
 
 
-def test_language_line_in_unsent_section_still_reaches_model():
+def test_unrecognized_sections_still_reach_model_as_other_text():
+    """Isi di luar bagian yang dikenali (misalnya skor TOEFL di bagian organisasi) tetap sampai ke model."""
     text = (
         "Pengalaman Kerja\nData Analyst, PT Lintas Data Nusantara\nJan 2024 - Present\n"
         "Pengalaman Organisasi\nKetua Panitia Dies Natalis 2019\n• 2024 – TOEFL-ITP with 547 score by ETS\n"
@@ -368,9 +369,26 @@ def test_language_line_in_unsent_section_still_reaches_model():
     llm = FakeLlm(answer={**GOOD_ANSWER, "bahasa": [{"jenis_tes": "TOEFL_ITP", "skor": 547}]})
     draft = _extract(llm, text=text)
     sent = json.loads(json.loads(llm.requests[0].content)["messages"][1]["content"])
-    assert "TOEFL-ITP with 547" in sent["bahasa"]
-    assert "Ketua Panitia" not in json.dumps(sent)
+    assert "TOEFL-ITP with 547" in sent["teks_cv"]
+    assert "Data Analyst" in sent["pengalaman"]
     assert draft["languages"] == [{"test_type": "TOEFL_ITP", "score": 547.0}]
+
+
+def test_age_and_short_personal_lines_are_removed_before_sending():
+    from src.screening.pii_gate import build_cv_text_state
+
+    sections = {
+        "teks_cv": "I'm a 27-yearold web developer based in Jakarta.\nMale\nIslam\nBerusia 25 tahun dan suka belajar.",
+        "pendidikan": "Universitas Islam Indonesia, 2020",
+        "pengalaman": "Membangun Single Page Application (3 years, 1 months)",
+    }
+    data = build_cv_text_state(sections).data
+    sent = json.dumps(data, ensure_ascii=False)
+    assert "27" not in data["teks_cv"] and "25" not in data["teks_cv"]
+    assert "Male" not in sent and "\nIslam" not in data["teks_cv"]
+    assert "web developer" in data["teks_cv"]
+    assert "Universitas Islam Indonesia" in data["pendidikan"]
+    assert "Single Page Application (3 years, 1 months)" in data["pengalaman"]
 
 
 def test_html_escaped_ampersand_still_matches():

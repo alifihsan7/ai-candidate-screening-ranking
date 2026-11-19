@@ -184,7 +184,7 @@ MONTHS = {
     "may": 5, "mei": 5,
     "jun": 6, "juni": 6, "june": 6,
     "jul": 7, "juli": 7, "july": 7,
-    "aug": 8, "agu": 8, "agt": 8, "agustus": 8, "august": 8,
+    "aug": 8, "agu": 8, "agt": 8, "agust": 8, "agus": 8, "agustus": 8, "august": 8,
     "sep": 9, "sept": 9, "september": 9,
     "oct": 10, "okt": 10, "oktober": 10, "october": 10,
     "nov": 11, "nop": 11, "november": 11, "nopember": 11,
@@ -224,8 +224,12 @@ INLINE_DURATION_RE = re.compile(
 
 def _parse_date(raw: str, *, is_end: bool, today: date) -> Optional[Tuple[int, int]]:
     raw = fix_month_typos(raw.strip()).lower().rstrip(".")
+    raw = re.sub(r"\s*,\s*", " ", raw).strip()  # "April, 2023" dan "September,2021"
     if re.fullmatch(_PRESENT, raw, re.IGNORECASE):
         return today.year, today.month
+    match = re.fullmatch(rf"(\d{{4}})\s+({_MONTH_RE})\.?", raw)  # "2024 Mei"
+    if match:
+        return int(match.group(1)), MONTHS[match.group(2)]
     match = re.fullmatch(rf"({_MONTH_RE})\.?\s+(\d{{4}})", raw)
     if match:
         return int(match.group(2)), MONTHS[match.group(1)]
@@ -242,6 +246,12 @@ def months_between(start: str, end: str, today: Optional[date] = None) -> Option
     today = today or date.today()
     s = _parse_date(start, is_end=False, today=today)
     e = _parse_date(end, is_end=True, today=today)
+    # "2024 MEI - JUNI": bulan akhir tanpa tahun mengikuti tahun mulai (atau tahun berikutnya)
+    if s and e is None:
+        month_only = re.fullmatch(rf"({_MONTH_RE})\.?", fix_month_typos(end.strip()).lower().strip(" ."))
+        if month_only:
+            month = MONTHS[month_only.group(1)]
+            e = (s[0] + (1 if month < s[1] else 0), month)
     if not s or not e:
         return None
     months = (e[0] - s[0]) * 12 + (e[1] - s[1]) + 1

@@ -393,3 +393,19 @@ def test_experience_formats_from_real_cvs():
     assert ("Senior Web Developer", "Contoh Niaga CV") in got
     assert ("Quality Assurance Engineer", "PT Wahana Contoh") in got
     assert any(title == "Backend Developer" or company.startswith("PT. Contoh Teknologi") for title, company in got)
+
+
+@pytest.mark.parametrize(
+    "start, end, months",
+    [
+        ("April, 2023", "April, 2024", 13),
+        ("September,2021", "September,2022", 13),
+        ("2024 MEI", "JUNI", 2),
+        ("2024 AGUST", "NOV", 4),
+        ("2023 NOV", "FEB", 4),
+    ],
+)
+def test_date_forms_copied_by_the_model_give_a_duration(start, end, months):
+    from src.ingestion.cv_parser import months_between
+
+    assert months_between(start, end, today=date(2026, 11, 19)) == months
