@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScoreRing } from '../ui/motion';
 import { prefersReducedMotion } from '../../utils/motion';
 import {
@@ -31,6 +31,7 @@ import { CampusInput } from '../ui/CampusInput';
 
 interface ApplicantDigitalFormProps {
   initialData: CandidateDigitalForm;
+  onDraftChange?: (form: CandidateDigitalForm) => void;
   vacancy: JobPositionRequirement;
   allVacancies: JobPositionRequirement[];
   onSubmitSingle: (form: CandidateDigitalForm) => Promise<void>;
@@ -57,6 +58,7 @@ const LANGUAGE_TYPE_OPTIONS: Option[] = [
 
 export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
   initialData,
+  onDraftChange,
   vacancy,
   allVacancies,
   onSubmitSingle,
@@ -66,6 +68,10 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
 }) => {
   const [form, setForm] = useState<CandidateDigitalForm>(initialData);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    onDraftChange?.(form);
+  }, [form, onDraftChange]);
 
   const isProgram = Boolean(vacancy.is_program_vacancy);
   // Rule Bagian 7: kandidat dinilai terhadap semua opsi posisi program dan
@@ -374,11 +380,11 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
                   onClick={jumpTo(id)}
                   className="flex items-center justify-between gap-2 min-h-[44px] px-3.5 rounded-xl text-[15px] text-slate-700 hover:bg-slate-50 hover:text-slate-900 no-underline"
                 >
-                  <span>{text}</span>
+                  <span className="min-w-0">{text}</span>
                   {empty > 0 ? (
-                    <span className="text-xs font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">{empty} kosong</span>
+                    <span className="flex-shrink-0 whitespace-nowrap text-xs font-bold text-amber-800 bg-amber-100 px-2.5 py-1 rounded-full">{empty} kosong</span>
                   ) : (
-                    <Check role="img" aria-label="lengkap" className="w-4 h-4 text-emerald-600" strokeWidth={2.6} />
+                    <Check role="img" aria-label="lengkap" className="w-4 h-4 flex-shrink-0 text-emerald-600" strokeWidth={2.6} />
                   )}
                 </a>
               );

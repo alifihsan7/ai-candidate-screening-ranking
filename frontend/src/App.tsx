@@ -34,6 +34,7 @@ import { HrLeaderboardFilter } from './components/hr/HrLeaderboardFilter';
 import { LeaderboardTable } from './components/hr/LeaderboardTable';
 import { CandidateDetailPage } from './components/hr/CandidateDetailPage';
 import { VacancyDetail } from './components/applicant/VacancyDetail';
+import { saveDraft, loadDraft, clearDraft } from './utils/draftStorage';
 import { Briefcase, CheckCircle2, AlertCircle, ArrowLeft, ArrowRight } from 'lucide-react';
 
 // Setiap portal punya alamat sendiri; pintu masuk ke keduanya hanya di halaman depan.
@@ -44,6 +45,14 @@ const PORTAL_PATHS: Record<Portal, string> = {
   admin: '/recruiter/lowongan',
   candidate: '/recruiter/kandidat',
 };
+
+// Tampilan di dalam portal yang juga punya alamat sendiri, supaya refresh tetap di halaman yang sama.
+const MINE_PATH = `${PORTAL_PATHS.applicant}/lamaran-saya`;
+const CAMPUS_PATH = `${PORTAL_PATHS.admin}/kampus`;
+
+const currentPath = () => window.location.pathname.replace(/\/+$/, '') || '/';
+const applicantViewFromLocation = (): 'apply' | 'mine' => (currentPath() === MINE_PATH ? 'mine' : 'apply');
+const adminTabFromLocation = (): 'lowongan' | 'kampus' => (currentPath() === CAMPUS_PATH ? 'kampus' : 'lowongan');
 
 const CANDIDATE_PREFIX = `${PORTAL_PATHS.candidate}/`;
 const VACANCY_PREFIX = `${PORTAL_PATHS.applicant}/lowongan/`;
@@ -68,10 +77,10 @@ function portalFromLocation(): Portal {
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
   if (candidateIdFromLocation()) return 'candidate';
   if (vacancyIdFromLocation()) return 'applicant';
-  if (path === PORTAL_PATHS.admin) return 'admin';
+  if (path === PORTAL_PATHS.admin || path === CAMPUS_PATH) return 'admin';
   if (path === PORTAL_PATHS.hr) return 'hr';
   // Tautan lama dari portal rekrutmen (/?vacancy=<ID>) tetap membuka portal pelamar
-  if (path === PORTAL_PATHS.applicant || new URLSearchParams(window.location.search).has('vacancy')) return 'applicant';
+  if (path === PORTAL_PATHS.applicant || path === MINE_PATH || new URLSearchParams(window.location.search).has('vacancy')) return 'applicant';
   return 'home';
 }
 
@@ -84,6 +93,9 @@ export function App() {
   // Detail lowongan punya alamat sendiri: /lamar/lowongan/<id>
   const [detailVacancyId, setDetailVacancyId] = useState<string | null>(vacancyIdFromLocation);
 
+  const [applicantView, setApplicantView] = useState<'apply' | 'mine'>(applicantViewFromLocation);
+  const [adminTab, setAdminTab] = useState<'lowongan' | 'kampus'>(adminTabFromLocation);
+
   const navigate = useCallback((portal: Portal, id?: string) => {
     const target =
       portal === 'candidate' && id
@@ -94,10 +106,28 @@ export function App() {
     setActivePortal(portal);
     setCandidateId(portal === 'candidate' && id ? id : null);
     setDetailVacancyId(portal === 'applicant' && id ? id : null);
+    if (portal === 'applicant') setApplicantView('apply');
+    if (portal === 'admin') setAdminTab('lowongan');
     if (window.location.pathname !== target) {
       window.history.pushState(null, '', target);
       window.scrollTo(0, 0);
     }
+  }, []);
+
+  const changeApplicantView = useCallback((view: 'apply' | 'mine') => {
+    setApplicantView(view);
+    setDetailVacancyId(null);
+    const target = view === 'mine' ? MINE_PATH : PORTAL_PATHS.applicant;
+    if (currentPath() !== target) {
+      window.history.pushState(null, '', target);
+      window.scrollTo(0, 0);
+    }
+  }, []);
+
+  const changeAdminTab = useCallback((tab: 'lowongan' | 'kampus') => {
+    setAdminTab(tab);
+    const target = tab === 'kampus' ? CAMPUS_PATH : PORTAL_PATHS.admin;
+    if (currentPath() !== target) window.history.pushState(null, '', target);
   }, []);
 
   // Tombol kembali/maju browser
@@ -106,13 +136,13 @@ export function App() {
       setActivePortal(portalFromLocation());
       setCandidateId(candidateIdFromLocation());
       setDetailVacancyId(vacancyIdFromLocation());
+      setApplicantView(applicantViewFromLocation());
+      setAdminTab(adminTabFromLocation());
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
   const [applicantUser, setApplicantUser] = useState<ApplicantUser | null>(null);
-  const [applicantView, setApplicantView] = useState<'apply' | 'mine'>('apply');
-  const [adminTab, setAdminTab] = useState<'lowongan' | 'kampus'>('lowongan');
   const [applicantStep, setApplicantStep] = useState<
     'select-vacancy' | 'extract-cv' | 'digital-form'
   >('select-vacancy');
@@ -146,9 +176,21 @@ export function App() {
     setTimeout(() => setToast(null), 3500);
   };
 
+  // Isian formulir yang belum terkirim dipulihkan setelah refresh, hanya untuk pelamar yang sama
+  const restoreDraft = (user: ApplicantUser) => {
+    if (currentPath() !== PORTAL_PATHS.applicant) return;
+    const draft = loadDraft(user.display_name);
+    if (!draft) return;
+    setDraftForm(draft.form);
+    setSelectedVacancyId(draft.vacancy_id);
+    setOpenedFromPortal(draft.opened_from_portal);
+    setApplicantStep('digital-form');
+  };
+
   useEffect(() => {
     const loadInitialData = async () => {
       setIsLoadingVacancies(true);
+      let applicant: ApplicantUser | null = null;
       try {
         const [vacResult, me] = await Promise.all([
           fetchVacancies().then(
@@ -156,7 +198,13 @@ export function App() {
             (err: unknown) => ({ list: [], error: err instanceof Error ? err.message : 'Lowongan gagal dimuat.' })
           ),
           fetchMe(),
-          fetchApplicantMe().then(setApplicantUser, () => undefined),
+          fetchApplicantMe().then(
+            (user) => {
+              applicant = user;
+              setApplicantUser(user);
+            },
+            () => undefined
+          ),
         ]);
         const vacList = vacResult.list;
         setVacancies(vacList);
@@ -174,6 +222,7 @@ export function App() {
         } else if (vacList.length > 0) {
           setSelectedVacancyId(vacList[0].vacancy_id);
         }
+        if (applicant) restoreDraft(applicant);
         if (me) {
           setHrUser(me);
           setDossiers(await fetchDossiers());
@@ -205,6 +254,13 @@ export function App() {
       }
     );
   }, [vacancies, selectedVacancyId]);
+
+  const handleDraftChange = useCallback(
+    (form: CandidateDigitalForm) => {
+      if (applicantUser) saveDraft({ owner: applicantUser.display_name, vacancy_id: selectedVacancyId, opened_from_portal: openedFromPortal, form });
+    },
+    [applicantUser, selectedVacancyId, openedFromPortal]
+  );
 
   const handleCvExtracted = (extractedForm: CandidateDigitalForm) => {
     setDraftForm(extractedForm);
@@ -245,9 +301,10 @@ export function App() {
 
   // Setelah lamaran terkirim: kosongkan formulir dan tampilkan "Lamaran Saya"
   const finishApplication = () => {
+    clearDraft();
     setDraftForm(null);
     setApplicantStep(openedFromPortal ? 'extract-cv' : 'select-vacancy');
-    setApplicantView('mine');
+    changeApplicantView('mine');
   };
 
   const handleSubmitSingle = async (formData: CandidateDigitalForm) => {
@@ -303,15 +360,18 @@ export function App() {
 
   const handleApplicantSignedIn = (user: ApplicantUser) => {
     setApplicantUser(user);
-    setApplicantView('apply');
+    // Masuk dari alamat Lamaran Saya tetap membuka Lamaran Saya
+    if (currentPath() !== MINE_PATH) changeApplicantView('apply');
+    restoreDraft(user);
     showToast('Anda sudah masuk.');
   };
 
   const handleApplicantLogout = async () => {
     await logoutApplicant();
     setApplicantUser(null);
-    setApplicantView('apply');
+    changeApplicantView('apply');
     // Isian formulir berisi data pribadi; jangan tertinggal untuk orang berikutnya di perangkat yang sama
+    clearDraft();
     setDraftForm(null);
     setApplicantStep(openedFromPortal ? 'extract-cv' : 'select-vacancy');
   };
@@ -389,13 +449,9 @@ export function App() {
       applicantUser={applicantUser}
       onApplicantLogout={handleApplicantLogout}
       applicantView={applicantView}
-      onChangeApplicantView={(view) => {
-        setApplicantView(view);
-        if (detailVacancyId) navigate('applicant');
-      }}
+      onChangeApplicantView={changeApplicantView}
       onSelectPortal={(portal) => {
         navigate(portal);
-        if (portal === 'applicant') setApplicantView('apply');
         if (portal === 'hr' && hrUser) refreshDossiers();
       }}
       dossierCount={dossiers.length}
@@ -488,7 +544,7 @@ export function App() {
     if (applicantView === 'mine') {
       return bandPage(
         heroTitle('Lamaran Saya', 'Tahap lamaran diubah oleh Recruiter, jadi bisa berubah sewaktu-waktu.'),
-        <MyApplications onSessionExpired={handleApplicantSessionExpired} onApply={() => setApplicantView('apply')} />
+        <MyApplications onSessionExpired={handleApplicantSessionExpired} onApply={() => changeApplicantView('apply')} />
       );
     }
     if (detailVacancyId) {
@@ -605,6 +661,7 @@ export function App() {
         </div>,
         <ApplicantDigitalForm
           initialData={draftForm}
+          onDraftChange={handleDraftChange}
           vacancy={activeVacancy}
           allVacancies={vacancies}
           onSubmitSingle={handleSubmitSingle}
@@ -656,7 +713,7 @@ export function App() {
               type="button"
               role="tab"
               aria-selected={adminTab === tab}
-              onClick={() => setAdminTab(tab)}
+              onClick={() => changeAdminTab(tab)}
               className="flex-1 sm:flex-none"
             >
               {tab === 'lowongan' ? 'Lowongan' : 'Daftar Kampus'}
