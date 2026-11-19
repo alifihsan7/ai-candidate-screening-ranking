@@ -409,3 +409,16 @@ def test_date_forms_copied_by_the_model_give_a_duration(start, end, months):
     from src.ingestion.cv_parser import months_between
 
     assert months_between(start, end, today=date(2026, 11, 19)) == months
+
+
+@pytest.mark.parametrize("start,end", [("2020", "2021"), ("2020", "Jun 2021"), ("Sep 2020", "2021"), ("2016", "Present")])
+def test_year_only_period_does_not_invent_months(start, end):
+    from src.ingestion.cv_parser import months_between
+
+    assert months_between(start, end, date(2026, 11, 19)) is None
+
+
+def test_role_labels_are_not_skills_in_code_parser():
+    from src.ingestion.cv_parser import parse_skill_items
+
+    assert parse_skill_items("Lecturer, Developer, Researcher, Quality Engineer, SQL, Leadership") == ["SQL", "Leadership"]

@@ -75,7 +75,7 @@ Satu permintaan Jev per lamaran. `state` berisi data formulir yang lolos gerbang
 | `skor_pengalaman` | `score`, 5 level | Relevansi bidang, lingkup, durasi, kedalaman. Untuk fresh graduate pada posisi junior: potensi dan proyek relevan. Status fresh graduate diambil dari centang di formulir (`lulusan_baru`) |
 | `skor_pendidikan` | `score`, 5 level | Jenjang dan IPK terhadap syarat minimum, relevansi jurusan, dan tier kampus bila berlaku |
 | `skor_preferensi` | `score`, 5 level | Gaji terhadap rentang, domisili terhadap lokasi dan model kerja, kesiapan ditempatkan |
-| `skor_akhir` | `score`, 10 level | Kecocokan keseluruhan; bobot empat kriteria disebut sebagai pedoman |
+| `skor_akhir` | `score`, 5 level | Kecocokan keseluruhan; bobot empat kriteria disebut sebagai pedoman |
 | `tier_kampus` | `choice` | Tier 1 / Tier 2 / Tier 3 / di luar daftar. Hanya bila lowongan reguler dan daftar tier diisi |
 | `kompetensi_i`, `kualifikasi_i` | `noul` | Apakah kandidat menguasai/memenuhi butir itu; dasar kelebihan dan kekurangan |
 
@@ -89,7 +89,7 @@ Hasil:
 ## 5. Penilaian lowongan program (multi-posisi)
 
 - Opsi posisi satu program ditandai dengan `program_id` yang sama, dalam urutan konfigurasi.
-- Kandidat dinilai terhadap semua opsi sekaligus: satu permintaan Jev per opsi, dijalankan paralel. Pertanyaan: `skor_posisi` (`score`, 10 level), `faktor_terkuat` dan `faktor_terlemah` (`choice`), memakai ringkasan persyaratan (pendidikan, IPK, kompetensi kunci, kualifikasi, jurusan), tanpa bobot kriteria. Tier kampus tidak dipakai dan nama kampus tidak dikirim.
+- Kandidat dinilai terhadap semua opsi sekaligus: satu permintaan Jev per opsi, dijalankan paralel. Pertanyaan: `skor_posisi` (`score`, 5 level), `faktor_terkuat` dan `faktor_terlemah` (`choice`), memakai ringkasan persyaratan (pendidikan, IPK, kompetensi kunci, kualifikasi, jurusan), tanpa bobot kriteria. Tier kampus tidak dipakai dan nama kampus tidak dikirim.
 - Kandidat memilih prioritas: skor utama = skor prioritas pertama. Bila hanya satu pilihan, prioritas 2 ditetapkan sistem dari skor tertinggi berikutnya.
 - Kandidat tidak memilih: dua skor tertinggi menjadi prioritas 1 dan 2. Seri diputus urutan konfigurasi. Penetapan sistem ditandai di dossier.
 - Opsi yang tidak mendapat penilaian dari Jev (permintaan gagal atau jawaban tidak lengkap) mendapat round(0,85 × skor utama), ditandai fallback.
@@ -183,3 +183,23 @@ K-01 sampai K-05 dari PRD sebelumnya ditutup: semuanya mengikuti aturan.
 | Ekstraksi CV dengan AI generatif, cek nilai harus ada di CV, cadangan pembaca kode | Selesai (diuji dengan respons tiruan dan dicoba ke Gemini 3.8 Flash dengan CV sintetis) |
 | Ringkasan, kelebihan, kekurangan ditulis AI generatif dengan pengecekan dan cadangan kalimat kode | Selesai (diuji dengan respons tiruan dan dicoba ke Gemini 3.8 Flash dengan data sintetis) |
 | Kelola akun HR/admin lewat web | Belum (masih lewat terminal) |
+
+## 12. Perbaikan lokal 19 November 2026 setelah penelusuran skor
+
+Belum di-deploy. Atas instruksi pemilik untuk melanjutkan perbaikan otomatis: rubrik `rule-v8` menyamakan lima label skor keseluruhan dan subskor agar jangkar semantiknya konsisten; skor akhir tetap keputusan Jev sesuai Rule 2.5. Ini kalibrasi rubrik, bukan rumus atau penambahan poin. Konteks pengalaman kini menyertakan kompetensi dan kualifikasi, dan instruksi bonus/fresh graduate konsisten pada penilaian keseluruhan reguler. Catatan lama tetap dinormalisasi dari legend masing-masing, sehingga angka historis tidak berubah.
+
+Ekstraksi `ekstraksi-cv-v3`: tanggal rinci pekerjaan diutamakan; rentang tahun tanpa bulan tidak diubah menjadi durasi yang tampak pasti. Kandidat melengkapi durasi sebelum submit (validasi tetap). Grounding mencocokkan pasangan tanggal dengan rentang yang tertulis, dengan toleransi nama bulan. Ini belum membuktikan hubungan setiap tanggal dengan pekerjaan pada layout yang terpecah; kandidat tetap memeriksa. Label peran murni disaring dari keahlian pada jalur model dan pembaca kode.
+
+Koreksi pemilik: untuk testing sekarang IPK dan gaji mengikuti `data/Laporan_TIG_Tabel.pdf`. Gaji semua Rp8 juta; IPK mengikuti CV atau asumsi spesifik yang dicatat laporan, bukan otomatis 3,00 untuk semua. Validasi wajib IPK/gaji tidak berubah. Acuan privat 19 CV ada di `cv_uji/acuan_testing_tabel_teman.json`; laporan bukan ekspor formulir lengkap, sehingga persamaan IPK/gaji tidak membuktikan seluruh input sama. Contoh 3585: teman memasukkan satu pendidikan dan satu pengalaman, sistem kita tiga pendidikan dan delapan pengalaman.
+
+Uji sensitivitas skala: `scripts/evaluate_rubric_scale.py` menyiapkan profil sintetis; hanya dengan `--live` profil dikirim ke TypeSafe. Membandingkan label 10 dan 5 level, seluruh instruksi lain memakai rubrik saat ini dan dibuat identik antarvarian. Urutan dibalik setiap pengulangan. Hasil disimpan di `data/rubric_scale_synthetic.json`. Ini bukan perbandingan seluruh rule-v7 versus rule-v8 atau pembuktian akurasi pada 19 kandidat nyata. Tidak menulis database.
+
+Validasi lanjutan: seluruh tes Python **220 lulus, 11 dilewati** (Docling opt-in dan PostgreSQL). Tidak ada perubahan frontend. Uji Jev nyata memakai tiga profil sintetis, dua pengulangan per skala (12 panggilan; model jawaban `jev-1.14.0`; total 27.724 token). Rata-rata skor:
+
+| Profil sintetis | 10 label lama | 5 label baru |
+| --- | ---: | ---: |
+| Backend | 56,72 | 66,12 |
+| Backend + testing | 65,44 | 74,25 |
+| Tidak relevan | 18,84 | 22,75 |
+
+Hanya label skala yang dibedakan; konteks rubrik sama. Urutan ketiga profil tetap. Sampel kecil ini mendukung adanya pengaruh skala, tetapi bukan bukti semua selisih skor 19 CV disebabkan skala. **19 CV nyata belum dinilai ulang**; tabel pembanding sudah dijadikan acuan IPK/gaji, belum menyalin seluruh input teman atau mengubah database production. Tidak ada deploy/restart/build frontend.

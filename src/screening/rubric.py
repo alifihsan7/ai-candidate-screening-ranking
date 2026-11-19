@@ -24,7 +24,7 @@ from src.domain.schemas import JobPositionRequirement, bonus_text, is_duty, scor
 
 from typesafe_sdk import Choice, Noul, Question, Score
 
-RUBRIC_VERSION = "rule-v7"
+RUBRIC_VERSION = "rule-v8"
 
 # Kualifikasi berawalan "Nilai tambah:" adalah bonus, bukan syarat wajib
 BONUS_NOTE = (
@@ -44,19 +44,8 @@ DIMENSION_LEVELS = [
     "Sesuai penuh atau melebihi persyaratan.",
 ]
 
-# 10 level (0-9). Nilai harapan Jev dibagi level tertinggi lalu dikali 100.
-OVERALL_LEVELS = [
-    "Sama sekali tidak cocok.",
-    "Sangat sedikit cocok.",
-    "Sedikit cocok.",
-    "Kurang cocok.",
-    "Agak cocok.",
-    "Cukup cocok.",
-    "Cocok.",
-    "Sangat cocok.",
-    "Hampir sepenuhnya cocok.",
-    "Sepenuhnya cocok.",
-]
+# Skala semantik sama untuk skor keseluruhan dan rincian. Skor tetap jawaban AI.
+OVERALL_LEVELS = list(DIMENSION_LEVELS)
 
 DIMENSIONS = {
     "skor_keahlian": "Keahlian & Kompetensi",
@@ -152,6 +141,9 @@ def _dimension_questions(requirement: JobPositionRequirement, *, with_tier: bool
                 ),
                 "posisi": req["posisi"],
                 "pengalaman_dibutuhkan_bulan": req["pengalaman_dibutuhkan_bulan"],
+                "kompetensi_kunci": req["kompetensi_kunci"],
+                "kualifikasi": req["kualifikasi"],
+                "catatan_bonus": BONUS_NOTE.strip(),
             },
             criteria=DIMENSION_LEVELS,
         ),
@@ -187,6 +179,9 @@ def build_single_questions(requirement: JobPositionRequirement) -> Dict[str, Que
                     "Seberapa cocok kandidat dengan posisi ini secara keseluruhan? Pertimbangkan"
                     " keempat kriteria dengan bobot berikut sebagai pedoman. Persyaratan adalah bahan"
                     " pertimbangan, bukan syarat gugur."
+                    " Untuk fresh graduate pada posisi junior, nilai potensi dan proyek yang relevan."
+                    " Kandidat adalah fresh graduate bila `lulusan_baru` bernilai true."
+                    + BONUS_NOTE
                 ),
                 "bobot_kriteria_persen": {
                     DIMENSIONS["skor_keahlian"]: round(weights.weight_skills * 100),

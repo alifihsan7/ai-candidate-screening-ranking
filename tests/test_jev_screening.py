@@ -514,6 +514,23 @@ def test_normalized_score_scales_to_hundred():
     assert normalized(answer) == pytest.approx(75.0)
 
 
+def test_rubric_uses_consistent_scale_bonus_and_experience_context():
+    from src.screening.rubric import DIMENSION_LEVELS, BONUS_NOTE
+
+    questions = build_single_questions(REQUIREMENT)
+    overall = questions["skor_akhir"].model_dump()
+    experience = questions["skor_pengalaman"].model_dump()
+    assert overall["criteria"] == DIMENSION_LEVELS
+    assert BONUS_NOTE in overall["instructions"]["pertanyaan"]
+    assert experience["instructions"]["kompetensi_kunci"] == REQUIREMENT.key_competencies
+    assert "lulusan_baru" in overall["instructions"]["pertanyaan"]
+    assert build_program_option_questions(OPT_A)["skor_posisi"].model_dump()["criteria"] == DIMENSION_LEVELS
+
+
+def test_historical_ten_level_answer_still_normalizes_the_same():
+    assert normalized({"score": 3.45, "legend": {str(i): str(i) for i in range(10)}}) == pytest.approx(38.3333333)
+
+
 # API (penilaian selalu Jev)
 
 def test_api_jev_engine_returns_pending_then_scores_in_background(monkeypatch):

@@ -29,6 +29,7 @@ Status di branch `redesign-ui` (commit terakhir fitur: `c009bad`), sudah ter-pus
 - **K-06**: izin mengirim data kandidat ke TypeSafe belum diputuskan. Penilaian selalu memakai Jev (mesin rumus lama sudah dihapus), jadi tidak ada cadangan bila izin ini ditolak. `SCORING_ENGINE` di `.env` tidak dibaca lagi dan boleh dihapus.
 - **K-10**: penyedia AI generatif dan izin datanya belum diputuskan.
 - **Pengecualian uji, 19 November 2026**: atas keputusan pemilik, 19 CV pelamar nyata di `cv_uji/` (tidak di-commit) dikirim ke Gemini lewat 9router untuk mengukur mutu ekstraksi (`scripts/cv_eval_ai.py`), menyimpang dari aturan "uji ke layanan luar hanya dengan data sintetis". Yang dikirim sama seperti production: teks tersaring tanpa nama, kontak, alamat, usia, dan baris data terlarang. Hasil (kode → Gemini, total 19 CV): pengalaman 70 → 101, pengalaman tanpa perusahaan 27 → 2, pengalaman beruraian 50 → 91, proyek 0 → 55; pendidikan lengkap sama. Satu CV gagal sementara di percobaan pertama (berhasil saat diulang). Uji dengan data asli berikutnya tetap butuh keputusan pemilik.
+- **Uji UI production, 19 November 2026**: atas keputusan pemilik, 19 CV nyata yang sama dikirim lewat UI production ke lowongan `VAC-FF6802` dengan satu akun pelamar milik pemilik (formulir dinilai Jev/TypeSafe dan ditulis ringkasannya oleh Gemini; pengecualian K-06 untuk uji ini saja). Laporan di `cv_uji/Laporan_Uji_19CV_TIG.pdf` (tidak di-commit). Backup database sebelum uji: `cv_uji/backup_produksi_20261119_141645.dump`. Atas keputusan pemilik, 19 lamaran uji tetap disimpan di production (berisi nama dan kontak asli dari CV, terenkripsi); semua kandidat lain dihapus (5 lamaran lama lowongan itu, percobaan pertama CV 3531, dan 4 kandidat uji lama di Backend Developer dan Business Analyst, beserta penilaian, riwayat tahap, dan log aksesnya), sehingga production hanya berisi 19 kandidat uji (backup: `cv_uji/backup_produksi_20261119_144732_sebelum_hapus6.dump`).
 - **Akun pelamar**: nama di tabel `applicants` disimpan tanpa enkripsi (email hanya sidik HMAC, sandi di-hash). Sengaja dibiarkan dulu; enkripsi dengan `PII_ENCRYPTION_KEY` dikerjakan bersama cadangan database. Akun belum punya reset sandi, hapus akun, atau masa simpan.
 
 ## Sisa pekerjaan
@@ -53,3 +54,22 @@ Pekerjaan lama:
 | Cadangan database, masa simpan data, kelola akun lewat web | Ya |
 | Tinjau teks persetujuan pelamar (`frontend/src/utils/consent.ts`, versi 2026-11-18.2). Teks ini draf, belum diperiksa tim hukum; bila diubah, naikkan versinya di situ dan di `CONSENT_VERSION` (`src/applicants/routes.py`) | Ya |
 | E2E belum bisa dijalankan ulang di database yang sama (data tes bentrok) | Tidak |
+
+## Lanjutan Codex — 19 November 2026 (perubahan lokal, belum deploy)
+
+- Penelusuran 3553/3585 disimpan privat di `cv_uji/TELUSUR_SKOR_3553_3585.md`. Rekonstruksi masukan cocok dengan sidik kedua catatan Jev. Bukti backend 3553 masuk; perbedaan utama pada penilaian keahlian/akhir. Pada 3585 beberapa durasi membesar karena memakai rentang tahun.
+- PDF pembanding tersedia di `data/Laporan_TIG_Tabel.pdf`: gaji Rp8 juta semua; IPK sesuai CV atau asumsi per entri. Pemilik meminta nilai uji itu dipertahankan; validasi formulir IPK/gaji tidak diubah. Acuan privat 19 CV di `cv_uji/acuan_testing_tabel_teman.json`.
+- Formulir kedua sistem berbeda walau syarat sama: 3585 pada laporan teman hanya satu pendidikan/satu pengalaman dan domisili Bantul; sistem kita tiga/delapan dan Bandung. Jangan menyimpulkan mutu model dari skor total saja.
+- Perubahan lokal: ekstraksi v3 mengutamakan tanggal rinci, menolak bulan karangan, tidak menganggap tahun saja sebagai Januari/Desember; kandidat melengkapi durasi kosong. Filter label peran murni dari skills di kedua jalur parser.
+- Rubrik rule-v8: 5 label yang sama untuk akhir/subskor/opsi program, bonus dan fresh graduate eksplisit pada skor akhir, konteks pengalaman memuat kompetensi/kualifikasi. Skor tetap Jev, data dan skor lama tidak ditimpa.
+- Uji sensitivitas skala sintetis disiapkan di `scripts/evaluate_rubric_scale.py`; tidak membaca CV atau database. Hasil privat lokal di `data/rubric_scale_synthetic.json`.
+
+Validasi lanjutan: seluruh tes Python **220 lulus, 11 dilewati** (Docling opt-in dan PostgreSQL). Tidak ada perubahan frontend. Uji Jev nyata memakai tiga profil sintetis, dua pengulangan per skala (12 panggilan; model jawaban `jev-1.14.0`; total 27.724 token). Rata-rata skor:
+
+| Profil sintetis | 10 label lama | 5 label baru |
+| --- | ---: | ---: |
+| Backend | 56,72 | 66,12 |
+| Backend + testing | 65,44 | 74,25 |
+| Tidak relevan | 18,84 | 22,75 |
+
+Hanya label skala yang dibedakan; konteks rubrik sama. Urutan ketiga profil tetap. Sampel kecil ini mendukung adanya pengaruh skala, tetapi bukan bukti semua selisih skor 19 CV disebabkan skala. **19 CV nyata belum dinilai ulang**; tabel pembanding sudah dijadikan acuan IPK/gaji, belum menyalin seluruh input teman atau mengubah database production. Tidak ada deploy/restart/build frontend.

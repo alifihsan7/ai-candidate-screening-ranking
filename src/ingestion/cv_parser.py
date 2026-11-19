@@ -243,6 +243,10 @@ def _parse_date(raw: str, *, is_end: bool, today: date) -> Optional[Tuple[int, i
 
 
 def months_between(start: str, end: str, today: Optional[date] = None) -> Optional[int]:
+    # Tahun tanpa bulan tidak membuktikan Januari/Desember. Kandidat melengkapi
+    # durasi sendiri bila CV hanya memberikan rentang tahun.
+    if re.fullmatch(r"\s*\d{4}\s*", start) or re.fullmatch(r"\s*\d{4}\s*", end):
+        return None
     today = today or date.today()
     s = _parse_date(start, is_end=False, today=today)
     e = _parse_date(end, is_end=True, today=today)
@@ -692,6 +696,13 @@ _SKILL_ADDRESS_RE = re.compile(
 )
 _DANGLING_WORDS = {"and", "or", "dan", "atau", "of", "for", "with", "to", "in", "the", "a", "an", "yang", "untuk", "dengan"}
 
+# Label peran yang sering ikut terbaca dari kolom Expertise, bukan kemampuan.
+_ROLE_ONLY = {"lecturer", "developer", "researcher", "quality engineer", "dosen", "peneliti"}
+
+
+def is_skill_item(value: str) -> bool:
+    return value.strip().casefold() not in _ROLE_ONLY
+
 
 def parse_skill_items(section_text: str) -> List[str]:
     items: List[str] = []
@@ -720,6 +731,6 @@ def parse_skill_items(section_text: str) -> List[str]:
             continue
         for part in parts:
             part = part.strip(" .-")
-            if 1 <= len(part.split()) <= 5 and 1 < len(part) <= 40:
+            if 1 <= len(part.split()) <= 5 and 1 < len(part) <= 40 and is_skill_item(part):
                 items.append(part)
     return items

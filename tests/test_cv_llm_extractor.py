@@ -199,6 +199,39 @@ def test_typos_and_ocr_noise_are_tolerated_but_not_new_words():
     assert out["skills"] == ["Power-BI"]
 
 
+def test_year_only_duration_stays_unknown_and_detailed_dates_are_used():
+    state = build_cv_text_state({"pengalaman": (
+        "Backend Developer PT Contoh Teknologi 2020 - 2021\n"
+        "Backend Developer PT Contoh Teknologi Sep 2020 - Jun 2021\nMembangun API"
+    )})
+    entry = {"perusahaan": "PT Contoh Teknologi", "jabatan": "Backend Developer",
+             "mulai": "2020", "selesai": "2021", "uraian": "Membangun API"}
+    assert grounded_sections({"pengalaman": [entry]}, state, TODAY)["experiences"][0]["duration_months"] is None
+    entry.update(mulai="Sep 2020", selesai="Jun 2021")
+    assert grounded_sections({"pengalaman": [entry]}, state, TODAY)["experiences"][0]["duration_months"] == 10
+    # Tahunnya ada di CV, tetapi bulan karangan tidak boleh lolos grounding.
+    entry.update(mulai="Jan 2020", selesai="Dec 2021")
+    assert grounded_sections({"pengalaman": [entry]}, state, TODAY)["experiences"][0]["duration_months"] is None
+
+
+def test_year_first_range_with_month_only_end_is_supported_but_invented_pairs_are_not():
+    state = build_cv_text_state({"pengalaman": "2024 MEI - JUNI Dinas Pariwisata | Data Science\n2024 AGUST - NOV Telkom Bandung"})
+    entry = {"perusahaan": "Dinas Pariwisata", "jabatan": "Data Science", "mulai": "2024 MEI", "selesai": "JUNI", "uraian": ""}
+    assert grounded_sections({"pengalaman": [entry]}, state, TODAY)["experiences"][0]["duration_months"] == 2
+    entry.update(mulai="2024 AGUST", selesai="NOV")
+    assert grounded_sections({"pengalaman": [entry]}, state, TODAY)["experiences"][0]["duration_months"] == 4
+    # Bulan akhir yang tidak bersebelahan dengan bulan mulai di CV tidak boleh lolos
+    entry.update(mulai="2024 MEI", selesai="NOV")
+    assert grounded_sections({"pengalaman": [entry]}, state, TODAY)["experiences"][0]["duration_months"] is None
+
+
+def test_role_labels_are_removed_without_discarding_technical_or_soft_skills():
+    state = build_cv_text_state({"keahlian": "Lecturer, Developer, Researcher, Quality Engineer, Python, Communication"})
+    out = grounded_sections({"keahlian": ["Lecturer", "Developer", "Researcher", "Quality Engineer", "Python", "Communication"]}, state)
+    assert out["skills"] == ["Python", "Communication"]
+    assert grounded_sections({"keahlian": ["Lecturer"]}, state)["skills"] == []
+
+
 def test_model_sections_are_not_mixed_with_code_parser_output():
     from src.ingestion.llm_extractor import merge_into_draft
 

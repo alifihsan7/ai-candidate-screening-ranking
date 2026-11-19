@@ -69,6 +69,9 @@ def test_sanitize_and_isolate_pii_strict_quarantine():
     # Kolom yang tidak ada di CV dilengkapi kandidat sebelum submit
     draft["preference"]["expected_salary"] = 12_000_000.0
     draft["preference"]["current_domicile"] = "Bandung"
+    # Rentang tahun saja tidak membuktikan bulan; kandidat melengkapi durasi.
+    assert draft["experiences"][0]["duration_months"] is None
+    draft["experiences"][0]["duration_months"] = 36
 
     quarantined, clean_submission = sanitize_and_isolate_pii(draft)
 

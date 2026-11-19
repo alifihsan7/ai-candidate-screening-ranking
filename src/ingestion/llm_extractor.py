@@ -36,13 +36,13 @@ from typing import Any, Dict, List, Optional
 import httpx
 
 from src.domain.schemas import EducationLevel, LanguageTestType
-from src.ingestion.cv_parser import _nice_case, months_between
+from src.ingestion.cv_parser import DATE_RANGE_RE, _nice_case, _parse_date, fix_month_typos, is_skill_item, months_between
 from src.screening.genai_client import CircuitBreaker, GenAiClient, GenAiError, GenAiSettings
 from src.screening.pii_gate import JevState, build_cv_text_state
 
 logger = logging.getLogger(__name__)
 
-PROMPT_VERSION = "ekstraksi-cv-v2"
+PROMPT_VERSION = "ekstraksi-cv-v3"
 EXTRACT_TIMEOUT_SECONDS = 30.0
 
 # Nama bagian dari `split_sections` -> kunci potongan teks yang dikirim
@@ -71,6 +71,8 @@ Aturan:
 5. "uraian" disalin dari SEMUA teks tanggung jawab dan pencapaian pekerjaan itu (paragraf pengantar dan setiap butir), tanpa nomor butir; gabungkan dengan "; ".
 6. "jenjang" pilih salah satu: {", ".join(DEGREE_VALUES)}, atau "" bila tidak jelas. Sarjana/Bachelor = D4/S1, Diploma 3/Ahli Madya = D3, Master/Magister = S2.
 7. "jenis_tes" pilih salah satu: {", ".join(LANGUAGE_VALUES)}.
+8. Bila pekerjaan disebut di ringkasan dan detail, utamakan tanggal dengan bulan pada detail pekerjaan yang sama. Jangan memasangkan tanggal pekerjaan lain atau menjumlahkan pekerjaan yang tumpang tindih. Bila pasangan tanggal tidak jelas, isi null; jangan mengarang bulan dari tahun saja.
+9. "keahlian" berisi kemampuan, teknologi, atau alat. Label peran saja (Lecturer, Developer, Researcher, Quality Engineer) bukan keahlian. Pertahankan kemampuan seperti komunikasi dan kepemimpinan bila tertulis.
 
 Balas hanya JSON tanpa teks lain:
 {{"pendidikan": [{{"kampus": "", "jenjang": "", "jurusan": "", "ipk": null, "tahun_lulus": null}}],
@@ -199,6 +201,23 @@ class Grounding:
             self._reject(field)
             return None
         months = months_between(start.strip(), end.strip(), today)
+        # Tahun yang benar saja tidak membuktikan bulan atau pasangan tanggal.
+        # Izinkan padanan nama bulan (Jan/Januari), tetapi rentangnya harus ada.
+        source = fix_month_typos(self.source)
+        source = re.sub(r"(?<=[A-Za-z]),\s*(?=\d{4})", " ", source)
+        pair = (_parse_date(start, is_end=False, today=today), _parse_date(end, is_end=True, today=today))
+        supported = any(
+            months_between(m['start'], m['end'], today) is not None
+            and (_parse_date(m['start'], is_end=False, today=today),
+             _parse_date(m['end'], is_end=True, today=today)) == pair
+            for m in DATE_RANGE_RE.finditer(source)
+        )
+        # "2024 MEI - JUNI": tahun di depan dan bulan akhir tanpa tahun tidak dikenali pola rentang;
+        # diterima bila pasangan tanggal yang disalin model bersebelahan persis di teks CV.
+        if not supported and f" {_norm(start)} {_norm(end)} " in self.norm:
+            supported = True
+        if not supported:
+            months = None
         if months is None:
             self._reject(field)
         return months
@@ -268,10 +287,10 @@ def grounded_sections(
     seen = set()
     for value in raw.get("keahlian") or []:
         skill = g.text(value, "keahlian")
-        if skill and len(skill) <= 60 and skill.lower() not in seen:
+        if skill and is_skill_item(skill) and len(skill) <= 60 and skill.lower() not in seen:
             seen.add(skill.lower())
             skills.append(skill)
-    if skills:
+    if "keahlian" in raw:
         out["skills"] = skills[:30]
 
     languages = []
