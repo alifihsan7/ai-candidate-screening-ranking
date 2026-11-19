@@ -199,3 +199,11 @@ def test_social_handle_city_and_stray_words_are_not_skills():
         "- Python\n- ranisintetis\n- linkedin.com\n- Bandung\n- in\n- Docker\n"
     )
     assert _draft(text)["skills"] == ["Python", "Docker"]
+
+
+def test_year_range_in_job_line_is_not_a_phone_so_office_city_is_not_domicile():
+    text = (
+        "Rani Sintetis\nBackend Developer PT Contoh Sintetis 2022 - 2023 Jakarta, Indonesia\n"
+        "QA Engineer PT Contoh Dua 2021 - 2022 Jakarta, Indonesia\n\nKeahlian\nPython, SQL\n"
+    )
+    assert _draft(text)["preference"]["current_domicile"] == ""

@@ -330,8 +330,13 @@ _CITY_RE = re.compile(
     r"(?<![A-Za-z])(" + "|".join(re.escape(c) for c in _CITY_NAMES) + r")(?![A-Za-z])", re.IGNORECASE
 )
 _CANON_CITY = {c.casefold(): c for c in _CITY_NAMES}
+# Telepon seluler Indonesia atau internasional; rentang tahun ("2022 - 2023") bukan telepon
+_PHONE_LIKE = r"(?<![\d/])(?:\+\d{1,3}[\s.-]?\(?\d|\(?\+?62\)?[\s.-]?\d|0\d)[\d\s().-]{7,14}\d(?![\d])"
 _CONTACT_LINE = re.compile(
-    r"@|\+?\d[\d\s().-]{7,}\d|linkedin|github|\b(?:alamat|address|domisili|lokasi|location)\b", re.IGNORECASE
+    r"@|" + _PHONE_LIKE + r"|linkedin|github|\b(?:alamat|address|domisili|lokasi|location)\b", re.IGNORECASE
+)
+_DATE_RANGE_LINE = re.compile(
+    r"(?:19|20)\d{2}\s*[-–—]\s*(?:(?:19|20)\d{2}|present|now|sekarang|saat\s+ini|current)\b", re.IGNORECASE
 )
 _HEADER_LINES = 20
 
@@ -363,7 +368,7 @@ def _header_city(text: str) -> str:
             contact_zone.update(range(n + 1, n + 8))
     cities = {}
     for n, line in enumerate(lines):
-        if len(line) > 160 or not _CITY_RE.search(line):
+        if len(line) > 160 or not _CITY_RE.search(line) or _DATE_RANGE_LINE.search(line):
             continue
         found = [m.group(1) for m in _CITY_RE.finditer(line)]
         in_header = n < _HEADER_LINES

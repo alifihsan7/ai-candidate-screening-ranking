@@ -563,3 +563,19 @@ def test_skills_equal_to_social_handle_or_city_are_dropped_from_model_answer():
     answer["keahlian"] = ["SQL", "Python", "Power BI", "ranisintetis", "Bandung"]
     assert grounded_sections(answer, state, TODAY)["skills"] == ["SQL", "Python", "Power BI", "ranisintetis"]
     assert grounded_sections(answer, state, TODAY, exclude_skills={"ranisintetis"})["skills"] == ["SQL", "Python", "Power BI"]
+
+
+def test_model_that_labels_standard_test_as_other_is_redirected_to_standard_type():
+    text = CV_TEXT.replace("TOEFL ITP: 553", "TOEFL 487\nIELTS 6.5\nTOEIC 800")
+    from src.ingestion.llm_extractor import SECTION_MAP
+
+    sections = split_sections(text)
+    state = build_cv_text_state({SECTION_MAP[k]: v for k, v in sections.items() if k in SECTION_MAP}, remove_terms=NAME.split())
+    answer = json.loads(json.dumps(GOOD_ANSWER))
+    answer["bahasa"] = [
+        {"jenis_tes": "OTHER", "nama_tes": "TOEFL", "skor": 487, "level": ""},
+        {"jenis_tes": "OTHER", "nama_tes": "IELTS", "skor": 6.5, "level": ""},
+        {"jenis_tes": "OTHER", "nama_tes": "TOEIC", "skor": 800, "level": ""},
+    ]
+    langs = grounded_sections(answer, state, TODAY)["languages"]
+    assert [(x["test_type"], x["score"]) for x in langs] == [("TOEFL_ITP", 487.0), ("IELTS", 6.5), ("TOEIC", 800.0)]

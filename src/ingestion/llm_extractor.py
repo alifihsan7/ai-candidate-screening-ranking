@@ -80,7 +80,7 @@ Aturan:
 4. "mulai" dan "selesai" disalin persis dari teks, misalnya "Jan 2020", "03/2021", "2019", atau "Present".
 5. "uraian" disalin dari SEMUA teks tanggung jawab dan pencapaian pekerjaan itu (paragraf pengantar dan setiap butir), tanpa nomor butir; gabungkan dengan "; ".
 6. "jenjang" pilih salah satu: {", ".join(DEGREE_VALUES)}, atau "" bila tidak jelas. Sarjana/Bachelor = D4/S1, Diploma 3/Ahli Madya = D3, Master/Magister = S2.
-7. "jenis_tes" pilih salah satu: {", ".join(LANGUAGE_VALUES)}, atau {OTHER_LANGUAGE} untuk tes kemampuan bahasa lain yang punya hasil (misalnya JLPT, HSK, DELF). Untuk {OTHER_LANGUAGE}, isi "nama_tes" persis seperti tertulis dan salah satu dari "skor" (angka) atau "level" (huruf atau tingkat seperti "N2", "B2"). Hanya tes kemampuan bahasa yang punya hasil. Pelatihan, kursus tanpa hasil tes, sertifikat teknologi, dan bahasa yang hanya disebut tanpa hasil tes jangan dimasukkan.
+7. "jenis_tes" pilih salah satu: {", ".join(LANGUAGE_VALUES)}, atau {OTHER_LANGUAGE} untuk tes kemampuan bahasa lain yang punya hasil (misalnya JLPT, HSK, DELF). Jangan pakai {OTHER_LANGUAGE} untuk TOEFL, IELTS, atau TOEIC. Untuk {OTHER_LANGUAGE}, isi "nama_tes" persis seperti tertulis dan salah satu dari "skor" (angka) atau "level" (huruf atau tingkat seperti "N2", "B2"). Hanya tes kemampuan bahasa yang punya hasil. Pelatihan, kursus tanpa hasil tes, sertifikat teknologi, dan bahasa yang hanya disebut tanpa hasil tes jangan dimasukkan.
 8. Bila pekerjaan disebut di ringkasan dan detail, utamakan tanggal dengan bulan pada detail pekerjaan yang sama. Jangan memasangkan tanggal pekerjaan lain atau menjumlahkan pekerjaan yang tumpang tindih. Bila pasangan tanggal tidak jelas, isi null; jangan mengarang bulan dari tahun saja.
 9. "keahlian" berisi kemampuan, teknologi, atau alat. Label peran saja (Lecturer, Developer, Researcher, Quality Engineer) bukan keahlian. Pertahankan kemampuan seperti komunikasi dan kepemimpinan bila tertulis.
 
@@ -233,12 +233,37 @@ class Grounding:
         return months
 
 
+def _standard_test(name: str, score: Any) -> Optional[str]:
+    """Jenis baku bila nama sertifikasi sebenarnya TOEFL, IELTS, atau TOEIC."""
+    key = name.casefold()
+    if "ielts" in key:
+        return "IELTS"
+    if "toeic" in key:
+        return "TOEIC"
+    if "toefl" in key:
+        if "ibt" in key:
+            return "TOEFL_IBT"
+        if "itp" in key:
+            return "TOEFL_ITP"
+        try:
+            value = float(str(score).replace(",", "."))
+        except (TypeError, ValueError):
+            return "TOEFL_ITP"
+        return "TOEFL_IBT" if value <= 120 else "TOEFL_ITP"
+    return None
+
+
 def _other_language(item: Dict[str, Any], g: "Grounding") -> Optional[Dict[str, Any]]:
     """Sertifikasi bahasa selain TOEFL/IELTS/TOEIC: nama dan hasilnya wajib tertulis di CV."""
     name = g.text(item.get("nama_tes"), "nama_bahasa")
     if not name or len(name) > 60:
         g._reject("bahasa")
         return None
+    standard = _standard_test(name, item.get("skor"))
+    if standard:
+        # Model salah memilih OTHER untuk tes baku: arahkan ke jenis bakunya, dengan pengecekan yang sama
+        score = g.number(item.get("skor"), low=0.0, high=990.0, field="skor_bahasa")
+        return {"test_type": standard, "score": score} if score is not None else None
     level = g.text(item.get("level"), "level_bahasa")
     if len(level) > LANGUAGE_LEVEL_MAX_CHARS:
         g._reject("level_bahasa")
