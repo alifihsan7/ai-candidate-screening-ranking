@@ -348,7 +348,9 @@ async def extract_with_genai(
     client = GenAiClient(settings.with_timeout(EXTRACT_TIMEOUT_SECONDS), transport, breaker=EXTRACT_BREAKER)
     started = time.monotonic()
     try:
-        raw = await client.chat_json(SYSTEM_PROMPT, json.dumps(state.data, ensure_ascii=False), temperature=0.0)
+        raw = await client.chat_json(
+            SYSTEM_PROMPT, json.dumps(state.data, ensure_ascii=False), temperature=0.0, label="ekstraksi-cv"
+        )
     except GenAiError as exc:
         logger.warning("Ekstraksi CV dengan AI generatif gagal (%.1f dtk): %s", time.monotonic() - started, exc)
         return draft

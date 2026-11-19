@@ -201,7 +201,7 @@ class Narrator:
 
     async def write(self, facts: Dict[str, Any]) -> Narrative:
         try:
-            raw = await self._client.chat_json(SYSTEM_PROMPT, json.dumps(facts, ensure_ascii=False))
+            raw = await self._client.chat_json(SYSTEM_PROMPT, json.dumps(facts, ensure_ascii=False), label="ringkasan")
             narrative = Narrative.model_validate(raw)
         except GenAiError as exc:
             raise NarratorError(str(exc)) from exc

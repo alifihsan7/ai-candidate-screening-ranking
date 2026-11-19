@@ -73,6 +73,9 @@ async def check_draft_with_jev(draft: Dict[str, Any], client: JevClient) -> None
     except JevUnavailableError as exc:
         logger.error("Pengecekan Jev untuk draf CV gagal: %s; penyebab: %s", exc, exc.__cause__)
         return
+    usage = getattr(response, "usage", None)
+    if usage is not None:
+        logger.info("Token Jev pengecekan draf CV: masuk %d, keluar %d", usage.input_tokens, usage.output_tokens)
 
     notes: List[str] = draft.setdefault("autofill_notes", [])
     for i, exp in enumerate(experiences):

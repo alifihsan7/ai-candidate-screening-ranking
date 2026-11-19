@@ -459,3 +459,17 @@ def test_ocr_zero_inside_a_word_still_counts_as_written_in_the_cv():
     out = grounded_sections(raw, state, today=date(2026, 11, 19))
     assert out["experiences"][0]["company_name"].lower().startswith("pt. sample")
     assert out["experiences"][0]["duration_months"] == 7
+
+
+def test_token_usage_is_read_from_plain_and_streamed_responses():
+    from src.screening.genai_client import usage_from_response
+
+    plain = httpx.Response(200, json={"choices": [], "usage": {"prompt_tokens": 120, "completion_tokens": 30}})
+    assert usage_from_response(plain) == (120, 30)
+    sse = httpx.Response(
+        200,
+        text='data: {"choices": [{"delta": {"content": "{}"}}]}\n'
+        'data: {"choices": [], "usage": {"prompt_tokens": 50, "completion_tokens": 7}}\ndata: [DONE]\n',
+    )
+    assert usage_from_response(sse) == (50, 7)
+    assert usage_from_response(httpx.Response(200, json={"choices": []})) is None

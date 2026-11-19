@@ -16,13 +16,34 @@ Fitur mati bila NARRATOR_BASE_URL atau NARRATOR_MODEL kosong.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import time
 from dataclasses import dataclass, replace
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
+
+
+logger = logging.getLogger(__name__)
+
+
+def usage_from_response(response: httpx.Response) -> Optional[Tuple[int, int]]:
+    """(token masuk, token keluar) dari respons biasa atau aliran SSE, bila penyedia mengirimnya."""
+    text = response.text
+    usage: Any = None
+    if text.lstrip().startswith("data:"):
+        for line in text.splitlines():
+            payload = line.strip()[5:].strip() if line.strip().startswith("data:") else ""
+            if payload and payload != "[DONE]":
+                chunk = json.loads(payload)
+                usage = chunk.get("usage") or usage
+    else:
+        usage = response.json().get("usage")
+    if not isinstance(usage, dict):
+        return None
+    return int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0)
 
 
 class GenAiError(RuntimeError):
@@ -122,11 +143,11 @@ class GenAiClient:
         self._transport = transport
         self._breaker = breaker
 
-    async def chat_json(self, system: str, user: str, *, temperature: float = 0.2) -> Dict[str, Any]:
+    async def chat_json(self, system: str, user: str, *, temperature: float = 0.2, label: str = "") -> Dict[str, Any]:
         if self._breaker is not None and self._breaker.is_open():
             raise GenAiError("Penyedia baru saja gagal; dilewati sementara")
         try:
-            result = await self._chat_json(system, user, temperature=temperature)
+            result = await self._chat_json(system, user, temperature=temperature, label=label)
         except GenAiError as exc:
             cause = exc.__cause__
             unavailable = isinstance(cause, (httpx.TimeoutException, httpx.TransportError)) or (
@@ -139,7 +160,7 @@ class GenAiClient:
             self._breaker.reset()
         return result
 
-    async def _chat_json(self, system: str, user: str, *, temperature: float) -> Dict[str, Any]:
+    async def _chat_json(self, system: str, user: str, *, temperature: float, label: str = "") -> Dict[str, Any]:
         headers = {"Content-Type": "application/json"}
         if self.settings.api_key:
             headers["Authorization"] = f"Bearer {self.settings.api_key}"
@@ -160,4 +181,11 @@ class GenAiClient:
             content = content_from_response(response)
         except (httpx.HTTPError, ValueError, KeyError, IndexError) as exc:
             raise GenAiError(type(exc).__name__) from exc
+        try:
+            tokens = usage_from_response(response)
+        except (ValueError, KeyError, TypeError):
+            tokens = None
+        if tokens is not None:
+            # Hanya angka; isi permintaan dan jawaban tidak dicatat
+            logger.info("Token AI generatif %s (%s): masuk %d, keluar %d", label or "-", self.settings.model, *tokens)
         return parse_json_object(content)
