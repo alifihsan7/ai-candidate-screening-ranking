@@ -318,7 +318,7 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
           </div>
           <TagInput label="Jurusan yang direkomendasikan" tags={d.recommended_majors} onChange={(tags) => update({ recommended_majors: tags })} placeholder="Ketik jurusan lalu Enter" countNoun="jurusan" />
           <TagInput label="Kompetensi kunci *" tags={d.key_competencies} onChange={(tags) => update({ key_competencies: tags })} placeholder="Ketik kompetensi lalu Enter" countNoun="kompetensi" />
-          <TagInput label="Pengalaman yang dibutuhkan (poin)" tags={d.experience_requirements} onChange={(tags) => update({ experience_requirements: tags })} placeholder="Ketik poin pengalaman lalu Enter" countNoun="poin pengalaman" />
+          <TagInput label="Pengalaman yang dibutuhkan" tags={d.experience_requirements} onChange={(tags) => update({ experience_requirements: tags })} placeholder="Ketik pengalaman lalu Enter" countNoun="pengalaman" />
           <TagInput label="Kualifikasi" tags={d.key_qualifications} onChange={(tags) => update({ key_qualifications: tags })} placeholder="Ketik kualifikasi lalu Enter" countNoun="kualifikasi" />
         </section>
 

@@ -47,7 +47,7 @@ Penjelasan teknis ada di [PRD_SCREENING_JEV.md](../prd/PRD_SCREENING_JEV.md). Te
 | :-- | :--- | :--- | :--: |
 | 3.1 | Pilihan pendidikan minimum: SMA/SMK, D3, S1, S2, semua jenjang | Ada. S1 ditulis "D4/S1" karena D4 setara S1 (jenjang 6 KKNI) dan lulusan D4 tetap punya pilihan; ada tambahan S3. Keputusan pemilik produk, 18 November 2026 | 🔷 |
 | 3.2 | IPK minimum, jurusan, tier kampus, pengalaman, kualifikasi, kompetensi kunci, lokasi, model kerja, rentang gaji, bobot | Semua dapat diatur di menu Kelola Lowongan | ✅ |
-| 3.2a | — | Lowongan punya daftar poin "Pengalaman yang dibutuhkan" (deskripsi), selain angka bulan. Diisi di Kelola Lowongan, tampil di detail lowongan pelamar. Hanya tampilan: tidak dikirim ke Jev dan tidak mengubah skor; ikut dicek peringatan data yang dilarang (Bagian 5). Permintaan pemilik produk, 19 November 2026 | ➕ |
+| 3.2a | — | Lowongan punya daftar "Pengalaman yang dibutuhkan" (deskripsi), selain angka bulan. Diisi di Kelola Lowongan, tampil di detail lowongan pelamar. Hanya tampilan: tidak dikirim ke Jev dan tidak mengubah skor; ikut dicek peringatan data yang dilarang (Bagian 5). Permintaan pemilik produk, 19 November 2026 | ➕ |
 | 3.3 | Semua persyaratan adalah bahan pertimbangan, bukan syarat gugur | Tidak ada penolakan otomatis | ✅ |
 
 ## Bagian 4. Nama kampus dan tier kampus
