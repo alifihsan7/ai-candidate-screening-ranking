@@ -241,3 +241,73 @@ def test_jev_flags_non_work_entry_and_sets_degree_without_leaking_contacts():
         assert value not in sent
     questions = json.dumps(fake.bodies[0]["questions"], ensure_ascii=False)
     assert "Sinar Data" not in questions and "Politeknik" not in questions
+
+
+# CV dua kolom yang teksnya terbaca berurutan dan terpecah antar baris (sintetis)
+
+WRAPPED_CV = """DESAINER WEB
+BUDI
+SANTOSO WIJAYA
+GET IN CONTACT
+Email : budisantosowijaya@contoh.test
+ABOUT ME
+I'm Budi Santoso Wijaya, a web developer based in Cipinang
+Murara, Jakarta.
+AREAS OF EXPERTISE
+Programming Languages :
+HTML, CSS, PHP,
+Python, GO
+Frameworks :
+Laravel, VueJs,
+Nuxt3
+Can analyze, design and
+implement database structures
+Address 1 : Jl. Contoh No. 1, Kec. Satu, Kab. Dua, Jawa Timur 61000
+EXPERIENCE
+SENIOR DEVELOPER (PT. CONTOH MAJU
+BERSAMA INDONESIA)
+July 2024 - Present
+FULLSTACK DEVELOPER IN PT. SAMPLE (OS PT. UJI
+KERJA)
+Januari 2024 — July 2024
+FREELANCE IT SUPPORT
+Februaty 2015 - February 2021 (6 years)
+EDUCATION HISTORY
+POLITEKNIK CONTOH, GPA 3.50
+Bachelor of Applied Science Degree, Major in Information Technology, 2020
+VOCATIONAL HIGH SCHOOL, MAJOR IN COMPUTER AND
+NETWORK ENGINEERING
+SMKN 1 Contoh, 2016
+"""
+
+
+def test_wrapped_layout_cv_is_read_completely():
+    draft = parse_cv_text_to_draft_form(WRAPPED_CV)
+    assert draft["full_name"] == "Budi Santoso Wijaya"
+    assert draft["preference"]["current_domicile"] == "Jakarta"
+
+    experiences = draft["experiences"]
+    assert [e["job_title"] for e in experiences] == ["Senior Developer", "Fullstack Developer", "Freelance IT Support"]
+    assert experiences[0]["company_name"] == "PT. Contoh Maju Bersama Indonesia"
+    assert [e["duration_months"] for e in experiences] == [29, 7, 72]
+
+    college, school = draft["educations"]
+    assert college["gpa"] == 3.5
+    assert school["degree_level"] == "SMA/SMK"
+    assert school["gpa"] is None
+    assert school["major"].lower() == "computer and network engineering"
+
+
+def test_skills_exclude_address_lines_and_cut_off_sentences():
+    skills = parse_cv_text_to_draft_form(WRAPPED_CV)["skills"]
+    assert {"HTML", "PHP", "Laravel", "VueJs", "Nuxt3"} <= set(skills)
+    assert not any("Jl." in s or "Kab." in s or "Jawa Timur" in s for s in skills)
+    assert "design and" not in skills
+    assert "Can analyze" not in skills
+
+
+def test_month_typo_still_gives_a_duration():
+    from src.ingestion.cv_parser import months_between
+
+    assert months_between("Februaty 2015", "February 2021") == months_between("February 2015", "February 2021")
+    assert months_between("Februaty 2015", "February 2021") is not None

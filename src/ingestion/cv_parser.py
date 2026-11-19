@@ -12,6 +12,7 @@ ditemukan dibiarkan kosong.
 from __future__ import annotations
 
 import re
+from difflib import get_close_matches
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Dict, List, Optional, Tuple
@@ -151,6 +152,22 @@ MONTHS = {
     "dec": 12, "des": 12, "desember": 12, "december": 12,
 }
 _MONTH_RE = "|".join(sorted(MONTHS, key=len, reverse=True))
+_MONTH_TYPO_RE = re.compile(r"\b([A-Za-z]{4,10})(\.?\s+)((?:19|20)\d{2})\b")
+
+
+def fix_month_typos(text: str) -> str:
+    """Membetulkan salah ketik nama bulan di depan tahun ("Februaty 2015" -> "Februari 2015").
+
+    Hanya dipakai untuk membaca tanggal; teks yang tampil ke kandidat tidak diubah.
+    """
+    def repl(match: "re.Match[str]") -> str:
+        word = match.group(1)
+        if word.lower() in MONTHS:
+            return match.group(0)
+        close = get_close_matches(word.lower(), [m for m in MONTHS if len(m) >= 4], n=1, cutoff=0.8)
+        return f"{close[0]}{match.group(2)}{match.group(3)}" if close else match.group(0)
+
+    return _MONTH_TYPO_RE.sub(repl, text)
 _DATE = rf"(?:(?:{_MONTH_RE})\.?\s+(?:19|20)\d{{2}}|\d{{1,2}}/(?:19|20)\d{{2}}|(?:19|20)\d{{2}})"
 _PRESENT = r"(?:present|now|current|sekarang|saat\s+ini|kini)"
 DATE_RANGE_RE = re.compile(
@@ -167,7 +184,7 @@ INLINE_DURATION_RE = re.compile(
 
 
 def _parse_date(raw: str, *, is_end: bool, today: date) -> Optional[Tuple[int, int]]:
-    raw = raw.strip().lower().rstrip(".")
+    raw = fix_month_typos(raw.strip()).lower().rstrip(".")
     if re.fullmatch(_PRESENT, raw, re.IGNORECASE):
         return today.year, today.month
     match = re.fullmatch(rf"({_MONTH_RE})\.?\s+(\d{{4}})", raw)
@@ -303,6 +320,9 @@ def _title_from_segment(segment: str) -> Tuple[str, str]:
     lines = [ln for ln in segment.split("\n") if ln.strip()]
     if not lines:
         return "", ""
+    # Judul yang membungkus ke baris berikutnya: "(PT. CONTOH" lalu "NAMA PERUSAHAAN)"
+    if len(lines) >= 2 and lines[-1].count(")") > lines[-1].count("(") and lines[-2].count("(") > lines[-2].count(")"):
+        lines = lines[:-2] + [lines[-2].strip() + " " + lines[-1].strip()]
     before_lines, last = lines[:-1], lines[-1].strip()
     cut = _upper_suffix(last)
     if cut is not None and cut > 0:
@@ -317,7 +337,7 @@ def _title_from_segment(segment: str) -> Tuple[str, str]:
 
 
 def parse_experiences(section_text: str, today: Optional[date] = None) -> List[ExperienceEntry]:
-    text = section_text.strip()
+    text = fix_month_typos(section_text.strip())
     if not text:
         return []
     ranges = list(DATE_RANGE_RE.finditer(text))
@@ -478,6 +498,8 @@ def _institution_name(raw: str) -> str:
 
 
 def _major(chunk: str) -> str:
+    # Jurusan yang membungkus baris: "MAJOR IN COMPUTER AND" lalu "NETWORK ENGINEERING"
+    chunk = re.sub(r"(?i)\b(and|dan|of|&)[ \t]*\n[ \t]*", r"\1 ", chunk)
     match = MAJOR_RE.search(chunk)
     if match:
         return _nice_case(match.group("major").strip())
@@ -552,11 +574,25 @@ SKILL_LABELS = re.compile(
 )
 
 
+_SKILL_ADDRESS_RE = re.compile(
+    r"^(?:address|alamat)\b|\b(?:jl|jln|jalan|gg|gang)\.?\s|\brt\.?\s*\d|\brw\.?\s*\d"
+    r"|\b(?:kec|kecamatan|kel|kelurahan|kab|kabupaten)\.?\s|\bkode\s+pos\b",
+    re.IGNORECASE,
+)
+_DANGLING_WORDS = {"and", "or", "dan", "atau", "of", "for", "with", "to", "in", "the", "a", "an", "yang", "untuk", "dengan"}
+
+
 def parse_skill_items(section_text: str) -> List[str]:
     items: List[str] = []
     for raw_line in section_text.splitlines():
         line = _strip_bullets(raw_line)
         if not line:
+            continue
+        # Alamat yang ikut terbaca di kolom samping bukan keahlian
+        if _SKILL_ADDRESS_RE.search(line):
+            continue
+        # Kalimat yang terpotong di akhir baris ("... design and") bukan daftar keahlian
+        if line.rstrip(" ,;.").split()[-1:] and line.rstrip(" ,;.").split()[-1].lower() in _DANGLING_WORDS:
             continue
         is_bullet = bool(_BULLET_RE.match(raw_line))
         line = SKILL_LABELS.sub(",", line)

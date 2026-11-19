@@ -10,8 +10,8 @@ Alur:
 4. Model menjawab JSON berbentuk isian formulir.
 5. Setiap nilai dicek ada di teks CV (G-02: tidak boleh ada data karangan).
    Nilai yang tidak ditemukan dikosongkan; entri tanpa nilai yang terbukti dibuang.
-6. Hasil menggantikan bagian yang sama dari pembaca kode. Bila model gagal atau
-   tidak menghasilkan apa pun untuk suatu bagian, hasil pembaca kode dipakai.
+6. Hasil menggantikan bagian yang sama dari pembaca kode, tanpa dicampur. Bila model
+   gagal atau tidak menghasilkan apa pun untuk suatu bagian, hasil pembaca kode dipakai.
 
 Kandidat tetap meninjau semua isian sebelum mengirim (Rule Bagian 1 poin 3).
 """
@@ -101,6 +101,8 @@ def extractor_settings() -> Optional[GenAiSettings]:
 
 def _norm(text: str) -> str:
     text = unicodedata.normalize("NFKC", text or "").lower()
+    # Angka 0 di antara huruf hasil salah baca OCR ("0S" untuk "OS") disamakan dengan huruf o
+    text = re.sub(r"(?<=[a-z])0|0(?=[a-z])", "o", text)
     text = re.sub(r"[^\w]+", " ", text)
     return re.sub(r"\s+", " ", text).strip()
 
@@ -304,37 +306,12 @@ def _filled_paths(section: str, entries: Any) -> List[str]:
     return paths
 
 
-def _fill_from_code(model_entries: List[Dict[str, Any]], code_entries: List[Dict[str, Any]], keys) -> List[Dict[str, Any]]:
-    """Kolom yang kosong di jawaban model diisi dari entri pembaca kode yang sama (juga terbukti di CV)."""
-    filled = []
-    for entry in model_entries:
-        match = None
-        for code in code_entries:
-            if any(_norm(entry.get(k) or "") and _norm(entry.get(k) or "") == _norm(code.get(k) or "") for k in keys):
-                match = code
-                break
-        if match:
-            entry = {k: (v if v not in (None, "") else match.get(k, v)) for k, v in entry.items()}
-        filled.append(entry)
-    return filled
-
-
 def merge_into_draft(draft: Dict[str, Any], sections: Dict[str, Any]) -> Dict[str, Any]:
     if not sections:
         return draft
     found: List[str] = draft.setdefault("autofilled_fields", [])
-    if "skills" in sections:
-        # Keahlian dari pembaca kode juga tertulis di CV; gabungkan tanpa duplikat
-        merged = list(sections["skills"])
-        seen = {s.lower() for s in merged}
-        for skill in draft.get("skills") or []:
-            if skill.lower() not in seen:
-                seen.add(skill.lower())
-                merged.append(skill)
-        sections = {**sections, "skills": merged[:30]}
-    for section, keys in (("experiences", ("company_name", "job_title")), ("educations", ("institution_name",))):
-        if section in sections:
-            sections = {**sections, section: _fill_from_code(sections[section], draft.get(section) or [], keys)}
+    # Bagian yang dijawab model dipakai apa adanya; pembaca kode tidak mencampur isinya.
+    # Bagian yang tidak dijawab model tetap dari pembaca kode.
     for section, entries in sections.items():
         prefix = f"{section}."
         found[:] = [p for p in found if p != section and not p.startswith(prefix)]

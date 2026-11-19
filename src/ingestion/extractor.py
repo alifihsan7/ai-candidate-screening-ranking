@@ -67,7 +67,7 @@ KNOWN_TECH_SKILLS = [
     "Docker", "Kubernetes", "AWS", "GCP", "Azure", "CI/CD", "Git", "REST API", "gRPC",
     "GraphQL", "Microservices", "Kafka", "RabbitMQ", "SQL", "Pandas", "NumPy",
     "Tableau", "Power BI", "Data Analysis", "Machine Learning", "TensorFlow", "PyTorch",
-    "Scrum", "Agile", "Linux", "HTML", "CSS", "Tailwind", "Next.js", "FastAPI", "Django"
+    "Scrum", "Agile", "Linux", "HTML", "CSS", "Tailwind", "Next.js", "Nuxt3", "Nuxt.js", "FastAPI", "Django"
 ]
 
 
@@ -195,11 +195,19 @@ def _guess_name(lines: List[str], email: str) -> str:
     """Nama: baris yang katanya cocok dengan alamat email, atau baris wajar di awal CV."""
     local = re.sub(r"[^a-z]", "", email.split("@")[0].lower()) if email else ""
     if local:
-        for cand in _name_candidates(lines[:80]):
+        head = lines[:80]
+        # Nama besar yang terpecah ke dua baris ("AHMAD" lalu "HABIBUL ULUM") dibaca sebagai satu nama
+        paired = [f"{a} {b}" for a, b in zip(head[:12], head[1:13]) if len((a + " " + b).split()) <= 4]
+        best, best_score = "", (0, 0)
+        for cand in _name_candidates(head) + _name_candidates(paired):
             words = [w.lower() for w in cand.split()]
             hits = sum(1 for w in words if len(w) >= 3 and w in local)
-            if hits >= max(2, len(words) - 1):
-                return cand.title()
+            # Utamakan yang katanya paling banyak cocok, lalu yang paling pendek ("I'm Ahmad ..." kalah)
+            score = (hits, -len(words))
+            if hits >= max(2, len(words) - 1) and score > best_score:
+                best, best_score = cand, score
+        if best:
+            return best.title()
     first = _name_candidates(lines[:5])
     return first[0].title() if first else ""
 
@@ -237,7 +245,9 @@ def _guess_domicile(text: str) -> str:
         city = re.sub(r"(?i)^(?:saat\s+ini|sekarang|kini|di)\s+", "", city).strip()
         if city:
             return city
-    match = BASED_IN_REGEX.search(text)
+    # Kalimat yang membungkus baris: "based in Cipinang" lalu "Murara, Jakarta"
+    flat = re.sub(r"(?<=[\w,])[ \t]*\n(?=[A-Z])", " ", text)
+    match = BASED_IN_REGEX.search(flat)
     if match:
         parts = [p.strip(" ,") for p in match.group(1).split(",") if p.strip(" ,")]
         parts = [p for p in parts if p.lower() != "indonesia"]

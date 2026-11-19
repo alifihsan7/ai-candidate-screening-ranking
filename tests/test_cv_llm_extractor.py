@@ -199,15 +199,30 @@ def test_typos_and_ocr_noise_are_tolerated_but_not_new_words():
     assert out["skills"] == ["Power-BI"]
 
 
-def test_empty_model_fields_are_filled_from_code_parser():
+def test_model_sections_are_not_mixed_with_code_parser_output():
     from src.ingestion.llm_extractor import merge_into_draft
 
-    draft = {"experiences": [{"company_name": "PT A", "job_title": "Analis", "duration_months": 12, "job_scope_description": "Membuat laporan"}],
-             "autofilled_fields": ["experiences"]}
-    model = {"experiences": [{"company_name": "PT A", "job_title": "Analis", "duration_months": None, "job_scope_description": ""}]}
+    draft = {
+        "experiences": [{"company_name": "PT A", "job_title": "Analis", "duration_months": 12, "job_scope_description": "Membuat laporan"}],
+        "skills": ["Kode Saja"],
+        "portfolios": [],
+        "autofilled_fields": ["experiences", "skills"],
+    }
+    model = {
+        "experiences": [{"company_name": "PT A", "job_title": "Analis", "duration_months": None, "job_scope_description": ""}],
+        "skills": ["SQL"],
+    }
     merged = merge_into_draft(draft, model)
-    assert merged["experiences"][0]["duration_months"] == 12
-    assert merged["experiences"][0]["job_scope_description"] == "Membuat laporan"
+    assert merged["experiences"][0]["duration_months"] is None
+    assert merged["skills"] == ["SQL"]
+
+
+def test_section_the_model_did_not_answer_stays_from_code_parser():
+    from src.ingestion.llm_extractor import merge_into_draft
+
+    draft = {"skills": ["Kode Saja"], "educations": [], "autofilled_fields": ["skills"]}
+    merged = merge_into_draft(draft, {"experiences": [{"company_name": "PT A", "job_title": "Analis"}]})
+    assert merged["skills"] == ["Kode Saja"]
 
 
 def _single_column_pdf(text: str) -> bytes:
@@ -416,3 +431,13 @@ def test_code_parser_reads_date_first_layout():
         ("Data Analyst", "PT Contoh Maju", 23),
     ]
     assert "Collect data from 40 households" in entries[0].job_scope_description
+
+
+def test_ocr_zero_inside_a_word_still_counts_as_written_in_the_cv():
+    sections = {"pengalaman": "FULLSTACK DEVELOPER IN PT. SAMPLE (0S PT. UJI KERJA)\nJanuari 2024 - July 2024"}
+    state = build_cv_text_state(sections)
+    raw = {"pengalaman": [{"perusahaan": "PT. Sample (OS PT. Uji Kerja)", "jabatan": "Fullstack Developer",
+                           "mulai": "Januari 2024", "selesai": "July 2024", "uraian": ""}]}
+    out = grounded_sections(raw, state, today=date(2026, 11, 19))
+    assert out["experiences"][0]["company_name"].lower().startswith("pt. sample")
+    assert out["experiences"][0]["duration_months"] == 7
