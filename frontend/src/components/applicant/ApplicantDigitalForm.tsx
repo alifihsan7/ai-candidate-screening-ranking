@@ -814,8 +814,8 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
               </div>
             ) : (
               form.languages.map((lang, idx) => (
-                <div key={idx} className={`${entryCls} md:flex-row md:items-end`}>
-                  <div className="flex-1 min-w-0">
+                <div key={idx} className={`${entryCls} md:flex-row md:flex-wrap md:items-end`}>
+                  <div className="w-full md:flex-1 md:min-w-[260px]">
                     <CustomSelect
                       label="Jenis Tes"
                       options={LANGUAGE_TYPE_OPTIONS}
@@ -831,7 +831,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
                     />
                   </div>
                   {lang.test_type === 'OTHER' && (
-                    <div className="w-full md:w-56">
+                    <div className="w-full md:flex-1 md:min-w-[220px]">
                       {label(`lang-name-${idx}`, 'Nama Sertifikasi')}
                       <input
                         id={`lang-name-${idx}`}

@@ -87,13 +87,13 @@ export const CurrencyInput: React.FC<CurrencyInputProps> = ({
         />
       </div>
 
-      <div className="flex items-center justify-between pt-0.5 text-sm">
-        <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 pt-0.5 text-sm">
+        <div className="flex flex-shrink-0 items-center gap-1.5">
           <button
             type="button"
             disabled={disabled}
             onClick={() => addAmount(1_000_000)}
-            className="px-3 min-h-[32px] rounded-full text-[13px] font-semibold bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] hover:text-[#0F172A] border border-[#E2E8F0] transition-colors shadow-tactile-sm"
+            className="px-3 min-h-[32px] whitespace-nowrap rounded-full text-[13px] font-semibold bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] hover:text-[#0F172A] border border-[#E2E8F0] transition-colors shadow-tactile-sm"
           >
             +1 Jt
           </button>
@@ -101,7 +101,7 @@ export const CurrencyInput: React.FC<CurrencyInputProps> = ({
             type="button"
             disabled={disabled}
             onClick={() => addAmount(2_500_000)}
-            className="px-3 min-h-[32px] rounded-full text-[13px] font-semibold bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] hover:text-[#0F172A] border border-[#E2E8F0] transition-colors shadow-tactile-sm"
+            className="px-3 min-h-[32px] whitespace-nowrap rounded-full text-[13px] font-semibold bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] hover:text-[#0F172A] border border-[#E2E8F0] transition-colors shadow-tactile-sm"
           >
             +2.5 Jt
           </button>
@@ -109,7 +109,7 @@ export const CurrencyInput: React.FC<CurrencyInputProps> = ({
             type="button"
             disabled={disabled}
             onClick={() => addAmount(5_000_000)}
-            className="px-3 min-h-[32px] rounded-full text-[13px] font-semibold bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] hover:text-[#0F172A] border border-[#E2E8F0] transition-colors shadow-tactile-sm"
+            className="px-3 min-h-[32px] whitespace-nowrap rounded-full text-[13px] font-semibold bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] hover:text-[#0F172A] border border-[#E2E8F0] transition-colors shadow-tactile-sm"
           >
             +5 Jt
           </button>
