@@ -311,3 +311,85 @@ def test_month_typo_still_gives_a_duration():
 
     assert months_between("Februaty 2015", "February 2021") == months_between("February 2015", "February 2021")
     assert months_between("Februaty 2015", "February 2021") is not None
+
+
+# Pola dari uji 19 CV nyata (isi di sini sintetis)
+
+def test_name_on_same_line_as_email_and_phone():
+    cv = "## RELATED EXPERIENCE\nRaka Wibisana raka.wibisana@contoh.test 081200000000 Cimahi\nFull Stack Developer PT Contoh (01/2020 - 02/2022)"
+    assert parse_cv_text_to_draft_form(cv)["full_name"] == "Raka Wibisana"
+
+
+def test_name_as_heading_further_down_with_email_spelled_differently():
+    cv = (
+        "## TENTANG SAYA\nPengajar dan programmer.\n## SELENGKAPNYA TENTANG SAYA\nhttps://contoh.test/x\n"
+        "## RIZAL MAHENDRA YUSUF\nPELAJAR/MAHASISWA\nrizaalmyusuf@contoh.test\n## PENGALAMAN KERJA\nGuru"
+    )
+    assert parse_cv_text_to_draft_form(cv)["full_name"] == "Rizal Mahendra Yusuf"
+
+
+def test_name_glued_to_letter_spaced_heading():
+    cv = "## CONTACT\nbayu@sanjaya.co.id\n## ABOUT ME S O F TWA R E E NG I N E E R Bayu Sanjaya\nSaya engineer."
+    assert parse_cv_text_to_draft_form(cv)["full_name"] == "Bayu Sanjaya"
+
+
+def test_headline_with_tech_words_is_not_a_name():
+    cv = "Full-Stack Development Laravel Php\n## Dimas Arya\n## Ringkasan\nProgrammer.\nemail: lain@contoh.test"
+    assert parse_cv_text_to_draft_form(cv)["full_name"] == "Dimas Arya"
+
+
+def test_markdown_links_around_every_line_are_removed():
+    cv = (
+        "[Raka Wibisana](https://scan.contoh.test/a)\n[raka.wibisana@contoh.test](https://scan.contoh.test/a)\n"
+        "## [PENDIDIKAN](https://scan.contoh.test/a)\n[2016 - 2020 Universitas Contoh | Teknik Informatika](https://scan.contoh.test/a)"
+    )
+    sections = split_sections(cv)
+    assert "education" in sections
+    assert "https" not in sections["education"]
+
+
+@pytest.mark.parametrize(
+    "heading, section",
+    [
+        ("## Education Level", "education"),
+        ("## Skills, Achievements & Other Experience", "skills"),
+        ("## PENGALAMAN ORGNAISASI", "organization"),
+        ("## FRAMEWORK KNOWLEDGE", "skills"),
+        ("## INFORMASI TAMBAHAN", "skills"),
+        ("## PRESTASI YANG BERKAITAN", "award"),
+        ("## DESKRIPSI", "about"),
+    ],
+)
+def test_more_section_headings_are_recognized(heading, section):
+    from src.ingestion.cv_parser import section_of_heading
+
+    assert section_of_heading(heading) == section
+
+
+def test_degree_line_written_above_the_campus_belongs_to_that_campus():
+    section = (
+        "Bachelor's Degree in Information System\nUniversitas Contoh Raya | Jakarta Barat Sep 2015\n"
+        "Associate's Degree in Computer Engineering\nBandung State Polytechnic | Bandung Sep 2012"
+    )
+    entries = parse_education(section)
+    assert [e.degree_level for e in entries] == ["D4/S1", "D3"]
+
+
+def test_campus_name_in_capitals_with_degree_line_above():
+    entries = parse_education("Bachelor Degree of Information System\nHASANUDDIN UNIVERSITY\nAug 2015 - Feb 2020\nGPA: 3.50")
+    assert entries[0].degree_level == "D4/S1"
+    assert entries[0].gpa == 3.5
+
+
+def test_experience_formats_from_real_cvs():
+    section = (
+        "Backend Developer\nPT. Contoh Teknologi - Bandung, Indonesia | | April, 2023 - April, 2024\n- Membangun API.\n"
+        "Full stack Developer\nPT.Inovasi Contoh l Bandung\nNovember 2019 - Februari 2021\nMengembangkan layanan.\n"
+        "Senior Web Developer (Sep 2021 - Current)\nContoh Niaga CV - Bandung, Jawa Barat\n- Built web apps.\n"
+        "Quality Assurance Engineer PT Wahana Contoh 2018 - 2019 Jakarta, Indonesia\n"
+    )
+    got = [(e.job_title, e.company_name) for e in parse_experiences(section, today=date(2026, 11, 19))]
+    assert ("Full stack Developer", "PT.Inovasi Contoh") in got
+    assert ("Senior Web Developer", "Contoh Niaga CV") in got
+    assert ("Quality Assurance Engineer", "PT Wahana Contoh") in got
+    assert any(title == "Backend Developer" or company.startswith("PT. Contoh Teknologi") for title, company in got)

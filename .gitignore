@@ -67,3 +67,6 @@ screenshot_*.png
 *.swo
 .DS_Store
 Thumbs.db
+
+# CV uji berisi data pribadi: jangan pernah di-commit
+cv_uji/

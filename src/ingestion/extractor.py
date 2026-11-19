@@ -8,7 +8,7 @@ from __future__ import annotations
 import io
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 import pypdf
 import docx
@@ -18,6 +18,7 @@ from src.domain.schemas import (
     LanguageTestType,
 )
 from src.ingestion.cv_parser import (
+    normalize_cv_text,
     degree_level_from_text,
     parse_education,
     parse_experiences,
@@ -175,41 +176,122 @@ NOT_NAME_WORDS = re.compile(
 )
 
 
+# Kata yang tidak pernah menjadi bagian nama orang (judul profesi dan teknologi di baris judul CV)
+_NOT_NAME_TOKENS = {s.lower() for s in KNOWN_TECH_SKILLS} | {
+    "full-stack", "fullstack", "stack", "development", "software", "web", "mobile", "frontend", "front-end",
+    "backend", "back-end", "it", "teknik", "informatika", "fresh", "graduate", "s", "o", "f", "t", "w", "a",
+}
+_SEGMENT_SPLIT = re.compile(r"\s*[|,/•·;:()\[\]]\s*|\s+-\s+")
+
+
+def _name_like(words: List[str]) -> bool:
+    head = " ".join(words)
+    return (
+        2 <= len(words) <= 4
+        and all(w.replace("'", "").replace("-", "").replace(".", "").isalpha() for w in words)
+        # Nama ditulis berhuruf kapital; titik hanya untuk inisial ("M."), bukan akhir kalimat
+        and all(w[:1].isupper() for w in words)
+        and all(not w.endswith(".") or len(w) <= 2 for w in words)
+        and sum(1 for w in words if len(w.strip(".")) >= 3) >= 2
+        and not any(w.lower() in _NOT_NAME_TOKENS for w in words)
+        and not section_of_heading(head)
+        and not ROLE_WORDS.search(head)
+        and not NOT_NAME_WORDS.search(head)
+    )
+
+
 def _name_candidates(lines: List[str]) -> List[str]:
+    """Baris utuh yang berbentuk nama (2-4 kata huruf)."""
     found = []
     for line in lines:
         head = re.sub(r"^#+\s*", "", line).split(",")[0].strip()
-        words = head.split()
-        if (
-            2 <= len(words) <= 4
-            and all(w.replace("'", "").replace("-", "").isalpha() for w in words)
-            and not section_of_heading(head)
-            and not ROLE_WORDS.search(head)
-            and not NOT_NAME_WORDS.search(head)
-        ):
+        if _name_like(head.split()):
             found.append(head)
     return found
 
 
-def _guess_name(lines: List[str], email: str) -> str:
-    """Nama: baris yang katanya cocok dengan alamat email, atau baris wajar di awal CV."""
-    local = re.sub(r"[^a-z]", "", email.split("@")[0].lower()) if email else ""
-    if local:
-        head = lines[:80]
+def _name_segments(lines: List[str]) -> List[Tuple[int, List[str]]]:
+    """Potongan baris yang dipisah email, tautan, angka, dan tanda baca; tiap potongan daftar kata."""
+    found: List[Tuple[int, List[str]]] = []
+    for idx, line in enumerate(lines):
+        clean = EMAIL_REGEX.sub(" | ", re.sub(r"^#+\s*", "", line))
+        clean = re.sub(r"https?://\S+|www\.\S+|\S*\d\S*", " | ", clean)
+        for segment in _SEGMENT_SPLIT.split(clean):
+            if segment.split():
+                found.append((idx, segment.split()))
+    return found
+
+
+_NAME_LEAD_STOP = {"i", "im", "i'm", "saya", "nama", "name", "hi", "hello", "halo", "mr", "mrs", "ms", "dr"}
+
+
+def _extend_name(tokens: List[str], start: int, size: int) -> List[str]:
+    """Memperluas potongan nama ke kata bernama di kiri dan kanannya (maksimal 4 kata)."""
+    def ok(word: str) -> bool:
+        bare = word.replace("'", "").replace("-", "").replace(".", "")
+        return (bare.isalpha() and word[:1].isupper() and (len(bare) >= 2 or word.endswith("."))
+                and word.lower() not in _NOT_NAME_TOKENS
+                and word.lower().replace("'", "") not in _NAME_LEAD_STOP and not NOT_NAME_WORDS.search(word)
+                and not ROLE_WORDS.search(word) and not section_of_heading(word))
+    lo, hi = start, start + size
+    while hi < len(tokens) and hi - lo < 4 and ok(tokens[hi]):
+        hi += 1
+    while lo > 0 and hi - lo < 4 and ok(tokens[lo - 1]):
+        lo -= 1
+    return tokens[lo:hi]
+
+
+def _email_keys(lines: List[str]) -> str:
+    """Huruf dari semua alamat email di CV (bagian lokal dan domain tanpa akhiran), untuk mencocokkan nama."""
+    keys = []
+    for address in EMAIL_REGEX.findall("\n".join(lines)):
+        local, _, domain = address.lower().partition("@")
+        keys.append(re.sub(r"[^a-z]", "", local))
+        keys.append(re.sub(r"[^a-z]", "", domain.rsplit(".", 2)[0]))
+    return " ".join(keys)
+
+
+def _email_hits(words: List[str], key: str) -> int:
+    hits = 0
+    for word in words:
+        w = re.sub(r"[^a-z]", "", word.lower())
+        # "rizaal" di email tetap cocok dengan "Rizal": cukup empat huruf awal
+        if len(w) >= 3 and (w in key or (len(w) >= 4 and w[:4] in key)):
+            hits += 1
+    return hits
+
+
+def _guess_name(lines: List[str], email: str, headings: Optional[List[str]] = None) -> str:
+    """Nama: potongan teks yang katanya cocok dengan alamat email, judul berbentuk nama, atau baris wajar di awal CV.
+
+    Nama tidak pernah ditebak dari email saja (G-02); yang diambil selalu teks yang tertulis di CV.
+    """
+    head = lines[:80]
+    key = _email_keys(lines[:150]) or re.sub(r"[^a-z]", "", (email or "").split("@")[0].lower())
+    if key:
         # Nama besar yang terpecah ke dua baris ("AHMAD" lalu "HABIBUL ULUM") dibaca sebagai satu nama
         paired = [f"{a} {b}" for a, b in zip(head[:12], head[1:13]) if len((a + " " + b).split()) <= 4]
-        best, best_score = "", (0, 0)
-        for cand in _name_candidates(head) + _name_candidates(paired):
-            words = [w.lower() for w in cand.split()]
-            hits = sum(1 for w in words if len(w) >= 3 and w in local)
-            # Utamakan yang katanya paling banyak cocok, lalu yang paling pendek ("I'm Ahmad ..." kalah)
-            score = (hits, -len(words))
-            if hits >= max(2, len(words) - 1) and score > best_score:
-                best, best_score = cand, score
+        segments = _name_segments(head) + [(i, c.split()) for i, c in enumerate(_name_candidates(paired))]
+        best: List[str] = []
+        best_score = (0, 0, 0)
+        for idx, tokens in segments:
+            for size in (4, 3, 2):
+                for i in range(len(tokens) - size + 1):
+                    words = tokens[i:i + size]
+                    if not _name_like(words):
+                        continue
+                    hits = _email_hits(words, key)
+                    # Utamakan yang paling banyak cocok, lalu yang paling sedikit kata lebihnya, lalu yang paling atas
+                    score = (hits, -(size - hits), -idx)
+                    if hits >= max(2, size - 1) and score > best_score:
+                        best, best_score = _extend_name(tokens, i, size), score
         if best:
-            return best.title()
-    first = _name_candidates(lines[:5])
-    return first[0].title() if first else ""
+            return " ".join(best).title()
+    # Tanpa kecocokan email: judul berbentuk nama di bagian atas CV, lalu baris wajar di lima baris pertama
+    for found in (_name_candidates(headings or []), _name_candidates(lines[:5])):
+        if found:
+            return found[0].title()
+    return ""
 
 
 def _known_skills(text: str) -> List[str]:
@@ -311,8 +393,11 @@ def parse_cv_text_to_draft_form(
     ditemukan dibiarkan kosong (None / "" / []), tidak pernah diisi nilai
     karangan.
     """
-    lines = [re.sub(r"^#+\s*", "", ln).strip() for ln in cv_text.split("\n")]
-    lines = [ln for ln in lines if ln and not ln.startswith("<!--")]
+    cv_text = normalize_cv_text(cv_text)
+    raw_lines = [ln.strip() for ln in cv_text.split("\n") if ln.strip() and not ln.strip().startswith("<!--")]
+    # Judul di bagian atas CV (Markdown "## ..."), kandidat nama bila email tidak membantu
+    top_headings = [re.sub(r"^#+\s*", "", ln) for ln in raw_lines[:40] if ln.startswith("#")]
+    lines = [re.sub(r"^#+\s*", "", ln).strip() for ln in raw_lines]
     plain = "\n".join(lines)
     sections = split_sections(cv_text)
     found: List[str] = []
@@ -326,7 +411,7 @@ def parse_cv_text_to_draft_form(
         phone = "0" + phone[3:]
     elif phone.startswith("62"):
         phone = "0" + phone[2:]
-    candidate_name = _guess_name(lines, email)
+    candidate_name = _guess_name(lines, email, top_headings)
     for key, value in (("full_name", candidate_name), ("email_address", email), ("phone_number", phone)):
         if value:
             found.append(key)

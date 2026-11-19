@@ -64,8 +64,9 @@ SECTION_ROOTS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
                     "internship", "magang", "work history")),
     ("education", ("education", "pendidikan", "academic", "akademik", "qualification")),
     ("skills", ("skill", "keahlian", "keterampilan", "kemampuan", "kompetensi", "expertise", "tools",
-                "tech stack", "technology", "teknologi")),
-    ("about", ("about", "profile", "profil", "summary", "ringkasan", "objective", "tentang")),
+                "tech stack", "technology", "teknologi", "framework", "knowledge", "pengetahuan", "kekuatan",
+                "strength")),
+    ("about", ("about", "profile", "profil", "summary", "ringkasan", "objective", "tentang", "deskripsi")),
     ("contact", ("contact", "kontak", "hubungi", "personal", "data diri", "biodata", "informasi pribadi")),
 )
 
@@ -75,8 +76,24 @@ HEADING_FILLER = {
     "professional", "profesional", "work", "kerja", "formal", "informal", "non", "technical", "teknis",
     "hard", "soft", "key", "core", "additional", "tambahan", "relevant", "relevan", "background", "latar",
     "belakang", "personal", "pribadi", "highlights", "utama", "related", "terkait", "list", "daftar",
-    "selected", "pilihan", "&", "data", "diri", "informasi", "information", "me", "info",
+    "selected", "pilihan", "&", "data", "diri", "informasi", "information", "me", "info", "level", "jenjang",
+    "yang", "berkaitan", "lengkap", "selengkapnya", "completion",
 }
+
+# Judul yang isinya biasanya keahlian walau kata-katanya tidak menyebut keahlian
+_EXTRA_HEADINGS = {"informasi tambahan": "skills", "additional information": "skills"}
+
+
+def _root_of(word: str, all_roots: List[str]) -> Optional[str]:
+    """Akar bagian yang memuat kata ini, dengan toleransi salah ketik ("orgnaisasi")."""
+    for root in all_roots:
+        if root in word:
+            return root
+    if len(word) >= 6:
+        close = get_close_matches(word, [r for r in all_roots if len(r) >= 6], n=1, cutoff=0.8)
+        if close:
+            return close[0]
+    return None
 
 
 def section_of_heading(line: str) -> Optional[str]:
@@ -84,7 +101,7 @@ def section_of_heading(line: str) -> Optional[str]:
     norm = _normalize_heading(line)
     if not norm or len(norm.split()) > 6:
         return None
-    exact = _KEYWORD_TO_SECTION.get(norm)
+    exact = _KEYWORD_TO_SECTION.get(norm) or _EXTRA_HEADINGS.get(norm)
     if exact:
         return exact
     # Pencocokan akar kata hanya untuk baris yang tampak seperti judul: judul Markdown
@@ -107,18 +124,40 @@ def section_of_heading(line: str) -> Optional[str]:
     # Setiap kata harus kata judul (akar bagian atau kata pelengkap). Baris seperti
     # "INTERNSHIP IN TELKOM INDONESIA" memuat nama perusahaan, jadi bukan judul.
     all_roots = [root for _, roots in SECTION_ROOTS for root in roots]
+    found_roots: List[str] = []
     for word in norm.split():
-        if word in HEADING_FILLER or any(root in word for root in all_roots):
+        if word in HEADING_FILLER:
             continue
+        root = _root_of(word, all_roots)
+        if root is None:
+            return None
+        found_roots.append(root)
+    if not found_roots:
         return None
-    for section, roots in SECTION_ROOTS:
-        if any(root in norm for root in roots):
-            return section
-    return None
+    section_of_root = {root: section for section, roots in SECTION_ROOTS for root in roots}
+    sections = [section_of_root[r] for r in found_roots]
+    # "Pengalaman Organisasi" adalah organisasi; selain itu, kata bagian pertama yang menentukan
+    # ("Skills, Achievements & Other Experience" adalah keahlian)
+    if "organization" in sections:
+        return "organization"
+    return sections[0]
+
+
+_MD_LINK = re.compile(r"\[([^\]\n]*)\]\((?:https?:|mailto:|tel:)[^)\s]*\)")
+
+
+def normalize_cv_text(text: str) -> str:
+    """Membuang pembungkus tautan Markdown "[teks](url)" dari hasil Docling; teksnya dipertahankan.
+
+    Sebagian PDF (misalnya hasil CamScanner) menaruh tautan di setiap baris, sehingga
+    judul bagian dan isi baris tidak terbaca.
+    """
+    return _MD_LINK.sub(r"\1", text)
 
 
 def split_sections(text: str) -> Dict[str, str]:
     """Memecah teks menjadi bagian. Teks sebelum judul pertama masuk ke "header"."""
+    text = normalize_cv_text(text)
     sections: Dict[str, List[str]] = {"header": []}
     current = "header"
     for raw in text.splitlines():
@@ -285,7 +324,7 @@ def split_title_company(header: str) -> Tuple[str, str]:
     header = INLINE_DURATION_RE.sub("", header)
     header = re.sub(r"\(\s*[,;]?\s*\)", "", header)
     header = re.sub(r"[,;\s]+\)", ")", header).strip(" ,;")
-    for sep in (r"\s+(?:in|at|di)\s+", r"\s+[-–—|@]\s+", r"\s*,\s*"):
+    for sep in (r"\s+(?:in|at|di)\s+", r"\s+[-–—|@l]\s+", r"\s*,\s*"):
         parts = re.split(sep, header, maxsplit=1, flags=re.IGNORECASE)
         if len(parts) == 2 and all(p.strip() for p in parts):
             left, right = parts[0].strip(), parts[1].strip()
@@ -298,6 +337,10 @@ def split_title_company(header: str) -> Tuple[str, str]:
         if COMPANY_MARKERS.search(outside) and not COMPANY_MARKERS.search(inside):
             return _nice_case(inside), _nice_case(outside)
         return _nice_case(outside), _nice_case(inside)
+    # "Quality Assurance Engineer PT Contoh Sentosa": perusahaan dimulai dari PT/CV
+    match = re.match(r"^(?P<title>\S.*?)\s+(?P<company>(?:PT|CV)\.?\s+\S.*)$", header)
+    if match:
+        return _nice_case(match.group("title")), _nice_case(match.group("company"))
     return _nice_case(header), ""
 
 
@@ -315,6 +358,27 @@ def _upper_suffix(text: str) -> Optional[int]:
     return start
 
 
+_TITLE_WORDS = re.compile(
+    r"\b(?:developer|engineer|analyst|manager|designer|intern|internship|staff|programmer|lead|leader|consultant|"
+    r"specialist|officer|administrator|support|tester|qa|quality|scientist|architect|freelance|freelancer|magang|"
+    r"guru|teacher|trainer|tutor|lecturer|dosen|head|director|coordinator|koordinator|supervisor|assistant|asisten)\b",
+    re.IGNORECASE,
+)
+_COMPANY_CITY_SPLIT = re.compile(r"\s+(?:l|\||-|–|—)\s+|\s*\|\s*")
+
+
+def _is_title_line(line: str) -> bool:
+    line = line.strip()
+    return (bool(line) and not _BULLET_RE.match(line) and not line.endswith(".") and len(line.split()) <= 8
+            and bool(_TITLE_WORDS.search(line)) and not COMPANY_MARKERS.search(line))
+
+
+def _is_company_line(line: str) -> bool:
+    line = line.strip()
+    return (bool(line) and not _BULLET_RE.match(line) and len(line.split()) <= 12
+            and (bool(COMPANY_MARKERS.search(line)) or bool(re.search(r"\s(?:l|\|)\s", line))))
+
+
 def _title_from_segment(segment: str) -> Tuple[str, str]:
     """Memisahkan (sisa uraian sebelumnya, judul entri berikutnya) dari teks sebelum rentang tanggal."""
     lines = [ln for ln in segment.split("\n") if ln.strip()]
@@ -324,6 +388,11 @@ def _title_from_segment(segment: str) -> Tuple[str, str]:
     if len(lines) >= 2 and lines[-1].count(")") > lines[-1].count("(") and lines[-2].count("(") > lines[-2].count(")"):
         lines = lines[:-2] + [lines[-2].strip() + " " + lines[-1].strip()]
     before_lines, last = lines[:-1], lines[-1].strip()
+    # "Backend Developer" lalu "PT Contoh l Bandung": dua baris membentuk satu judul entri
+    if before_lines and _is_company_line(last) and _is_title_line(before_lines[-1]):
+        title = before_lines.pop().strip()
+        company = _COMPANY_CITY_SPLIT.split(last)[0].strip()
+        return "\n".join(before_lines), f"{title} at {company}"
     cut = _upper_suffix(last)
     if cut is not None and cut > 0:
         before_lines.append(last[:cut])
@@ -338,6 +407,8 @@ def _title_from_segment(segment: str) -> Tuple[str, str]:
 
 def parse_experiences(section_text: str, today: Optional[date] = None) -> List[ExperienceEntry]:
     text = fix_month_typos(section_text.strip())
+    # "April, 2023" ditulis dengan koma; samakan dengan "April 2023"
+    text = re.sub(rf"\b({_MONTH_RE})\.?,\s*((?:19|20)\d{{2}})\b", r"\1 \2", text, flags=re.IGNORECASE)
     if not text:
         return []
     ranges = list(DATE_RANGE_RE.finditer(text))
@@ -409,10 +480,18 @@ def _parse_dated_experiences(text: str, ranges: list, today: Optional[date]) -> 
         dur_match = re.match(r"\s*\([^)]*\)", after)
         if explicit is not None and dur_match:
             cursor += dur_match.end()
-        title, company = split_title_company(pending_header)
+        title, company = split_title_company(pending_header.rstrip(" (-–—|,"))
+        date_line_start = text.rfind("\n", 0, match.start()) + 1
+        date_inline = text[date_line_start:match.start()].strip(" (-–—|,") != ""
+        if not company and date_inline:
+            # "Senior Web Developer (Sep 2021 - Current)" lalu "PT Contoh - Bandung" di baris berikutnya
+            nxt = re.match(r"[\s)]*\n([^\n]+)", text[cursor:])
+            if nxt and _is_company_line(nxt.group(1)):
+                company = _nice_case(_COMPANY_CITY_SPLIT.split(nxt.group(1).strip())[0].strip())
+                cursor += nxt.end()
         entries.append(
             ExperienceEntry(
-                job_title=title,
+                job_title=title.rstrip(" (-–—|,"),
                 company_name=company,
                 duration_months=duration,
                 job_scope_description="",
@@ -465,6 +544,9 @@ DEGREE_PREFIX_MAJOR_RE = re.compile(
 )
 
 
+_DEGREE_LINE_RE = re.compile(r"\b(?:degree|majoring|major\s+in|jurusan|program\s+studi|prodi|gelar)\b", re.IGNORECASE)
+
+
 def degree_level_from_text(text: str) -> str:
     low = text.lower()
     if re.search(r"\b(?:s3|doktor|doctor(?:al)?|ph\.?\s?d)\b", low):
@@ -473,7 +555,7 @@ def degree_level_from_text(text: str) -> str:
         return "S2"
     if re.search(r"\b(?:s1|d4|d-iv|div|sarjana|bachelor|applied\s+science|s\.\s?(?:kom|t|si|e|tr\.?\s?kom))\b", low):
         return "D4/S1"
-    if re.search(r"\b(?:d3|d-iii|diii|diploma|ahli\s+madya|a\.\s?md)\b", low):
+    if re.search(r"\b(?:d3|d-iii|diii|diploma|ahli\s+madya|a\.\s?md|associate'?s?(?:\s+degree)?)\b", low):
         return "D3"
     if re.search(r"\b(?:sma|smk|smkn|sman|ma|madrasah\s+aliyah|high\s+school|vocational)\b", low):
         return "SMA/SMK"
@@ -522,12 +604,31 @@ def parse_education(section_text: str) -> List[EducationEntry]:
     matches = [m for m in INSTITUTION_RE.finditer(text)]
     if not matches:
         return []
+    starts = []
+    for i, match in enumerate(matches):
+        start = text.rfind("\n", 0, match.start()) + 1 if i == 0 else match.start()
+        # Baris gelar yang ditulis di atas nama kampus ("Bachelor Degree of Information System"
+        # lalu "HASANUDDIN UNIVERSITY") ikut entri kampus itu. Baris bertahun tidak diambil karena
+        # biasanya milik entri sebelumnya ("Bachelor ..., 2020" di bawah kampus pertama).
+        line_start = text.rfind("\n", 0, match.start()) + 1
+        prefix = text[line_start:match.start()]
+        # Awalan pendek tanpa angka di baris yang sama adalah bagian nama kampus ("HASANUDDIN UNIVERSITY")
+        if not re.search(r"\d", prefix) and len(prefix.split()) <= 6:
+            start = line_start
+            for _ in range(2):
+                prev_start = text.rfind("\n", 0, max(start - 1, 0)) + 1
+                prev = text[prev_start:start].strip()
+                if (start == 0 or not prev or YEAR_RE.search(prev) or INSTITUTION_RE.search(prev)
+                        or not (degree_level_from_text(prev) or _DEGREE_LINE_RE.search(prev))):
+                    break
+                start = prev_start
+        if starts:
+            start = max(start, starts[-1] + 1)
+        starts.append(start)
     chunks: List[Tuple[str, str]] = []  # (nama institusi, potongan teks)
     for i, match in enumerate(matches):
-        start = text.rfind("\n", 0, match.start()) + 1 if i == 0 else matches[i].start()
-        start = min(start, match.start())
-        end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
-        chunks.append((match.group("name"), text[start:end]))
+        end = starts[i + 1] if i + 1 < len(matches) else len(text)
+        chunks.append((match.group("name"), text[starts[i]:end]))
 
     # Gabungkan potongan tanpa tahun/IPK dengan potongan berikutnya, misalnya
     # "VOCATIONAL HIGH SCHOOL, MAJOR IN ..." + "SMKN 1 Dlanggu, 2016".
