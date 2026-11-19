@@ -86,3 +86,11 @@ Hanya label skala yang dibedakan; konteks rubrik sama. Urutan ketiga profil teta
 - Belum dicek: tampilan kolom baru di browser production.
 - Dokumen logika sistem ada di `docs/ARSITEKTUR.md`.
 - Deploy ini (build frontend + restart layanan) juga membawa perubahan lokal sebelumnya yang di bagian "Lanjutan Codex" tercatat belum deploy: rubrik rule-v8 dan ekstraksi v3. Sejak restart ini production memakainya; penilaian lama tidak ditimpa, hanya lamaran baru atau penilaian ulang yang memakai rule-v8.
+
+
+## Domisili dan keahlian dari CV, 19 November 2026 (perubahan lokal, belum deploy)
+
+- Domisili: kota dibaca dari baris kontak, baris alamat, dan baris lokasi di bawah judul CONTACT (`_header_city` di `src/ingestion/extractor.py`, daftar kota di `cv_parser.CITY_NAMES`). Lokasi kantor, tempat lahir, dan kampus tidak dibaca; lebih dari satu kota berarti kosong. Uji lokal 19 CV: 13 terbaca (sebelumnya 2). Breakdown 1.2d.
+- Keahlian: username akun media sosial, nama kota, dan kata sisa tidak lagi lolos (`social_handles`, `is_skill_item`), di jalur Gemini dan pembaca cadangan. Sebelumnya username telanjang seperti pada CV 3605 bisa terkirim ke Jev lewat keahlian.
+- Tes Python 234 lulus, 11 dilewati. Verifikasi memakai teks CV tersimpan di `cv_uji/.teks` secara lokal; tidak ada CV nyata yang dikirim ke layanan luar. Efek di production baru terlihat pada CV yang diunggah setelah deploy.
+- Penyebutan di dokumen memakai "rule" tanpa nomor versi; pengenal `rule-v8` di kode dan database tidak diubah karena dipakai membedakan catatan penilaian lama.

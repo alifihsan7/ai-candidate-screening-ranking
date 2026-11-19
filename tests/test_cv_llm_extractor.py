@@ -551,3 +551,15 @@ def test_other_language_not_in_cv_or_without_result_is_dropped():
         ]
     )
     assert langs == []
+
+
+def test_skills_equal_to_social_handle_or_city_are_dropped_from_model_answer():
+    from src.ingestion.llm_extractor import SECTION_MAP
+
+    text = CV_TEXT.replace("SQL, Python, Power BI", "SQL, Python, Power BI, ranisintetis, Bandung")
+    sections = split_sections(text)
+    state = build_cv_text_state({SECTION_MAP[k]: v for k, v in sections.items() if k in SECTION_MAP}, remove_terms=NAME.split())
+    answer = json.loads(json.dumps(GOOD_ANSWER))
+    answer["keahlian"] = ["SQL", "Python", "Power BI", "ranisintetis", "Bandung"]
+    assert grounded_sections(answer, state, TODAY)["skills"] == ["SQL", "Python", "Power BI", "ranisintetis"]
+    assert grounded_sections(answer, state, TODAY, exclude_skills={"ranisintetis"})["skills"] == ["SQL", "Python", "Power BI"]

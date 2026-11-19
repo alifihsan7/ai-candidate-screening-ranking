@@ -158,3 +158,44 @@ def test_guess_name_skips_labels_and_places():
     assert _guess_name(["Hubungi", "Hubungi Bandung", "Jawa Barat", "Budi Santoso Putra"], "") == "Budi Santoso Putra"
     assert _guess_name(["Hubungi Bandung", "Contact Me", "Jawa Barat"], "") == ""
     assert _guess_name(["Siti Rahma", "Bandung"], "") == "Siti Rahma"
+
+
+# Domisili dari baris kontak, alamat, dan lokasi di kepala CV; username akun tidak jadi keahlian
+
+def _draft(text: str):
+    from src.ingestion.extractor import parse_cv_text_to_draft_form
+
+    return parse_cv_text_to_draft_form(text, application_id="", vacancy_id="VAC-X")
+
+
+def test_domicile_read_from_contact_line_in_header():
+    draft = _draft("Rani Sintetis\nrani@contoh.test | 081200009999 | Bandung\n\nKeahlian\nPython, SQL\n")
+    assert draft["preference"]["current_domicile"] == "Bandung"
+
+
+def test_domicile_read_from_address_line_takes_city_not_kelurahan():
+    draft = _draft("Rani Sintetis\nJl. Mawar No. 1 RT/RW 02/03, Sukasari, Bogor, 16111\n\nKeahlian\nPython, SQL\n")
+    assert draft["preference"]["current_domicile"] == "Bogor"
+
+
+def test_domicile_read_from_location_line_under_contact_heading():
+    text = "Rani Sintetis\n\nKeahlian\nPython, SQL\n\n## CONTACT\nCimahi, Jawa Barat\n"
+    assert _draft(text)["preference"]["current_domicile"] == "Cimahi"
+
+
+def test_domicile_left_empty_when_header_names_several_cities_or_only_office_and_birthplace():
+    several = _draft("Rani Sintetis\nrani@contoh.test\nMakassar / Bandung / Jakarta\n")
+    assert several["preference"]["current_domicile"] == ""
+    office = (
+        "Rani Sintetis\nI was born in Samarinda, East Kalimantan.\n\nPengalaman Kerja\n"
+        "Backend Developer, PT Contoh Sintetis\nMay 2024 - Apr 2025 | Jakarta\n"
+    )
+    assert _draft(office)["preference"]["current_domicile"] == ""
+
+
+def test_social_handle_city_and_stray_words_are_not_skills():
+    text = (
+        "Rani Sintetis\nlinkedin.com/in/ranisintetis\n\nKeahlian\n"
+        "- Python\n- ranisintetis\n- linkedin.com\n- Bandung\n- in\n- Docker\n"
+    )
+    assert _draft(text)["skills"] == ["Python", "Docker"]

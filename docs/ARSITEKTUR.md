@@ -77,7 +77,7 @@ Pelamar tetap mengecek semua isian sebelum mengirim.
 2. Opsi utama ditentukan dari prioritas dan fallback 85% untuk opsi lain.
 3. Untuk opsi utama, Jev menjawab 4 subskor sebagai rincian bagi Recruiter. Skor utama tidak berubah karenanya.
 
-**Catatan penilaian.** Setiap penilaian disimpan lengkap: jawaban, versi rubrik (rule-v8), model Jev, dan persyaratan lowongan saat itu. Kalau data kandidat, pertanyaan, dan lowongannya sama persis, sistem memakai catatan tersimpan dan tidak bertanya ulang. Pertanyaan ulang hanya terjadi kalau Recruiter meminta penilaian ulang. Kalau Jev tidak menjawab setelah beberapa percobaan, lamaran berstatus "Belum dinilai". Tidak ada mesin hitung cadangan.
+**Catatan penilaian.** Setiap penilaian disimpan lengkap: jawaban, versi rubrik (rule), model Jev, dan persyaratan lowongan saat itu. Kalau data kandidat, pertanyaan, dan lowongannya sama persis, sistem memakai catatan tersimpan dan tidak bertanya ulang. Pertanyaan ulang hanya terjadi kalau Recruiter meminta penilaian ulang. Kalau Jev tidak menjawab setelah beberapa percobaan, lamaran berstatus "Belum dinilai". Tidak ada mesin hitung cadangan.
 
 ## Aturan privasi
 

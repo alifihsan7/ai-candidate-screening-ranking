@@ -15,7 +15,7 @@ import re
 from difflib import get_close_matches
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Dict, List, Optional, Tuple
+from typing import Collection, Dict, List, Optional, Tuple
 
 # Bagian CV
 
@@ -700,11 +700,55 @@ _DANGLING_WORDS = {"and", "or", "dan", "atau", "of", "for", "with", "to", "in", 
 _ROLE_ONLY = {"lecturer", "developer", "researcher", "quality engineer", "dosen", "peneliti"}
 
 
-def is_skill_item(value: str) -> bool:
-    return value.strip().casefold() not in _ROLE_ONLY
+CITY_NAMES = (
+    "Jakarta Pusat", "Jakarta Utara", "Jakarta Selatan", "Jakarta Barat", "Jakarta Timur", "Jakarta",
+    "Tangerang Selatan", "Tangerang", "Bandar Lampung", "Banda Aceh", "Tanjung Pinang", "Pangkal Pinang",
+    "Bandung Barat", "Bandung", "Bekasi", "Bogor", "Depok", "Cimahi", "Cirebon", "Sukabumi", "Garut",
+    "Tasikmalaya", "Karawang", "Purwakarta", "Subang", "Sumedang", "Cianjur", "Indramayu", "Kuningan",
+    "Majalengka", "Serang", "Cilegon", "Semarang", "Yogyakarta", "Sleman", "Bantul", "Surakarta", "Solo",
+    "Magelang", "Salatiga", "Pekalongan", "Tegal", "Purwokerto", "Cilacap", "Kudus", "Klaten", "Surabaya",
+    "Malang", "Sidoarjo", "Gresik", "Kediri", "Jember", "Banyuwangi", "Mojokerto", "Madiun", "Denpasar",
+    "Badung", "Medan", "Palembang", "Batam", "Pekanbaru", "Padang", "Jambi", "Bengkulu", "Pontianak",
+    "Banjarmasin", "Balikpapan", "Samarinda", "Makassar", "Manado", "Kendari", "Palu", "Ambon", "Jayapura",
+    "Mataram", "Kupang", "Lhokseumawe", "Cikarang", "Cileungsi", "Cibinong", "Bintaro", "Ciputat",
+)
+_CITY_SET = {name.casefold() for name in CITY_NAMES}
+_STRAY_WORDS = {"in", "at", "on", "of", "and", "the", "di", "dan", "ke", "yang"}
+
+# Nama platform atau alamat situs yang ikut terbaca dari kolom kontak bukan kemampuan
+_PLATFORM_ONLY = {
+    "linkedin", "github", "gitlab", "instagram", "twitter", "facebook", "tiktok", "telegram",
+    "whatsapp", "behance", "dribbble", "portfolio", "website",
+}
+_SITE_ADDRESS_RE = re.compile(r"\b[\w-]+\.(?:com|co\.id|web\.id|ac\.id|id)\b", re.IGNORECASE)
+_HANDLE_URL_RE = re.compile(
+    r"(?:linkedin\.com/(?:in|pub)|github\.com|gitlab\.com|instagram\.com|twitter\.com|x\.com|"
+    r"tiktok\.com/@?|t\.me|behance\.net)/@?([A-Za-z0-9_.-]{3,40})",
+    re.IGNORECASE,
+)
+_HANDLE_LABEL_RE = re.compile(
+    r"\b(?:linkedin|github|gitlab|instagram|ig|twitter|telegram|tiktok)\s*[:\-]\s*@?([A-Za-z0-9_.-]{3,40})",
+    re.IGNORECASE,
+)
+_HANDLE_AT_RE = re.compile(r"(?<![\w.])@([A-Za-z0-9_.]{3,30})")
 
 
-def parse_skill_items(section_text: str) -> List[str]:
+def social_handles(text: str) -> set:
+    """Nama pengguna akun media sosial yang tertulis di CV (huruf kecil), untuk menyaring keahlian."""
+    found = set()
+    for pattern in (_HANDLE_URL_RE, _HANDLE_LABEL_RE, _HANDLE_AT_RE):
+        found |= {m.group(1).strip("._-").casefold() for m in pattern.finditer(text or "")}
+    return {h for h in found if len(h) >= 3}
+
+
+def is_skill_item(value: str, exclude: Collection[str] = ()) -> bool:
+    key = value.strip().casefold()
+    if key in _ROLE_ONLY or key in _PLATFORM_ONLY or key in _CITY_SET or key in _STRAY_WORDS or key in exclude:
+        return False
+    return not _SITE_ADDRESS_RE.search(key)
+
+
+def parse_skill_items(section_text: str, exclude: Collection[str] = ()) -> List[str]:
     items: List[str] = []
     for raw_line in section_text.splitlines():
         line = _strip_bullets(raw_line)
@@ -731,6 +775,6 @@ def parse_skill_items(section_text: str) -> List[str]:
             continue
         for part in parts:
             part = part.strip(" .-")
-            if 1 <= len(part.split()) <= 5 and 1 < len(part) <= 40 and is_skill_item(part):
+            if 1 <= len(part.split()) <= 5 and 1 < len(part) <= 40 and is_skill_item(part, exclude):
                 items.append(part)
     return items

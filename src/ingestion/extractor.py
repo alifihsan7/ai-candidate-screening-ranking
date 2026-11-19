@@ -23,6 +23,8 @@ from src.ingestion.cv_parser import (
     parse_education,
     parse_experiences,
     parse_skill_items,
+    CITY_NAMES as _CITY_NAMES,
+    social_handles,
     section_of_heading,
     split_sections,
 )
@@ -316,6 +318,68 @@ REGION_REGEX = re.compile(r"\b(?:Kota|Kabupaten|Kab\.)\s+([A-Z][a-z]+(?:\s+(?:Ut
 CITY_TAIL_REGEX = re.compile(r"[,|]\s*([A-Z][a-z]+(?:\s+(?:Utara|Selatan|Barat|Timur|Pusat|Tengah))?)\s*(?:,\s*(?:Indonesia|[A-Z][a-z]+(?:\s[A-Z][a-z]+)?))?\s*$")
 
 
+# Kota besar dan kabupaten yang sering muncul di kepala CV. Hanya dipakai di baris kontak dan baris lokasi
+# paling atas CV, supaya nama kampus atau kantor di bagian lain tidak terbaca sebagai domisili.
+_REGION_WORDS = (
+    "indonesia", "jawa barat", "jawa tengah", "jawa timur", "dki jakarta", "banten", "di yogyakarta",
+    "bali", "sumatera utara", "sumatera selatan", "sumatera barat", "lampung", "riau", "kalimantan timur",
+    "kalimantan selatan", "kalimantan barat", "sulawesi selatan", "sulawesi utara", "west java", "central java",
+    "east java", "kota", "kab", "kabupaten", "id",
+)
+_CITY_RE = re.compile(
+    r"(?<![A-Za-z])(" + "|".join(re.escape(c) for c in _CITY_NAMES) + r")(?![A-Za-z])", re.IGNORECASE
+)
+_CANON_CITY = {c.casefold(): c for c in _CITY_NAMES}
+_CONTACT_LINE = re.compile(
+    r"@|\+?\d[\d\s().-]{7,}\d|linkedin|github|\b(?:alamat|address|domisili|lokasi|location)\b", re.IGNORECASE
+)
+_HEADER_LINES = 20
+
+
+_ADDRESS_MARK = re.compile(r"\b(?:jl|jln|jalan|gg|gang)\b\.?|\brt\b\.?\s*/?\s*\d|\brw\b\.?\s*\d|\b\d{5}\b", re.IGNORECASE)
+_CONTACT_HEADING = re.compile(r"^\W*(?:contact|kontak|hubungi|personal\s+(?:info|details?))\b", re.IGNORECASE)
+
+
+def _is_location_line(line: str) -> bool:
+    """Baris yang isinya hanya kota dan wilayah, misalnya "Bandung, Jawa Barat"."""
+    pieces = [p.strip().casefold() for p in re.split(r"[,|/•·]", re.sub(r"[^\w\s,|/•·.]", " ", line)) if p.strip()]
+    return bool(pieces) and all(
+        _CITY_RE.fullmatch(p) or p in _REGION_WORDS or re.sub(r"^(?:kota|kab\.?|kabupaten)\s+", "", p) in _CANON_CITY
+        for p in pieces
+    )
+
+
+def _header_city(text: str) -> str:
+    """Kota dari baris kontak, baris alamat, atau baris lokasi di kepala CV.
+
+    Contoh: "a@b.com | 0812... | Bandung", "Jl. Mawar 1, Bogor, 16111", "Bandung, Jawa Barat" di bawah
+    judul CONTACT. Lokasi kantor, tempat lahir, dan kampus tidak dibaca. Bila baris-baris itu menyebut lebih
+    dari satu kota, hasilnya kosong (tidak menebak).
+    """
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    contact_zone = set()
+    for n, line in enumerate(lines):
+        if _CONTACT_HEADING.match(line):
+            contact_zone.update(range(n + 1, n + 8))
+    cities = {}
+    for n, line in enumerate(lines):
+        if len(line) > 160 or not _CITY_RE.search(line):
+            continue
+        found = [m.group(1) for m in _CITY_RE.finditer(line)]
+        in_header = n < _HEADER_LINES
+        if _ADDRESS_MARK.search(line) and (in_header or n in contact_zone):
+            picked = found[-1:]  # kota biasanya di akhir alamat
+        elif _is_location_line(line) and (in_header or n in contact_zone):
+            picked = found
+        elif in_header and _CONTACT_LINE.search(line):
+            picked = found
+        else:
+            continue
+        for city in picked:
+            cities.setdefault(city.casefold(), _CANON_CITY[city.casefold()])
+    return next(iter(cities.values())) if len(cities) == 1 else ""
+
+
 def _guess_domicile(text: str) -> str:
     """Kota domisili hanya bila tertulis: "Domisili: X", "based in X", atau alamat dengan "Kota/Kab. X".
 
@@ -340,7 +404,7 @@ def _guess_domicile(text: str) -> str:
                for m in REGION_REGEX.finditer(line)]
     if regions:
         return regions[-1]
-    return ""
+    return _header_city(text)
 
 
 def _dedupe(items: List[str], limit: int) -> List[str]:
@@ -456,7 +520,7 @@ def parse_cv_text_to_draft_form(
         found.append("experiences")
 
     # 4. Keahlian
-    skills = _dedupe(parse_skill_items(sections.get("skills", "")) + _known_skills(plain), 30)
+    skills = _dedupe(parse_skill_items(sections.get("skills", ""), social_handles(plain)) + _known_skills(plain), 30)
     if skills:
         found.append("skills")
 

@@ -31,12 +31,20 @@ from collections import Counter
 from datetime import date
 from difflib import SequenceMatcher
 from dataclasses import replace
-from typing import Any, Dict, List, Optional
+from typing import Any, Collection, Dict, List, Optional
 
 import httpx
 
 from src.domain.schemas import EducationLevel, LanguageTestType
-from src.ingestion.cv_parser import DATE_RANGE_RE, _nice_case, _parse_date, fix_month_typos, is_skill_item, months_between
+from src.ingestion.cv_parser import (
+    DATE_RANGE_RE,
+    _nice_case,
+    _parse_date,
+    fix_month_typos,
+    is_skill_item,
+    months_between,
+    social_handles,
+)
 from src.screening.genai_client import CircuitBreaker, GenAiClient, GenAiError, GenAiSettings
 from src.screening.pii_gate import JevState, build_cv_text_state
 
@@ -248,7 +256,11 @@ def _other_language(item: Dict[str, Any], g: "Grounding") -> Optional[Dict[str, 
 
 
 def grounded_sections(
-    raw: Dict[str, Any], state: JevState, today: Optional[date] = None, report: Optional[Counter] = None
+    raw: Dict[str, Any],
+    state: JevState,
+    today: Optional[date] = None,
+    report: Optional[Counter] = None,
+    exclude_skills: Collection[str] = (),
 ) -> Dict[str, Any]:
     """Bagian formulir dari jawaban model, hanya dengan nilai yang terbukti ada di teks CV."""
     g = Grounding(state)
@@ -311,7 +323,7 @@ def grounded_sections(
     seen = set()
     for value in raw.get("keahlian") or []:
         skill = g.text(value, "keahlian")
-        if skill and is_skill_item(skill) and len(skill) <= 60 and skill.lower() not in seen:
+        if skill and is_skill_item(skill, exclude_skills) and len(skill) <= 60 and skill.lower() not in seen:
             seen.add(skill.lower())
             skills.append(skill)
     if "keahlian" in raw:
@@ -405,7 +417,9 @@ async def extract_with_genai(
         logger.warning("Ekstraksi CV dengan AI generatif gagal (%.1f dtk): %s", time.monotonic() - started, exc)
         return draft
     dropped: Counter = Counter()
-    sections = grounded_sections(raw, state, today, report=dropped)
+    sections = grounded_sections(
+        raw, state, today, report=dropped, exclude_skills=social_handles(" ".join(cv_sections.values()))
+    )
     # Hanya nama bagian dan jumlah; isi CV tidak dicatat
     logger.info(
         "Ekstraksi CV AI generatif %.1f dtk: dikirim %s, terisi %s, dibuang karena tidak ada di CV %s",
