@@ -117,10 +117,12 @@ if FRONTEND_DIST.exists() and (FRONTEND_DIST / "index.html").exists():
         try:
             resolved = (FRONTEND_DIST / full_path).resolve()
             if resolved.is_relative_to(FRONTEND_DIST.resolve()) and resolved.is_file():
-                return FileResponse(resolved)
+                # index.html selalu dicek ulang supaya pengguna tidak tertahan di kode lama setelah deploy
+                headers = {"Cache-Control": "no-cache"} if resolved.name == "index.html" else None
+                return FileResponse(resolved, headers=headers)
         except (ValueError, RuntimeError):
             pass
-        return FileResponse(FRONTEND_DIST / "index.html")
+        return FileResponse(FRONTEND_DIST / "index.html", headers={"Cache-Control": "no-cache"})
 else:
     @app.get("/", tags=["Root"])
     def root():
