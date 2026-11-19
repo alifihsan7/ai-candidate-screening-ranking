@@ -119,6 +119,7 @@ export interface JobPositionRequirement {
   minimum_gpa: number;
   recommended_majors: string[];
   required_experience_months: number;
+  experience_requirements?: string[];
   key_competencies: string[];
   key_qualifications?: string[];
   work_location: string;

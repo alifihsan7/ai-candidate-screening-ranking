@@ -217,6 +217,7 @@ class JobPositionRequirement(BaseModel):
     minimum_gpa: float = Field(default=3.00, ge=0.0, le=4.0)
     recommended_majors: List[str] = Field(default_factory=list)
     required_experience_months: int = Field(default=0, ge=0)
+    experience_requirements: List[str] = Field(default_factory=list, description="Poin pengalaman yang dicari; hanya tampilan, tidak dikirim ke Jev")
     key_competencies: List[str] = Field(..., min_length=1)
     key_qualifications: List[str] = Field(default_factory=list)
     work_location: str = Field(..., description="Lokasi penugasan (contoh: Jakarta Selatan)")

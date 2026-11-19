@@ -61,7 +61,7 @@ class ReassessAllResult(BaseModel):
 
 
 def bias_warnings(vacancy: JobPositionRequirement) -> List[str]:
-    texts = [vacancy.position_title, *vacancy.key_competencies, *vacancy.key_qualifications]
+    texts = [vacancy.position_title, *vacancy.key_competencies, *vacancy.key_qualifications, *vacancy.experience_requirements]
     warnings = []
     for pattern, label in BIAS_PATTERNS:
         hits = sorted({t for t in texts if re.search(pattern, t, re.IGNORECASE)})

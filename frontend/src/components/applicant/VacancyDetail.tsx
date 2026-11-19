@@ -60,6 +60,7 @@ export const VacancyDetail: React.FC<VacancyDetailProps> = ({ vacancy, onBack, o
     </dl>
 
     <Section title="Kompetensi yang dicari" items={vacancy.key_competencies} />
+    <Section title="Pengalaman yang dicari" items={vacancy.experience_requirements ?? []} />
     <Section title="Kualifikasi" items={vacancy.key_qualifications ?? []} />
     <Section title="Jurusan yang direkomendasikan" items={vacancy.recommended_majors} />
 

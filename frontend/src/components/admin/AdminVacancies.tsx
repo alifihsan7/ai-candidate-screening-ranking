@@ -47,6 +47,7 @@ interface Draft {
   minimum_gpa: string;
   recommended_majors: string[];
   required_experience_months: string;
+  experience_requirements: string[];
   key_competencies: string[];
   key_qualifications: string[];
   work_location: string;
@@ -70,6 +71,7 @@ const EMPTY: Draft = {
   minimum_gpa: '3.00',
   recommended_majors: [],
   required_experience_months: '0',
+  experience_requirements: [],
   key_competencies: [],
   key_qualifications: [],
   work_location: '',
@@ -96,6 +98,7 @@ function toDraft(v: JobPositionRequirement, sortOrder: number | null): Draft {
     minimum_gpa: String(v.minimum_gpa),
     recommended_majors: v.recommended_majors ?? [],
     required_experience_months: String(v.required_experience_months ?? 0),
+    experience_requirements: v.experience_requirements ?? [],
     key_competencies: v.key_competencies ?? [],
     key_qualifications: v.key_qualifications ?? [],
     work_location: v.work_location,
@@ -130,6 +133,7 @@ function toInput(d: Draft): VacancyInput {
     minimum_gpa: Number(d.minimum_gpa),
     recommended_majors: d.recommended_majors,
     required_experience_months: Number(d.required_experience_months) || 0,
+    experience_requirements: d.experience_requirements,
     key_competencies: d.key_competencies,
     key_qualifications: d.key_qualifications,
     work_location: d.work_location.trim(),
@@ -314,6 +318,7 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
           </div>
           <TagInput label="Jurusan yang direkomendasikan" tags={d.recommended_majors} onChange={(tags) => update({ recommended_majors: tags })} placeholder="Ketik jurusan lalu Enter" countNoun="jurusan" />
           <TagInput label="Kompetensi kunci *" tags={d.key_competencies} onChange={(tags) => update({ key_competencies: tags })} placeholder="Ketik kompetensi lalu Enter" countNoun="kompetensi" />
+          <TagInput label="Pengalaman yang dibutuhkan (poin)" tags={d.experience_requirements} onChange={(tags) => update({ experience_requirements: tags })} placeholder="Ketik poin pengalaman lalu Enter" countNoun="poin pengalaman" />
           <TagInput label="Kualifikasi" tags={d.key_qualifications} onChange={(tags) => update({ key_qualifications: tags })} placeholder="Ketik kualifikasi lalu Enter" countNoun="kualifikasi" />
         </section>
 
