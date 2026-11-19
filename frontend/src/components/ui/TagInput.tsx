@@ -1,6 +1,14 @@
 import React, { useState } from 'react';
 import { X, Plus } from 'lucide-react';
 
+/** Judul bagian yang dikenali saat menempel teks beberapa baris. */
+export interface PasteHeading {
+  /** Awalan yang ditambahkan ke tiap baris di bawah judul ini, misalnya "Nilai tambah: ". */
+  prefix?: string;
+  /** Baris di bawah judul ini dibuang (misalnya ringkasan yang bukan butir). */
+  skip?: boolean;
+}
+
 interface TagInputProps {
   id?: string;
   label?: string;
@@ -12,6 +20,8 @@ interface TagInputProps {
   hint?: string;
   required?: boolean;
   countNoun?: string;
+  /** Judul (huruf kecil, tanpa titik dua) yang dikenali saat menempel; judulnya sendiri tidak jadi item. */
+  pasteHeadings?: Record<string, PasteHeading>;
 }
 
 export const TagInput: React.FC<TagInputProps> = ({
@@ -25,6 +35,7 @@ export const TagInput: React.FC<TagInputProps> = ({
   hint,
   required = false,
   countNoun = 'skill',
+  pasteHeadings,
 }) => {
   const [inputValue, setInputValue] = useState('');
 
@@ -51,10 +62,19 @@ export const TagInput: React.FC<TagInputProps> = ({
     const pasted = e.clipboardData.getData('text');
     if (!/\r?\n/.test(pasted)) return;
     e.preventDefault();
-    const lines = pasted
-      .split(/\r?\n/)
-      .map((line) => line.replace(/^\s*(?:[-*+•·▪◦●○➢>]|\d+[.)])\s*/, '').trim())
-      .filter(Boolean);
+    const lines: string[] = [];
+    let current: PasteHeading = {};
+    for (const raw of pasted.split(/\r?\n/)) {
+      const line = raw.replace(/^\s*(?:[-*+•·▪◦●○➢>]|\d+[.)])\s*/, '').trim();
+      if (!line) continue;
+      const heading = pasteHeadings?.[line.replace(/\s*:\s*$/, '').toLowerCase()];
+      if (heading) {
+        current = heading;
+        continue;
+      }
+      if (current.skip) continue;
+      lines.push(`${current.prefix ?? ''}${line}`);
+    }
     const next = [...tags];
     for (const line of lines) {
       if (!next.some((t) => t.toLowerCase() === line.toLowerCase())) next.push(line);

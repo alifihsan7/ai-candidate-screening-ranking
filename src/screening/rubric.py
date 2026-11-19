@@ -24,7 +24,7 @@ from src.domain.schemas import JobPositionRequirement, bonus_text, is_duty, scor
 
 from typesafe_sdk import Choice, Noul, Question, Score
 
-RUBRIC_VERSION = "rule-v6"
+RUBRIC_VERSION = "rule-v7"
 
 # Kualifikasi berawalan "Nilai tambah:" adalah bonus, bukan syarat wajib
 BONUS_NOTE = (

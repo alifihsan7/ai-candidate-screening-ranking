@@ -7,8 +7,7 @@ import {
   reassessAllForVacancy,
   updateVacancy,
 } from '../../services/api';
-import { splitQualifications, joinQualifications, type QualificationSections } from '../../utils/qualifications';
-import { TagInput } from '../ui/TagInput';
+import { TagInput, type PasteHeading } from '../ui/TagInput';
 import { CampusTagInput } from '../ui/CampusInput';
 import { CustomSelect } from '../ui/CustomSelect';
 import { CurrencyInput } from '../ui/CurrencyInput';
@@ -60,6 +59,15 @@ interface Draft {
   tier_2: string[];
   tier_3: string[];
 }
+
+// Judul bagian yang dikenali saat menempel teks lowongan ke kolom Kualifikasi
+const QUALIFICATION_HEADINGS: Record<string, PasteHeading> = {
+  kualifikasi: {},
+  'kualifikasi utama': {},
+  'ringkasan peran': { skip: true },
+  'tanggung jawab': { prefix: 'Tanggung jawab: ' },
+  'nilai tambah': { prefix: 'Nilai tambah: ' },
+};
 
 const EMPTY: Draft = {
   vacancy_id: '',
@@ -320,19 +328,7 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
           <TagInput label="Jurusan yang direkomendasikan" tags={d.recommended_majors} onChange={(tags) => update({ recommended_majors: tags })} placeholder="Ketik jurusan lalu Enter" countNoun="jurusan" />
           <TagInput label="Kompetensi kunci *" tags={d.key_competencies} onChange={(tags) => update({ key_competencies: tags })} placeholder="Ketik kompetensi lalu Enter" countNoun="kompetensi" />
           <TagInput label="Pengalaman yang dibutuhkan" tags={d.experience_requirements} onChange={(tags) => update({ experience_requirements: tags })} placeholder="Ketik pengalaman lalu Enter" countNoun="pengalaman" />
-          {(() => {
-            const sections = splitQualifications(d.key_qualifications);
-            const change = (part: Partial<QualificationSections>) =>
-              update({ key_qualifications: joinQualifications({ ...sections, ...part }) });
-            return (
-              <div className="flex flex-col gap-5 p-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
-                <h3 className="m-0 font-display text-base font-bold text-[#0F172A]">Kualifikasi</h3>
-                <TagInput label="Tanggung jawab" hint="Tampil untuk pelamar, tidak ikut dinilai." tags={sections.duties} onChange={(tags) => change({ duties: tags })} placeholder="Ketik tanggung jawab lalu Enter, atau tempel beberapa baris" countNoun="tanggung jawab" />
-                <TagInput label="Kualifikasi utama" hint="Dinilai: tiap butir dinilai terpenuhi atau belum." tags={sections.main} onChange={(tags) => change({ main: tags })} placeholder="Ketik kualifikasi lalu Enter, atau tempel beberapa baris" countNoun="kualifikasi" />
-                <TagInput label="Nilai tambah" hint="Bonus: menambah penilaian bila dimiliki, tidak jadi kekurangan bila tidak." tags={sections.bonus} onChange={(tags) => change({ bonus: tags })} placeholder="Ketik nilai tambah lalu Enter, atau tempel beberapa baris" countNoun="nilai tambah" />
-              </div>
-            );
-          })()}
+          <TagInput label="Kualifikasi" tags={d.key_qualifications} onChange={(tags) => update({ key_qualifications: tags })} placeholder="Ketik kualifikasi lalu Enter, atau tempel beberapa baris" countNoun="kualifikasi" pasteHeadings={QUALIFICATION_HEADINGS} hint='Tempel teks lowongan lengkap: judul "Tanggung jawab" dan "Nilai tambah" otomatis jadi awalan tiap butir, "Ringkasan peran" dilewati.' />
         </section>
 
         <section className={sectionClass}>
