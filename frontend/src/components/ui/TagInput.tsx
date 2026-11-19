@@ -74,13 +74,13 @@ export const TagInput: React.FC<TagInputProps> = ({
         {tags.map((tag, idx) => (
           <span
             key={`${tag}-${idx}`}
-            className="pop inline-flex items-center gap-1 pl-3 pr-1 py-1 rounded-full text-sm font-medium bg-[#2563EB] text-white"
+            className="pop inline-flex items-start gap-1 max-w-full pl-3.5 pr-1.5 py-1.5 rounded-xl text-sm leading-relaxed font-medium bg-[#2563EB] text-white text-left"
           >
-            <span>{tag}</span>
+            <span className="min-w-0 py-0.5 break-words">{tag}</span>
             <button
               type="button"
               onClick={() => removeTag(idx)}
-              className="w-7 h-7 flex items-center justify-center rounded-full text-white hover:bg-white/20 transition-colors"
+              className="w-7 h-7 flex-shrink-0 flex items-center justify-center rounded-full text-white hover:bg-white/20 transition-colors"
               aria-label={`Hapus ${tag}`}
             >
               <X className="w-3 h-3" />
