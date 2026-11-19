@@ -33,8 +33,10 @@ export type LanguageTestType =
 
 export interface LanguageCertification {
   test_type: LanguageTestType | string;
-  score: number;
+  score: number | null;
   certificate_year?: number | null;
+  test_name?: string | null;
+  level?: string | null;
 }
 
 export interface EducationHistory {

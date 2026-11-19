@@ -19,7 +19,7 @@ from typesafe_sdk import AsyncTypeSafeClient, RetryPolicy
 
 from auth_helpers import login_as_applicant
 from fake_jev import FakeJev
-from src.domain.schemas import CampusTierConfig, EducationLevel, JobPositionRequirement
+from src.domain.schemas import CampusTierConfig, EducationLevel, JobPositionRequirement, LanguageCertification
 from src.ingestion.sanitizer import sanitize_and_isolate_pii
 from src.screening.assessment_log import InMemoryAssessmentStore
 from src.screening.jev_client import JevAssessor, JevClient, JevSettings
@@ -189,6 +189,47 @@ def test_jev_state_contains_only_allowlisted_sections():
     assert state.data["pengalaman"][0]["durasi_bulan"] == 40
     assert "teknologi" in state.data["proyek"][0]
     assert state.data["bahasa"] == [{"jenis_tes": "IELTS", "skor": 7.0}]
+
+
+def test_other_language_certification_sends_its_name_to_jev():
+    submission = _clean_submission()
+    other = {"test_type": "OTHER", "score": 85, "test_name": " JLPT N2 "}
+    ielts = {"test_type": "IELTS", "score": 7.0, "test_name": "dibuang karena bukan OTHER"}
+    langs = [LanguageCertification(**other), LanguageCertification(**ielts)]
+    state = build_jev_state(submission.model_copy(update={"languages": langs}))
+    assert state.data["bahasa"] == [
+        {"jenis_tes": "OTHER", "skor": 85.0, "nama_tes": "JLPT N2"},
+        {"jenis_tes": "IELTS", "skor": 7.0},
+    ]
+
+
+def test_other_language_certification_with_level_only_is_sent_without_score():
+    submission = _clean_submission()
+    langs = [LanguageCertification(test_type="OTHER", test_name="JLPT", level=" N2 ")]
+    state = build_jev_state(submission.model_copy(update={"languages": langs}))
+    assert state.data["bahasa"] == [{"jenis_tes": "OTHER", "nama_tes": "JLPT", "level_tes": "N2"}]
+
+
+def test_language_certification_needs_score_or_level():
+    with pytest.raises(ValueError):
+        LanguageCertification(test_type="OTHER", test_name="JLPT")
+    with pytest.raises(ValueError):
+        LanguageCertification(test_type="IELTS", level="B2")
+    assert LanguageCertification(test_type="IELTS", score=7, level="B2").level is None
+
+
+def test_other_language_certification_without_name_sends_no_name_key():
+    submission = _clean_submission()
+    langs = [LanguageCertification(test_type="OTHER", score=85)]
+    state = build_jev_state(submission.model_copy(update={"languages": langs}))
+    assert state.data["bahasa"] == [{"jenis_tes": "OTHER", "skor": 85.0}]
+
+
+def test_other_language_name_with_contact_is_scrubbed_before_sending():
+    submission = _clean_submission()
+    langs = [LanguageCertification(test_type="OTHER", score=1, test_name="HSK budi@contoh.test")]
+    state = build_jev_state(submission.model_copy(update={"languages": langs}))
+    assert "budi@contoh.test" not in json.dumps(state.data)
 
 
 def test_high_school_education_without_gpa_is_allowed_and_not_sent_to_jev():

@@ -73,7 +73,7 @@ ALLOWED_STATE_SCHEMA: Dict[str, Any] = {
     "pengalaman": [{"perusahaan": str, "jabatan": str, "durasi_bulan": int, "uraian": str}],
     "proyek": [{"nama": str, "peran": str, "teknologi": [str]}],
     "keahlian": [str],
-    "bahasa": [{"jenis_tes": str, "skor": float}],
+    "bahasa": [{"jenis_tes": str, "skor": float, "nama_tes": str, "level_tes": str}],
     "preferensi": {"gaji_diharapkan": float, "domisili_kota": str, "bersedia_ditempatkan": bool},
 }
 
@@ -163,6 +163,20 @@ def _text(value: Optional[str]) -> str:
     return scrub_free_text(value or "").strip()
 
 
+def _language_entry(lang: Any) -> Dict[str, Any]:
+    entry: Dict[str, Any] = {"jenis_tes": lang.test_type.value}
+    if lang.score is not None:
+        entry["skor"] = float(lang.score)
+    # Nama dan level hanya ada untuk jenis OTHER; kunci dihilangkan bila kosong
+    name = _text(lang.test_name)
+    if name:
+        entry["nama_tes"] = name
+    level = _text(lang.level)
+    if level:
+        entry["level_tes"] = level
+    return entry
+
+
 def build_jev_state(submission: CandidateFormSubmission, *, include_campus: bool = False) -> JevState:
     """Menyusun data untuk Jev dari daftar izin dan memvalidasinya.
 
@@ -204,10 +218,7 @@ def build_jev_state(submission: CandidateFormSubmission, *, include_campus: bool
             for p in submission.portfolios
         ],
         "keahlian": [_text(s) for s in submission.skills],
-        "bahasa": [
-            {"jenis_tes": lang.test_type.value, "skor": float(lang.score)}
-            for lang in submission.languages
-        ],
+        "bahasa": [_language_entry(lang) for lang in submission.languages],
         "preferensi": {
             "gaji_diharapkan": float(submission.preference.expected_salary),
             "domisili_kota": _text(submission.preference.current_domicile),

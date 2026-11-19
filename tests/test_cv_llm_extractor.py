@@ -506,3 +506,48 @@ def test_token_usage_is_read_from_plain_and_streamed_responses():
     )
     assert usage_from_response(sse) == (50, 7)
     assert usage_from_response(httpx.Response(200, json={"choices": []})) is None
+
+
+# Sertifikasi bahasa selain TOEFL/IELTS/TOEIC
+
+OTHER_CV_TEXT = CV_TEXT.replace(
+    "TOEFL ITP: 553", "TOEFL ITP: 553\nJLPT N2, lulus 2022\nHSK 4 skor 265\nKursus Bahasa Jepang Dasar"
+)
+
+
+def _other_state():
+    from src.ingestion.llm_extractor import SECTION_MAP
+
+    sections = split_sections(OTHER_CV_TEXT)
+    return build_cv_text_state({SECTION_MAP[k]: v for k, v in sections.items() if k in SECTION_MAP}, remove_terms=NAME.split())
+
+
+def _languages_from(answer_languages):
+    answer = json.loads(json.dumps(GOOD_ANSWER))
+    answer["bahasa"] = answer_languages
+    return grounded_sections(answer, _other_state(), TODAY).get("languages", [])
+
+
+def test_other_language_with_level_and_score_is_kept_when_written_in_cv():
+    langs = _languages_from(
+        [
+            {"jenis_tes": "OTHER", "nama_tes": "JLPT", "skor": None, "level": "N2"},
+            {"jenis_tes": "OTHER", "nama_tes": "HSK 4", "skor": 265, "level": ""},
+        ]
+    )
+    assert langs == [
+        {"test_type": "OTHER", "test_name": "JLPT", "level": "N2"},
+        {"test_type": "OTHER", "test_name": "HSK 4", "score": 265.0},
+    ]
+
+
+def test_other_language_not_in_cv_or_without_result_is_dropped():
+    langs = _languages_from(
+        [
+            {"jenis_tes": "OTHER", "nama_tes": "DELF", "skor": None, "level": "B2"},
+            {"jenis_tes": "OTHER", "nama_tes": "JLPT", "skor": None, "level": "N1"},
+            {"jenis_tes": "OTHER", "nama_tes": "Kursus Bahasa Jepang Dasar", "skor": None, "level": ""},
+            {"jenis_tes": "OTHER", "nama_tes": "", "skor": None, "level": "N2"},
+        ]
+    )
+    assert langs == []

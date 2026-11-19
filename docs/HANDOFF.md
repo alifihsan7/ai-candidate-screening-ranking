@@ -73,3 +73,16 @@ Validasi lanjutan: seluruh tes Python **220 lulus, 11 dilewati** (Docling opt-in
 | Tidak relevan | 18,84 | 22,75 |
 
 Hanya label skala yang dibedakan; konteks rubrik sama. Urutan ketiga profil tetap. Sampel kecil ini mendukung adanya pengaruh skala, tetapi bukan bukti semua selisih skor 19 CV disebabkan skala. **19 CV nyata belum dinilai ulang**; tabel pembanding sudah dijadikan acuan IPK/gaji, belum menyalin seluruh input teman atau mengubah database production. Tidak ada deploy/restart/build frontend.
+
+
+## Sertifikasi bahasa lainnya, 19 November 2026 (sudah di-deploy)
+
+- Formulir pelamar, bagian Sertifikat Bahasa: pilihan "Sertifikasi Bahasa Lainnya" punya kolom Nama Sertifikasi (wajib), Skor (kalau ada), dan Level (kalau ada, misalnya N2 atau B2). Wajib mengisi skor atau level. TOEFL, IELTS, dan TOEIC tidak berubah. Baris breakdown 1.3b dan 1.3c; PRD bagian 2.
+- Ke Jev terkirim `nama_tes`, `skor`, `level_tes` setelah disaring kontaknya, hanya bila terisi. Rubrik tetap rule-v8, jadi skor tidak bergeser. Detail Kandidat menampilkan nama dan hasilnya.
+- Ekstraksi `ekstraksi-cv-v4`: Gemini mengisi sertifikasi bahasa lain dari CV dengan pengaman G-02 (nama dan hasil wajib tertulis di teks CV). Pembaca cadangan tanpa AI belum mengisi jenis ini.
+- Nama wajib hanya di formulir, tidak di server, supaya data lama tetap terbaca. Level teks bebas, maksimal 20 karakter.
+- Uji: tes Python 228 lulus, 11 dilewati; `tsc` dan `oxlint` bersih. Uji Gemini asli dengan 5 CV sintetis (JLPT, HSK, DELF, Cambridge, Goethe, TOPIK, Duolingo): sertifikat non-bahasa dan kursus tanpa hasil tes tidak ikut terambil. Belum diuji ke 19 CV nyata (butuh persetujuan pemilik).
+- Catatan kecil: tingkat kadang ikut di nama ("HSK 4", "Cambridge English B2 First"), kolom level kosong. Hasilnya benar, hanya kurang rapi.
+- Belum dicek: tampilan kolom baru di browser production.
+- Dokumen logika sistem ada di `docs/ARSITEKTUR.md`.
+- Deploy ini (build frontend + restart layanan) juga membawa perubahan lokal sebelumnya yang di bagian "Lanjutan Codex" tercatat belum deploy: rubrik rule-v8 dan ekstraksi v3. Sejak restart ini production memakainya; penilaian lama tidak ditimpa, hanya lamaran baru atau penilaian ulang yang memakai rule-v8.

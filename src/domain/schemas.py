@@ -90,8 +90,29 @@ class LanguageTestType(str, Enum):
 
 class LanguageCertification(BaseModel):
     test_type: LanguageTestType = Field(..., description="Jenis tes kecakapan bahasa terstandarisasi")
-    score: float = Field(..., ge=0.0, description="Skor pencapaian sertifikasi")
+    score: Optional[float] = Field(default=None, ge=0.0, description="Skor pencapaian sertifikasi; boleh kosong bila jenis OTHER punya level")
+    level: Optional[str] = Field(
+        default=None,
+        max_length=20,
+        description="Level berupa huruf atau tingkat (misalnya N2, B2) untuk jenis OTHER; diabaikan untuk jenis lain",
+    )
     certificate_year: Optional[int] = Field(default=None, ge=1990, le=2035)
+    test_name: Optional[str] = Field(
+        default=None,
+        max_length=60,
+        description="Nama sertifikasi bila jenis tes OTHER (misalnya JLPT, HSK); diabaikan untuk jenis lain",
+    )
+
+    @model_validator(mode="after")
+    def keep_name_only_for_other(self) -> "LanguageCertification":
+        is_other = self.test_type == LanguageTestType.OTHER
+        name = (self.test_name or "").strip()
+        level = (self.level or "").strip()
+        self.test_name = name if is_other and name else None
+        self.level = level if is_other and level else None
+        if self.score is None and not self.level:
+            raise ValueError("Skor wajib diisi; untuk sertifikasi lainnya boleh diganti level")
+        return self
 
     @model_validator(mode="before")
     @classmethod

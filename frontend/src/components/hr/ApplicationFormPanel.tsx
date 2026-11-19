@@ -187,7 +187,8 @@ export const ApplicationFormPanel: React.FC<{ applicationId: string }> = ({ appl
           <ul className="list-none m-0 p-0 flex flex-col gap-2 text-[15px] text-slate-800">
             {form.languages.map((l, i) => (
               <li key={i}>
-                {l.test_type.replace('_', ' ')}: {l.score}
+                {l.test_type === 'OTHER' ? l.test_name || 'Sertifikasi lainnya' : l.test_type.replace('_', ' ')}:{' '}
+                {[l.score, l.level].filter((v) => v !== null && v !== undefined && v !== '').join(' / ')}
                 {l.certificate_year ? ` (${l.certificate_year})` : ''}
               </li>
             ))}

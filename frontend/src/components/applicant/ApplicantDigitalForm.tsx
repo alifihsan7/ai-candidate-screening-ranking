@@ -218,6 +218,16 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
       newErrors.skills = 'Minimal cantumkan 1 keahlian teknis / kompetensi.';
     }
 
+    form.languages.forEach((lang, idx) => {
+      const noScore = lang.score === null || lang.score === undefined || Number.isNaN(lang.score);
+      if (lang.test_type === 'OTHER') {
+        if (!lang.test_name?.trim()) newErrors[`lang_name_${idx}`] = 'Nama sertifikasi wajib diisi.';
+        if (noScore && !lang.level?.trim()) newErrors[`lang_score_${idx}`] = 'Isi skor atau level.';
+      } else if (noScore) {
+        newErrors[`lang_score_${idx}`] = 'Skor wajib diisi.';
+      }
+    });
+
     form.experiences.forEach((exp, idx) => {
       if (!exp.job_title?.trim() || exp.job_title.trim().length < 2) {
         newErrors[`exp_title_${idx}`] = `Jabatan pada pengalaman ke-${idx + 1} wajib diisi.`;
@@ -792,7 +802,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
             {sectionHead(
               Languages,
               '5. Sertifikat Bahasa',
-              'TOEFL, IELTS, atau TOEIC, kalau ada.',
+              'TOEFL, IELTS, TOEIC, atau sertifikasi lain, kalau ada.',
               <button type="button" onClick={addLanguage} className={addBtn}>
                 <Plus aria-hidden="true" className="w-4 h-4" />
                 <span>Tambah Sertifikasi</span>
@@ -810,20 +820,62 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
                       label="Jenis Tes"
                       options={LANGUAGE_TYPE_OPTIONS}
                       value={String(lang.test_type)}
-                      onChange={(val) => updateLanguage(idx, { test_type: val })}
+                      onChange={(val) =>
+                        updateLanguage(
+                          idx,
+                          val === 'OTHER'
+                            ? { test_type: val, score: null }
+                            : { test_type: val, test_name: null, level: null },
+                        )
+                      }
                     />
                   </div>
+                  {lang.test_type === 'OTHER' && (
+                    <div className="w-full md:w-56">
+                      {label(`lang-name-${idx}`, 'Nama Sertifikasi')}
+                      <input
+                        id={`lang-name-${idx}`}
+                        type="text"
+                        maxLength={60}
+                        placeholder="Contoh: JLPT, HSK, DELF"
+                        value={lang.test_name ?? ''}
+                        onChange={(e) => updateLanguage(idx, { test_name: e.target.value })}
+                        aria-invalid={!!errors[`lang_name_${idx}`] || undefined}
+                        className="field"
+                      />
+                      {fieldErr(errors[`lang_name_${idx}`])}
+                    </div>
+                  )}
                   <div className="w-full md:w-36">
-                    {label(`lang-score-${idx}`, 'Skor Perolehan')}
+                    {label(`lang-score-${idx}`, lang.test_type === 'OTHER' ? 'Skor (kalau ada)' : 'Skor Perolehan')}
                     <input
                       id={`lang-score-${idx}`}
                       type="number"
                       step="0.5"
-                      value={lang.score}
-                      onChange={(e) => updateLanguage(idx, { score: parseFloat(e.target.value) || 0 })}
+                      value={lang.score ?? ''}
+                      onChange={(e) => {
+                        const parsed = parseFloat(e.target.value);
+                        updateLanguage(idx, { score: Number.isNaN(parsed) ? null : parsed });
+                      }}
+                      aria-invalid={!!errors[`lang_score_${idx}`] || undefined}
                       className="field tabular-nums"
                     />
+                    {fieldErr(errors[`lang_score_${idx}`])}
                   </div>
+                  {lang.test_type === 'OTHER' && (
+                    <div className="w-full md:w-36">
+                      {label(`lang-level-${idx}`, 'Level (kalau ada)')}
+                      <input
+                        id={`lang-level-${idx}`}
+                        type="text"
+                        maxLength={20}
+                        placeholder="Contoh: N2, B2"
+                        value={lang.level ?? ''}
+                        onChange={(e) => updateLanguage(idx, { level: e.target.value })}
+                        className="field"
+                      />
+                    </div>
+                  )}
                   <div className="w-full md:w-36">
                     {label(`lang-year-${idx}`, 'Tahun Tes')}
                     <input

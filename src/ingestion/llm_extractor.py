@@ -42,7 +42,7 @@ from src.screening.pii_gate import JevState, build_cv_text_state
 
 logger = logging.getLogger(__name__)
 
-PROMPT_VERSION = "ekstraksi-cv-v3"
+PROMPT_VERSION = "ekstraksi-cv-v4"
 EXTRACT_TIMEOUT_SECONDS = 30.0
 
 # Nama bagian dari `split_sections` -> kunci potongan teks yang dikirim
@@ -60,6 +60,8 @@ SECTION_MAP = {
 
 DEGREE_VALUES = [level.value for level in EducationLevel if level is not EducationLevel.ALL]
 LANGUAGE_VALUES = [t.value for t in LanguageTestType if t is not LanguageTestType.OTHER]
+OTHER_LANGUAGE = LanguageTestType.OTHER.value
+LANGUAGE_LEVEL_MAX_CHARS = 20
 
 SYSTEM_PROMPT = f"""Kamu mengisi formulir lamaran kerja dari potongan teks CV. Teks dikelompokkan per bagian CV.
 
@@ -70,7 +72,7 @@ Aturan:
 4. "mulai" dan "selesai" disalin persis dari teks, misalnya "Jan 2020", "03/2021", "2019", atau "Present".
 5. "uraian" disalin dari SEMUA teks tanggung jawab dan pencapaian pekerjaan itu (paragraf pengantar dan setiap butir), tanpa nomor butir; gabungkan dengan "; ".
 6. "jenjang" pilih salah satu: {", ".join(DEGREE_VALUES)}, atau "" bila tidak jelas. Sarjana/Bachelor = D4/S1, Diploma 3/Ahli Madya = D3, Master/Magister = S2.
-7. "jenis_tes" pilih salah satu: {", ".join(LANGUAGE_VALUES)}.
+7. "jenis_tes" pilih salah satu: {", ".join(LANGUAGE_VALUES)}, atau {OTHER_LANGUAGE} untuk tes kemampuan bahasa lain yang punya hasil (misalnya JLPT, HSK, DELF). Untuk {OTHER_LANGUAGE}, isi "nama_tes" persis seperti tertulis dan salah satu dari "skor" (angka) atau "level" (huruf atau tingkat seperti "N2", "B2"). Hanya tes kemampuan bahasa yang punya hasil. Pelatihan, kursus tanpa hasil tes, sertifikat teknologi, dan bahasa yang hanya disebut tanpa hasil tes jangan dimasukkan.
 8. Bila pekerjaan disebut di ringkasan dan detail, utamakan tanggal dengan bulan pada detail pekerjaan yang sama. Jangan memasangkan tanggal pekerjaan lain atau menjumlahkan pekerjaan yang tumpang tindih. Bila pasangan tanggal tidak jelas, isi null; jangan mengarang bulan dari tahun saja.
 9. "keahlian" berisi kemampuan, teknologi, atau alat. Label peran saja (Lecturer, Developer, Researcher, Quality Engineer) bukan keahlian. Pertahankan kemampuan seperti komunikasi dan kepemimpinan bila tertulis.
 
@@ -79,7 +81,7 @@ Balas hanya JSON tanpa teks lain:
  "pengalaman": [{{"perusahaan": "", "jabatan": "", "mulai": "", "selesai": "", "uraian": ""}}],
  "proyek": [{{"nama": "", "peran": "", "teknologi": [""]}}],
  "keahlian": [""],
- "bahasa": [{{"jenis_tes": "", "skor": null}}]}}"""
+ "bahasa": [{{"jenis_tes": "", "nama_tes": "", "skor": null, "level": ""}}]}}"""
 
 
 def cv_llm_enabled() -> bool:
@@ -223,6 +225,28 @@ class Grounding:
         return months
 
 
+def _other_language(item: Dict[str, Any], g: "Grounding") -> Optional[Dict[str, Any]]:
+    """Sertifikasi bahasa selain TOEFL/IELTS/TOEIC: nama dan hasilnya wajib tertulis di CV."""
+    name = g.text(item.get("nama_tes"), "nama_bahasa")
+    if not name or len(name) > 60:
+        g._reject("bahasa")
+        return None
+    level = g.text(item.get("level"), "level_bahasa")
+    if len(level) > LANGUAGE_LEVEL_MAX_CHARS:
+        g._reject("level_bahasa")
+        level = ""
+    score = g.number(item.get("skor"), low=0.0, high=990.0, field="skor_bahasa")
+    if score is None and not level:
+        g._reject("bahasa")
+        return None
+    entry: Dict[str, Any] = {"test_type": OTHER_LANGUAGE, "test_name": name}
+    if score is not None:
+        entry["score"] = score
+    if level:
+        entry["level"] = level
+    return entry
+
+
 def grounded_sections(
     raw: Dict[str, Any], state: JevState, today: Optional[date] = None, report: Optional[Counter] = None
 ) -> Dict[str, Any]:
@@ -295,9 +319,16 @@ def grounded_sections(
 
     languages = []
     for item in raw.get("bahasa") or []:
-        if not isinstance(item, dict) or item.get("jenis_tes") not in LANGUAGE_VALUES:
+        if not isinstance(item, dict):
             continue
-        test = item["jenis_tes"]
+        test = item.get("jenis_tes")
+        if test == OTHER_LANGUAGE:
+            entry = _other_language(item, g)
+            if entry:
+                languages.append(entry)
+            continue
+        if test not in LANGUAGE_VALUES:
+            continue
         if test.split("_")[0].lower() not in g.norm:
             g._reject("bahasa")
             continue
