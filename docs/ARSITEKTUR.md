@@ -22,7 +22,7 @@ Membantu Recruiter TIG menyaring dan meranking pelamar dengan cepat, memakai atu
 ## Alur
 
 1. **Lowongan dibuat.** Recruiter mengisi bobot penilaian (total wajib 100%), tier kampus, dan opsi program kalau ada.
-2. **Pelamar mengunggah CV.** Sistem membaca teksnya (lihat "Pembaca CV"), lalu membuang nama, kontak, alamat, dan usia sebelum diproses lebih lanjut.
+2. **Pelamar mengunggah CV.** Sistem membaca teksnya (lihat "Pembaca CV"), lalu membuang nama, kontak, alamat, dan usia sebelum diproses lebih lanjut. Berkas CV-nya sendiri disimpan terenkripsi di database dan ditautkan ke lamaran saat formulir dikirim.
 3. **Isian formulir disusun.** Pendidikan, pengalaman, proyek, dan keahlian diambil dari CV. Setiap nilai harus ada di teks CV. Kalau tidak ditemukan, kolomnya dibiarkan kosong. Kalau Gemini gagal, pembaca cadangan tanpa AI mengambil alih.
 4. **Pelamar mengecek dan mengirim.** Pelamar melengkapi formulir yang kosong, menyetujui pemakaian data, lalu mengirim.
 5. **Kandidat dinilai.** Data yang diizinkan dikirim ke Jev (lihat "Cara Jev menilai").
@@ -84,5 +84,6 @@ Pelamar tetap mengecek semua isian sebelum mengirim.
 - Hanya data dari daftar izin yang boleh keluar ke Jev dan Gemini.
 - CV mentah tidak dikirim ke mana pun. Pembacaan file dilakukan di server sendiri, dan yang keluar hanya teks tersaring tanpa nama, kontak, alamat, dan usia.
 - Kontak kandidat tersimpan terenkripsi, dan setiap pembukaan kontak atau formulir oleh Recruiter dicatat.
+- Berkas CV disimpan permanen, terenkripsi. Recruiter dan pelamar pemiliknya bisa mengunduhnya; pelamar lain tidak bisa. Pelamar juga bisa membuka formulir lamarannya sendiri (hanya baca, tanpa skor) dari "Lamaran Saya".
 - Pelamar tidak melihat skor. Bobot dan tier kampus juga disembunyikan dari tampilan pelamar.
 - Akun pelamar dan akun Recruiter terpisah.

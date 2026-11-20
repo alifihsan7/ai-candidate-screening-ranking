@@ -52,7 +52,7 @@ Pekerjaan lama:
 | Impor daftar kampus resmi (baru 45 kampus) | Menunggu file daftar kampus |
 | Gabungkan branch ke `main` lewat PR | Ya |
 | Cadangan database, masa simpan data, kelola akun lewat web | Ya |
-| Tinjau teks persetujuan pelamar (`frontend/src/utils/consent.ts`, versi 2026-11-18.2). Teks ini draf, belum diperiksa tim hukum; bila diubah, naikkan versinya di situ dan di `CONSENT_VERSION` (`src/applicants/routes.py`) | Ya |
+| Tinjau teks persetujuan pelamar (`frontend/src/utils/consent.ts`, versi 2026-11-20.1). Teks ini draf, belum diperiksa tim hukum; bila diubah, naikkan versinya di situ dan di `CONSENT_VERSION` (`src/applicants/routes.py`) | Ya |
 | E2E belum bisa dijalankan ulang di database yang sama (data tes bentrok) | Tidak |
 
 ## Lanjutan Codex — 19 November 2026 (perubahan lokal, belum deploy)
@@ -88,9 +88,37 @@ Hanya label skala yang dibedakan; konteks rubrik sama. Urutan ketiga profil teta
 - Deploy ini (build frontend + restart layanan) juga membawa perubahan lokal sebelumnya yang di bagian "Lanjutan Codex" tercatat belum deploy: rubrik rule-v8 dan ekstraksi v3. Sejak restart ini production memakainya; penilaian lama tidak ditimpa, hanya lamaran baru atau penilaian ulang yang memakai rule-v8.
 
 
-## Domisili dan keahlian dari CV, 19 November 2026 (perubahan lokal, belum deploy)
+## Domisili dan keahlian dari CV, 19 November 2026 (sudah deploy)
 
 - Domisili: kota dibaca dari baris kontak, baris alamat, dan baris lokasi di bawah judul CONTACT (`_header_city` di `src/ingestion/extractor.py`, daftar kota di `cv_parser.CITY_NAMES`). Lokasi kantor, tempat lahir, dan kampus tidak dibaca; lebih dari satu kota berarti kosong. Uji lokal 19 CV: 13 terbaca (sebelumnya 2). Breakdown 1.2d.
 - Keahlian: username akun media sosial, nama kota, dan kata sisa tidak lagi lolos (`social_handles`, `is_skill_item`), di jalur Gemini dan pembaca cadangan. Sebelumnya username telanjang seperti pada CV 3605 bisa terkirim ke Jev lewat keahlian.
 - Tes Python 234 lulus, 11 dilewati. Verifikasi memakai teks CV tersimpan di `cv_uji/.teks` secara lokal; tidak ada CV nyata yang dikirim ke layanan luar. Efek di production baru terlihat pada CV yang diunggah setelah deploy.
 - Penyebutan di dokumen memakai "rule" tanpa nomor versi; pengenal `rule-v8` di kode dan database tidak diubah karena dipakai membedakan catatan penilaian lama.
+
+
+## Simpan CV, 20 November 2026 (sudah deploy)
+
+- Berkas CV pelamar disimpan permanen di tabel `cv_files` (migrasi 9, terenkripsi). Breakdown 1.3d dan 1.3e; PRD bagian 2.
+- Alur: `/extract-draft` menyimpan berkas dan memberi `cv_token`; token ikut formulir dan ditautkan saat kirim. Berkas tak terkirim dibuang setelah 24 jam. Batas 10 MB.
+- Recruiter: Buka formulir, lalu Unduh CV. Pelamar: Lamaran Saya, Lihat formulir (hanya baca, tanpa skor), lalu Unduh CV. Unduhan tidak dicatat (keputusan pemilik).
+- Teks persetujuan pelamar bertambah satu kalimat dan versinya naik ke 2026-11-20.1. Akun pelamar lama menyetujui versi sebelumnya; belum ada alur persetujuan ulang. Teks ini masih draf yang belum diperiksa tim hukum.
+- Lamaran yang sudah ada tidak punya CV tersimpan.
+- Tes: Python 241 lulus; tes PostgreSQL 11 lulus; `tsc` dan `oxlint` bersih. Sudah di-build dan di-restart; migrasi 9 berjalan di production pada 20 November 2026. Tampilan tombol baru di browser belum dilihat.
+
+
+## Uji di production, 19 sampai 20 November 2026
+
+Tiga lowongan uji di production, semuanya sengaja dibiarkan terbuka (keputusan pemilik; terlihat di portal pelamar publik):
+
+| Lowongan | ID | Isi |
+| :--- | :--- | :--- |
+| Backend Engineer (Associate) - Uji Coba (OLD) | `VAC-FF6802` | 19 kandidat dari sistem lama |
+| Backend Engineer (Associate) - Uji Coba | `VAC-176ECA` | 19 kandidat, auto-fill dibiarkan utuh, kolom kosong diisi dummy |
+| Backend Engineer (Associate) - Uji Coba 2 | `VAC-153774` | 19 kandidat, kolom yang salah dikoreksi manual dari CV; CV tersimpan |
+
+- Skor rata-rata: Uji Coba 57,1; Uji Coba 2 52,4 (turun karena pendidikan dummy D4/S1 pada uji pertama diganti sesuai CV). Jev stabil, selisih rata-rata antar-uji 1,4 poin.
+- Perbaikan yang ditemukan lewat uji ini: TOEFL/IELTS/TOEIC yang dipilih model sebagai "Lainnya" diarahkan ke jenis baku; rentang tahun pekerjaan tidak dianggap telepon saat membaca domisili.
+- Masih terbuka: baris kontak yang terlalu panjang (>160 karakter) membuat domisili tidak terbaca (CV 3716, "Address: Cilacap"). Pasangan tanggal dan perusahaan di sebagian CV masih salah dibaca.
+- Laporan (lokal, tidak di-commit): `data/Laporan_TIG_Sistem_Terbaru.pdf`, `data/Laporan_Uji_Coba_2.pdf`, `data/Laporan_Verifikasi_Ekstraksi_Terbaru.pdf`. Backup database sebelum uji: `cv_uji/backup_produksi_*.dump`.
+- Ide yang belum dikerjakan: membandingkan ekstraksi memakai `ag/gemini-3.8-flash` (sekarang `-low`) dan ringkasan memakai `-low`. Ekstraksi memakai Low karena pelamar menunggu dan batas waktunya 30 detik; belum diuji apakah model biasa lebih akurat dan masih muat di batas waktu.
+- Kandidat uji berisi nama dan kontak asli dari CV (terenkripsi). Dibiarkan atas keputusan pemilik.
