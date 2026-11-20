@@ -4,13 +4,14 @@ import { ApplicationFormPanel } from './ApplicationFormPanel';
 
 interface ApplicationFormDialogProps {
   applicationId: string;
+  mode?: 'recruiter' | 'applicant';
   onClose: () => void;
 }
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /** Formulir lamaran dalam pop up: Escape atau klik latar menutup, fokus kembali ke tombol pembuka. */
-export const ApplicationFormDialog: React.FC<ApplicationFormDialogProps> = ({ applicationId, onClose }) => {
+export const ApplicationFormDialog: React.FC<ApplicationFormDialogProps> = ({ applicationId, mode = 'recruiter', onClose }) => {
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -80,7 +81,7 @@ export const ApplicationFormDialog: React.FC<ApplicationFormDialogProps> = ({ ap
           </button>
         </div>
         <div className="overflow-y-auto px-5 sm:px-7 py-5 sm:py-6">
-          <ApplicationFormPanel applicationId={applicationId} />
+          <ApplicationFormPanel applicationId={applicationId} mode={mode} />
         </div>
       </div>
     </div>

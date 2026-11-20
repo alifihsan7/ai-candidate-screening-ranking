@@ -183,6 +183,20 @@ MIGRATIONS: List[str] = [
     """
     ALTER TABLE contact_access_log ADD COLUMN kind text NOT NULL DEFAULT 'kontak';
     """,
+    # 9: berkas CV pelamar (terenkripsi). application_id kosong = baru diunggah, belum dikirim bersama lamaran
+    """
+    CREATE TABLE cv_files (
+        token          text PRIMARY KEY,
+        applicant_id   bigint NOT NULL,
+        application_id text UNIQUE,
+        filename       text NOT NULL,
+        content_type   text NOT NULL,
+        size_bytes     integer NOT NULL,
+        encrypted      bytea NOT NULL,
+        created_at     timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX cv_files_pending_idx ON cv_files (created_at) WHERE application_id IS NULL;
+    """,
 ]
 
 
@@ -326,6 +340,51 @@ class PostgresDossierRepository:
                 "SELECT submission FROM applications WHERE application_id = %s", (application_id,)
             ).fetchone()
         return CandidateFormSubmission.model_validate(row[0]) if row else None
+
+    # --- berkas CV (terenkripsi) ---
+    def save_pending_cv(
+        self, token: str, applicant_id: int, filename: str, content_type: str, content: bytes
+    ) -> None:
+        """Menyimpan CV yang baru diunggah; berkas yang tidak pernah dikirim bersama lamaran dibuang setelah 24 jam."""
+        with self._pool.connection() as conn:
+            conn.execute(
+                "DELETE FROM cv_files WHERE application_id IS NULL AND created_at < now() - interval '24 hours'"
+            )
+            conn.execute(
+                """
+                INSERT INTO cv_files (token, applicant_id, filename, content_type, size_bytes, encrypted)
+                VALUES (%s, %s, %s, %s, %s, pgp_sym_encrypt_bytea(%s, %s))
+                """,
+                (token, applicant_id, filename, content_type, len(content), content, self._pii_key),
+            )
+
+    def attach_cv(self, token: str, applicant_id: int, application_id: str) -> bool:
+        """Menautkan CV ke lamaran. Hanya berkas milik pelamar yang sama dan belum tertaut."""
+        with self._pool.connection() as conn:
+            cur = conn.execute(
+                "UPDATE cv_files SET application_id = %s "
+                "WHERE token = %s AND applicant_id = %s AND application_id IS NULL",
+                (application_id, token, applicant_id),
+            )
+            return cur.rowcount == 1
+
+    def get_cv_info(self, application_id: str) -> Optional[dict]:
+        with self._pool.connection() as conn:
+            row = conn.execute(
+                "SELECT filename, content_type, size_bytes FROM cv_files WHERE application_id = %s",
+                (application_id,),
+            ).fetchone()
+        return {"filename": row[0], "content_type": row[1], "size_bytes": row[2]} if row else None
+
+    def get_cv(self, application_id: str) -> Optional[tuple]:
+        """(nama berkas, jenis isi, isi berkas) atau None."""
+        with self._pool.connection() as conn:
+            row = conn.execute(
+                "SELECT filename, content_type, pgp_sym_decrypt_bytea(encrypted, %s) FROM cv_files "
+                "WHERE application_id = %s",
+                (self._pii_key, application_id),
+            ).fetchone()
+        return (row[0], row[1], bytes(row[2])) if row else None
 
     # --- data pribadi (terenkripsi) ---
     def save_quarantined_pii(self, pii: QuarantinedPersonalInfo) -> None:

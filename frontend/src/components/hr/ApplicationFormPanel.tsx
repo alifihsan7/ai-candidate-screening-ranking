@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, Mail, MessageCircle } from 'lucide-react';
+import { Check, Copy, Download, FileText, Mail, MessageCircle } from 'lucide-react';
 import type { ApplicationFormView } from '../../types';
-import { fetchApplicationForm } from '../../services/api';
+import { cvDownloadUrl, fetchApplicationForm, fetchMyApplicationForm } from '../../services/api';
 import { formatDurationMonths, formatRupiah } from '../../utils/formatters';
 
 const iconBtn = 'w-10 h-10 rounded-lg flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-100';
@@ -47,20 +47,31 @@ function period(e: ApplicationFormView['experiences'][number]): string {
   return end ? `${start} sampai ${end}` : start;
 }
 
-/** Formulir lamaran lengkap seperti yang dikirim pelamar. Membukanya dicatat. */
-export const ApplicationFormPanel: React.FC<{ applicationId: string }> = ({ applicationId }) => {
+function formatSize(bytes: number): string {
+  return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+/**
+ * Formulir lamaran lengkap seperti yang dikirim pelamar. Untuk Recruiter, membukanya dicatat.
+ * Pelamar membuka formulirnya sendiri dengan mode `applicant`: hanya baca, tanpa tombol salin.
+ */
+export const ApplicationFormPanel: React.FC<{ applicationId: string; mode?: 'recruiter' | 'applicant' }> = ({
+  applicationId,
+  mode = 'recruiter',
+}) => {
+  const ownForm = mode === 'applicant';
   const [form, setForm] = useState<ApplicationFormView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
-    fetchApplicationForm(applicationId)
+    (ownForm ? fetchMyApplicationForm : fetchApplicationForm)(applicationId)
       .then((f) => alive && setForm(f))
       .catch((e: unknown) => alive && setError(e instanceof Error ? e.message : 'Gagal membuka formulir lamaran'));
     return () => {
       alive = false;
     };
-  }, [applicationId]);
+  }, [applicationId, ownForm]);
 
   if (error) {
     return (
@@ -74,6 +85,26 @@ export const ApplicationFormPanel: React.FC<{ applicationId: string }> = ({ appl
   const c = form.contact;
   return (
     <div className="flex flex-col gap-6">
+      <Group title="Berkas CV">
+        {form.cv ? (
+          <div className={`${box} flex items-center justify-between gap-3`}>
+            <span className="flex items-center gap-3 min-w-0">
+              <FileText aria-hidden="true" className="w-5 h-5 text-slate-600 flex-shrink-0" />
+              <span className="min-w-0">
+                <span className="block text-[15px] font-semibold text-slate-900 break-all">{form.cv.filename}</span>
+                <span className="block text-[13px] text-slate-600">{formatSize(form.cv.size_bytes)}</span>
+              </span>
+            </span>
+            <a href={cvDownloadUrl(mode, applicationId)} download className="btn btn-secondary flex-shrink-0">
+              <Download aria-hidden="true" className="w-4 h-4" />
+              <span>Unduh CV</span>
+            </a>
+          </div>
+        ) : (
+          <p className="m-0 text-sm text-slate-600">Tidak ada CV yang tersimpan untuk lamaran ini.</p>
+        )}
+      </Group>
+
       <Group title="Data Diri & Kontak">
         {c ? (
           <dl className="m-0 grid gap-3 sm:grid-cols-2">
@@ -82,33 +113,37 @@ export const ApplicationFormPanel: React.FC<{ applicationId: string }> = ({ appl
               <dt className="text-[13px] text-slate-600">Alamat Email Aktif</dt>
               <dd className="m-0 flex items-center justify-between gap-2">
                 <span className="font-semibold text-slate-900 break-all">{c.email_address}</span>
-                <span className="flex items-center">
-                  <CopyButton value={c.email_address} label="Salin email" />
-                  <a href={`mailto:${c.email_address}`} className={iconBtn} title="Kirim email" aria-label="Kirim email">
-                    <Mail aria-hidden="true" className="w-4 h-4" />
-                  </a>
-                </span>
+                {!ownForm && (
+                  <span className="flex items-center">
+                    <CopyButton value={c.email_address} label="Salin email" />
+                    <a href={`mailto:${c.email_address}`} className={iconBtn} title="Kirim email" aria-label="Kirim email">
+                      <Mail aria-hidden="true" className="w-4 h-4" />
+                    </a>
+                  </span>
+                )}
               </dd>
             </div>
             <div className={box}>
               <dt className="text-[13px] text-slate-600">Nomor WhatsApp / HP</dt>
               <dd className="m-0 flex items-center justify-between gap-2">
                 <span className="font-semibold text-blue-700 font-mono break-all">{c.phone_number}</span>
-                <span className="flex items-center">
-                  <CopyButton value={c.phone_number} label="Salin nomor" />
-                  {c.phone_number && (
-                    <a
-                      href={`https://wa.me/${c.phone_number.replace(/^0/, '62')}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className={`${iconBtn} !text-emerald-700`}
-                      title="Buka WhatsApp"
-                      aria-label="Buka WhatsApp"
-                    >
-                      <MessageCircle aria-hidden="true" className="w-4 h-4" />
-                    </a>
-                  )}
-                </span>
+                {!ownForm && (
+                  <span className="flex items-center">
+                    <CopyButton value={c.phone_number} label="Salin nomor" />
+                    {c.phone_number && (
+                      <a
+                        href={`https://wa.me/${c.phone_number.replace(/^0/, '62')}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className={`${iconBtn} !text-emerald-700`}
+                        title="Buka WhatsApp"
+                        aria-label="Buka WhatsApp"
+                      >
+                        <MessageCircle aria-hidden="true" className="w-4 h-4" />
+                      </a>
+                    )}
+                  </span>
+                )}
               </dd>
             </div>
             <Field label="Kota / Domisili Saat Ini">{form.preference.current_domicile || '-'}</Field>

@@ -342,6 +342,19 @@ export async function fetchAssessmentTrace(candidateId: string): Promise<Assessm
   return await res.json();
 }
 
+/** Formulir lamaran milik pelamar sendiri (hanya baca). */
+export async function fetchMyApplicationForm(applicationId: string): Promise<ApplicationFormView> {
+  const res = await fetch(`${API_BASE}/applicant/applications/${encodeURIComponent(applicationId)}/form`);
+  if (!res.ok) await failure(res, 'Gagal membuka formulir lamaran');
+  return await res.json();
+}
+
+/** Alamat unduhan CV: pelamar untuk lamarannya sendiri, Recruiter untuk semua lamaran. */
+export function cvDownloadUrl(mode: 'recruiter' | 'applicant', applicationId: string): string {
+  const id = encodeURIComponent(applicationId);
+  return mode === 'applicant' ? `${API_BASE}/applicant/applications/${id}/cv` : `${API_BASE}/dossiers/${id}/cv`;
+}
+
 export async function fetchApplicationForm(candidateId: string): Promise<ApplicationFormView> {
   const res = await fetch(`${API_BASE}/dossiers/${encodeURIComponent(candidateId)}/form`);
   if (!res.ok) await failure(res, 'Gagal membuka formulir lamaran');

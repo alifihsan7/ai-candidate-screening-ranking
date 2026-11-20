@@ -53,7 +53,7 @@ def password_problems(password: str) -> List[str]:
 
 # Teks persetujuan ada di frontend (utils/consent.ts). Bila teksnya diubah, naikkan versinya
 # di kedua tempat; akun menyimpan versi yang disetujui beserta waktunya.
-CONSENT_VERSION = "2026-11-18.2"
+CONSENT_VERSION = "2026-11-20.1"
 
 
 class RegisterRequest(BaseModel):
@@ -85,6 +85,38 @@ def _set_session(request: Request, response: Response, applicant: Applicant) -> 
         samesite="lax",
         secure=_is_https(request),
         path="/",
+    )
+
+
+MAX_CV_BYTES = 10 * 1024 * 1024
+CV_TYPES = {
+    ".pdf": "application/pdf",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+}
+
+
+def cv_content_type(filename: str, content: bytes) -> str:
+    name = (filename or "").lower()
+    for ext, ctype in CV_TYPES.items():
+        if name.endswith(ext):
+            return ctype
+    return "application/pdf" if content[:5] == b"%PDF-" else "application/octet-stream"
+
+
+def cv_download_response(stored: tuple) -> Response:
+    """Berkas CV sebagai unduhan; nama berkas dikodekan agar aman di header."""
+    from urllib.parse import quote
+
+    filename, content_type, content = stored
+    safe = quote(filename or "cv", safe="")
+    return Response(
+        content=content,
+        media_type=content_type,
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{safe}",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 
@@ -206,3 +238,48 @@ def my_applications(request: Request) -> List[dict]:
             }
         )
     return items
+
+
+def _own_application(request: Request, application_id: str) -> Applicant:
+    applicant = current_applicant(request)
+    if not applicant:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Silakan masuk dulu.")
+    if application_id not in applicant_store.application_ids(applicant.id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lamaran tidak ditemukan.")
+    return applicant
+
+
+@router.get("/applications/{application_id}/form")
+def my_application_form(application_id: str, request: Request) -> dict:
+    """Formulir lamaran milik pelamar sendiri, hanya baca. Tidak memuat skor atau penilaian."""
+    from src.storage.repository import dossier_repo
+
+    _own_application(request, application_id)
+    submission = dossier_repo.get_submission(application_id)
+    if not submission:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Formulir lamaran tidak ditemukan.")
+    pii = dossier_repo.get_quarantined_pii(application_id)
+    contact = (
+        {
+            "full_name": pii.full_name,
+            "phone_number": pii.phone_number,
+            "email_address": pii.email_address,
+        }
+        if pii
+        else None
+    )
+    view = submission.model_dump(mode="json")
+    view["contact"] = contact
+    view["cv"] = dossier_repo.get_cv_info(application_id)
+    return view
+
+
+@router.get("/applications/{application_id}/cv")
+def my_application_cv(application_id: str, request: Request) -> Response:
+    from src.storage.repository import dossier_repo
+
+    _own_application(request, application_id)
+    stored = dossier_repo.get_cv(application_id)
+    if not stored:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="CV tidak tersimpan untuk lamaran ini.")
+    return cv_download_response(stored)

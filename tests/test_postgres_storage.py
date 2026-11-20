@@ -261,3 +261,27 @@ def test_migration_6_turns_admin_accounts_into_hr():
             assert conn.execute("SELECT role FROM users WHERE username = 'lama.admin'").fetchone()[0] == "hr"
             with pytest.raises(Exception):
                 conn.execute("INSERT INTO users (username, role, password_hash) VALUES ('baru', 'admin', 'x')")
+
+
+def test_cv_file_is_encrypted_attached_once_and_pending_files_expire(pool):
+    repo = postgres.PostgresDossierRepository(pool, KEY)
+    content = b"%PDF-1.4 isi cv sintetis \x00\x01\x02" * 50
+    repo.save_pending_cv("tok1", 7, "cv.pdf", "application/pdf", content)
+    with pool.connection() as conn:
+        raw = conn.execute("SELECT encrypted FROM cv_files WHERE token = 'tok1'").fetchone()[0]
+    assert b"isi cv sintetis" not in bytes(raw)  # tersimpan terenkripsi
+
+    assert repo.attach_cv("tok1", 8, "APP-X") is False  # pelamar lain
+    assert repo.attach_cv("tok1", 7, "APP-X") is True
+    assert repo.attach_cv("tok1", 7, "APP-Y") is False  # sudah terpakai
+    assert repo.get_cv_info("APP-X") == {"filename": "cv.pdf", "content_type": "application/pdf", "size_bytes": len(content)}
+    assert repo.get_cv("APP-X") == ("cv.pdf", "application/pdf", content)
+    assert repo.get_cv("APP-NONE") is None
+
+    repo.save_pending_cv("tok2", 7, "lama.pdf", "application/pdf", b"%PDF-")
+    with pool.connection() as conn:
+        conn.execute("UPDATE cv_files SET created_at = now() - interval '25 hours' WHERE token = 'tok2'")
+    repo.save_pending_cv("tok3", 7, "baru.pdf", "application/pdf", b"%PDF-")  # menyapu berkas kedaluwarsa
+    with pool.connection() as conn:
+        tokens = {r[0] for r in conn.execute("SELECT token FROM cv_files")}
+    assert tokens == {"tok1", "tok3"}

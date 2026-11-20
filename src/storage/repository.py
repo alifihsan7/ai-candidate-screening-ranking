@@ -177,6 +177,35 @@ class DossierRepository:
         self._quarantined_pii: Dict[str, QuarantinedPersonalInfo] = {}
         self._submissions: Dict[str, CandidateFormSubmission] = {}
         self._stage_history: List[dict] = []
+        self._cv_files: Dict[str, dict] = {}
+
+    def save_pending_cv(self, token: str, applicant_id: int, filename: str, content_type: str, content: bytes) -> None:
+        with self._lock:
+            self._cv_files[token] = {
+                "applicant_id": applicant_id, "application_id": None, "filename": filename,
+                "content_type": content_type, "content": content,
+            }
+
+    def attach_cv(self, token: str, applicant_id: int, application_id: str) -> bool:
+        with self._lock:
+            item = self._cv_files.get(token)
+            if not item or item["applicant_id"] != applicant_id or item["application_id"] is not None:
+                return False
+            item["application_id"] = application_id
+            return True
+
+    def _cv_for(self, application_id: str) -> Optional[dict]:
+        return next((c for c in self._cv_files.values() if c["application_id"] == application_id), None)
+
+    def get_cv_info(self, application_id: str) -> Optional[dict]:
+        with self._lock:
+            c = self._cv_for(application_id)
+            return {"filename": c["filename"], "content_type": c["content_type"], "size_bytes": len(c["content"])} if c else None
+
+    def get_cv(self, application_id: str) -> Optional[tuple]:
+        with self._lock:
+            c = self._cv_for(application_id)
+            return (c["filename"], c["content_type"], c["content"]) if c else None
 
     def save_dossier(self, dossier: CandidateScoreDossier) -> None:
         with self._lock:

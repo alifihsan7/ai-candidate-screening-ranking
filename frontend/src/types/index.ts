@@ -96,6 +96,8 @@ export interface CandidateDigitalForm {
   autofilled_fields?: string[];
   // Catatan untuk kandidat dari pembacaan CV (OCR, pengecekan AI)
   autofill_notes?: string[];
+  // Kode berkas CV yang diunggah; dikirim kembali bersama formulir agar CV tersimpan di lamaran
+  cv_token?: string | null;
 }
 
 export interface DimensionWeights {
@@ -288,4 +290,12 @@ export interface ApplicationFormView {
   preference: CandidatePreference;
   priority_choice?: number | null;
   contact: FormContactData | null;
+  cv?: StoredCvInfo | null;
+}
+
+/** Berkas CV yang tersimpan di sebuah lamaran. */
+export interface StoredCvInfo {
+  filename: string;
+  content_type: string;
+  size_bytes: number;
 }

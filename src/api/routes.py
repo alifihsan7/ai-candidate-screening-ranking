@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 import uuid
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Response, UploadFile, status
 from pydantic import BaseModel, Field
 
 from src.domain.schemas import (
@@ -42,7 +42,7 @@ from src.ingestion.llm_extractor import extract_with_genai, extractor_settings
 from src.ingestion.sanitizer import (
     sanitize_and_isolate_pii,
 )
-from src.applicants.routes import require_applicant
+from src.applicants.routes import MAX_CV_BYTES, cv_content_type, cv_download_response, require_applicant
 from src.applicants.store import Applicant
 from src.applicants.store import applicant_store
 from src.auth.routes import require_hr
@@ -305,6 +305,27 @@ async def resume_assessments(*, include_failed: bool) -> int:
 
 # Paradigma form-first: ekstraksi dokumen menjadi draf formulir
 
+def _keep_uploaded_cv(draft: Dict[str, Any], applicant: Applicant, filename: str, content: bytes) -> None:
+    """Menyimpan berkas CV (terenkripsi) dan memberi kode `cv_token`; berkas baru tertaut saat lamaran dikirim."""
+    token = uuid.uuid4().hex
+    try:
+        dossier_repo.save_pending_cv(token, applicant.id, filename, cv_content_type(filename, content), content)
+    except Exception:  # noqa: BLE001 - pembacaan CV tetap berhasil walau berkas gagal disimpan
+        logger.exception("Gagal menyimpan berkas CV pelamar")
+        return
+    draft["cv_token"] = token
+
+
+def _attach_cv(cv_token: Any, applicant: Applicant, application_id: str) -> None:
+    if not isinstance(cv_token, str) or not cv_token:
+        return
+    try:
+        if not dossier_repo.attach_cv(cv_token, applicant.id, application_id):
+            logger.warning("CV tidak ditautkan ke lamaran %s (kode tidak dikenal atau sudah terpakai)", application_id)
+    except Exception:  # noqa: BLE001 - lamaran tetap tersimpan
+        logger.exception("Gagal menautkan CV ke lamaran %s", application_id)
+
+
 @router.post(
     "/extract-draft",
     summary="Ekstraksi CV (PDF/Word) menjadi Draf Formulir Digital",
@@ -328,6 +349,11 @@ async def extract_cv_to_draft_form(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Berkas dokumen kosong."
+        )
+    if len(content) > MAX_CV_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Ukuran CV maksimal 10 MB. Kecilkan berkasnya atau isi formulir secara manual.",
         )
 
     try:
@@ -354,6 +380,7 @@ async def extract_cv_to_draft_form(
     )
     draft_form = await _with_genai_extraction(result.text, draft_form)
     draft_form = await _finish_draft(draft_form, used_ocr=result.used_ocr)
+    _keep_uploaded_cv(draft_form, applicant, file.filename or "cv.pdf", content)
 
     return {
         "status": "success",
@@ -405,6 +432,7 @@ def submit_and_evaluate_candidate(
 ) -> SubmissionReceipt:
     form_payload = {**form_payload, "application_id": _new_application_id()}
     form_payload.pop("candidate_id", None)
+    cv_token = form_payload.pop("cv_token", None)
     try:
         quarantined_pii, clean_submission = sanitize_and_isolate_pii(form_payload)
     except Exception as exc:
@@ -422,6 +450,7 @@ def submit_and_evaluate_candidate(
 
     dossier_repo.save_quarantined_pii(quarantined_pii)
     dossier_repo.save_submission(clean_submission)
+    _attach_cv(cv_token, applicant, clean_submission.application_id)
 
     dossier = pending_dossier(clean_submission.application_id, vac.vacancy_id)
     background_tasks.add_task(_run_jev_single, clean_submission, vac, False)
@@ -448,6 +477,7 @@ def submit_and_evaluate_multi_position(
 ) -> SubmissionReceipt:
     form = {**req.candidate_form, "application_id": _new_application_id()}
     form.pop("candidate_id", None)
+    cv_token = form.pop("cv_token", None)
     try:
         quarantined_pii, clean_submission = sanitize_and_isolate_pii(form)
     except Exception as exc:
@@ -473,6 +503,7 @@ def submit_and_evaluate_multi_position(
 
     dossier_repo.save_quarantined_pii(quarantined_pii)
     dossier_repo.save_submission(clean_submission)
+    _attach_cv(cv_token, applicant, clean_submission.application_id)
 
     dossier = pending_dossier(clean_submission.application_id, vac.vacancy_id).model_copy(
         update={"applied_vacancy_id": vac.vacancy_id, "requested_priority_ids": list(req.priority_ids)}
@@ -674,6 +705,18 @@ class ApplicationFormView(CandidateFormSubmission):
     """Formulir lamaran seperti yang dikirim pelamar, ditambah data kontaknya."""
 
     contact: Optional[FormContact] = None
+    cv: Optional[Dict[str, Any]] = None
+
+
+@router.get(
+    "/dossiers/{candidate_id}/cv",
+    summary="Unduh berkas CV pelamar (khusus Recruiter)",
+)
+def download_application_cv(candidate_id: str, user: User = Depends(require_hr)) -> Response:
+    stored = dossier_repo.get_cv(candidate_id)
+    if not stored:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="CV tidak tersimpan untuk lamaran ini.")
+    return cv_download_response(stored)
 
 
 @router.get(
@@ -698,4 +741,4 @@ def get_application_form(candidate_id: str, user: User = Depends(require_hr)) ->
             religion=pii.religion,
         )
         auth_store.log_contact_access(candidate_id, user.id, "kontak")
-    return ApplicationFormView(**submission.model_dump(), contact=contact)
+    return ApplicationFormView(**submission.model_dump(), contact=contact, cv=dossier_repo.get_cv_info(candidate_id))

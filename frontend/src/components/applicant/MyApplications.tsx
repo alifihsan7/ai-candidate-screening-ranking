@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ApiError, fetchMyApplications } from '../../services/api';
-import { ArrowRight, Briefcase } from 'lucide-react';
+import { ArrowRight, Briefcase, FileText } from 'lucide-react';
+import { ApplicationFormDialog } from '../hr/ApplicationFormDialog';
 import type { ApplicantApplication } from '../../types';
 
 interface MyApplicationsProps {
@@ -11,6 +12,7 @@ interface MyApplicationsProps {
 export const MyApplications: React.FC<MyApplicationsProps> = ({ onSessionExpired, onApply }) => {
   const [items, setItems] = useState<ApplicantApplication[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -67,6 +69,7 @@ export const MyApplications: React.FC<MyApplicationsProps> = ({ onSessionExpired
   }
 
   return (
+    <>
     <ul className="list-none m-0 p-0 flex flex-col gap-3">
       {items.map((item, i) => (
         <li
@@ -83,11 +86,24 @@ export const MyApplications: React.FC<MyApplicationsProps> = ({ onSessionExpired
               <p className="m-0 text-[13px] font-mono text-slate-600">{item.application_id}</p>
             </div>
           </div>
-          <span className="px-3 py-1.5 rounded-full bg-blue-50 text-sm font-semibold text-blue-700">
-            {item.status_label}
+          <span className="flex flex-wrap items-center gap-3">
+            <span className="px-3 py-1.5 rounded-full bg-blue-50 text-sm font-semibold text-blue-700">
+              {item.status_label}
+            </span>
+            <button
+              type="button"
+              onClick={() => setOpenId(item.application_id)}
+              aria-haspopup="dialog"
+              className="btn btn-secondary"
+            >
+              <FileText aria-hidden="true" className="w-4 h-4" />
+              <span>Lihat formulir</span>
+            </button>
           </span>
         </li>
       ))}
     </ul>
+    {openId && <ApplicationFormDialog applicationId={openId} mode="applicant" onClose={() => setOpenId(null)} />}
+    </>
   );
 };
