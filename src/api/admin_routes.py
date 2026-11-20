@@ -82,7 +82,7 @@ def _dossiers_for(vacancy_id: str) -> List[CandidateScoreDossier]:
 
 
 def _to_requirement(payload: VacancyInput, vacancy_id: str) -> JobPositionRequirement:
-    data = payload.model_dump(exclude={"sort_order"})
+    data = payload.model_dump(exclude={"sort_order", "is_archived"})
     data["vacancy_id"] = vacancy_id
     if not data.get("is_program_vacancy"):
         data["program_id"] = None
@@ -118,7 +118,7 @@ def admin_create_vacancy(payload: VacancyInput, user: User = Depends(require_hr)
         raise HTTPException(status_code=422, detail="ID lowongan hanya boleh huruf, angka, '-' atau '_' (3-40 karakter).")
     if vacancy_repo.get_by_id(vacancy_id):
         raise HTTPException(status_code=409, detail=f"ID lowongan '{vacancy_id}' sudah dipakai.")
-    vacancy = _to_requirement(payload, vacancy_id)
+    vacancy = _to_requirement(payload, vacancy_id)  # lowongan baru tidak pernah langsung diarsipkan
     vacancy_repo.save(vacancy, sort_order=payload.sort_order)
     return SaveResult(vacancy=vacancy, warnings=bias_warnings(vacancy), marked_stale=0)
 
@@ -128,6 +128,8 @@ def admin_update_vacancy(vacancy_id: str, payload: VacancyInput, user: User = De
     current = vacancy_repo.get_by_id(vacancy_id)
     if not current:
         raise HTTPException(status_code=404, detail="Lowongan tidak ditemukan.")
+    if current.is_archived:
+        raise HTTPException(status_code=409, detail="Lowongan ini diarsipkan. Pulihkan dulu sebelum mengubahnya.")
     vacancy = _to_requirement(payload, vacancy_id)
     vacancy_repo.save(vacancy, sort_order=payload.sort_order)
 
@@ -144,6 +146,47 @@ def _mark_stale(vacancy_id: str) -> int:
             dossier_repo.save_dossier(dossier.model_copy(update={"is_stale": True}))
             marked += 1
     return marked
+
+
+class ArchiveRequest(BaseModel):
+    archived: bool = Field(..., description="True = arsipkan, False = pulihkan dari arsip")
+
+
+class DeleteResult(BaseModel):
+    vacancy_id: str
+    applications_deleted: int
+
+
+@router.post("/vacancies/{vacancy_id}/archive", response_model=JobPositionRequirement)
+def admin_archive_vacancy(vacancy_id: str, payload: ArchiveRequest, user: User = Depends(require_hr)) -> JobPositionRequirement:
+    """Arsip: lowongan ditutup dan disembunyikan dari daftar utama; data kandidat tetap tersimpan. Pulihkan membatalkannya (lowongan tetap tertutup)."""
+    current = vacancy_repo.get_by_id(vacancy_id)
+    if not current:
+        raise HTTPException(status_code=404, detail="Lowongan tidak ditemukan.")
+    update = {"is_archived": payload.archived}
+    if payload.archived:
+        update["is_open"] = False
+    vacancy = current.model_copy(update=update)
+    vacancy_repo.save(vacancy)
+    return vacancy
+
+
+@router.delete("/vacancies/{vacancy_id}", response_model=DeleteResult)
+def admin_delete_vacancy(vacancy_id: str, confirm_title: str, user: User = Depends(require_hr)) -> DeleteResult:
+    """Hapus permanen lowongan beserta semua lamaran, CV, dan penilaiannya. Wajib menuliskan nama lowongan persis."""
+    current = vacancy_repo.get_by_id(vacancy_id)
+    if not current:
+        raise HTTPException(status_code=404, detail="Lowongan tidak ditemukan.")
+    if confirm_title.strip() != current.position_title.strip():
+        raise HTTPException(status_code=422, detail="Nama lowongan yang diketik tidak sama. Penghapusan dibatalkan.")
+    if current.is_program_vacancy and _dossiers_for(vacancy_id):
+        raise HTTPException(
+            status_code=409,
+            detail="Lowongan program yang sudah punya lamaran tidak bisa dihapus. Arsipkan saja.",
+        )
+    deleted = dossier_repo.delete_for_vacancy(vacancy_id)
+    vacancy_repo.delete(vacancy_id)
+    return DeleteResult(vacancy_id=vacancy_id, applications_deleted=deleted)
 
 
 @router.post("/vacancies/{vacancy_id}/reassess-all", response_model=ReassessAllResult)

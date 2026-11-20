@@ -322,6 +322,30 @@ export async function updateVacancy(vacancyId: string, input: VacancyInput): Pro
   return await res.json();
 }
 
+/** Arsipkan (ditutup dan disembunyikan, data tetap ada) atau pulihkan lowongan. */
+export async function archiveVacancy(vacancyId: string, archived: boolean): Promise<JobPositionRequirement> {
+  const res = await fetch(`${API_BASE}/admin/vacancies/${encodeURIComponent(vacancyId)}/archive`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ archived }),
+  });
+  if (!res.ok) await failure(res, archived ? 'Gagal mengarsipkan lowongan' : 'Gagal memulihkan lowongan');
+  return await res.json();
+}
+
+/** Hapus permanen lowongan beserta semua lamarannya. Nama lowongan wajib diketik persis. */
+export async function deleteVacancy(
+  vacancyId: string,
+  confirmTitle: string
+): Promise<{ vacancy_id: string; applications_deleted: number }> {
+  const res = await fetch(
+    `${API_BASE}/admin/vacancies/${encodeURIComponent(vacancyId)}?confirm_title=${encodeURIComponent(confirmTitle)}`,
+    { method: 'DELETE' }
+  );
+  if (!res.ok) await failure(res, 'Gagal menghapus lowongan');
+  return await res.json();
+}
+
 export async function reassessAllForVacancy(vacancyId: string): Promise<{ reassessed: number }> {
   const res = await fetch(`${API_BASE}/admin/vacancies/${encodeURIComponent(vacancyId)}/reassess-all`, {
     method: 'POST',

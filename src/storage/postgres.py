@@ -272,6 +272,10 @@ class PostgresVacancyRepository:
         with self._pool.connection() as conn:
             return conn.execute("SELECT count(*) FROM vacancies").fetchone()[0]
 
+    def delete(self, vacancy_id: str) -> bool:
+        with self._pool.connection() as conn:
+            return conn.execute("DELETE FROM vacancies WHERE vacancy_id = %s", (vacancy_id,)).rowcount == 1
+
 
 class PostgresDossierRepository:
     def __init__(self, pool: ConnectionPool, pii_key: str) -> None:
@@ -340,6 +344,23 @@ class PostgresDossierRepository:
                 "SELECT submission FROM applications WHERE application_id = %s", (application_id,)
             ).fetchone()
         return CandidateFormSubmission.model_validate(row[0]) if row else None
+
+    def delete_for_vacancy(self, vacancy_id: str) -> int:
+        """Menghapus semua lamaran lowongan ini beserta dossier, data pribadi, penilaian, riwayat tahap, CV, dan catatan aksesnya."""
+        with self._pool.connection() as conn:
+            conn.execute(
+                "CREATE TEMP TABLE hapus_lamaran ON COMMIT DROP AS "
+                "SELECT application_id FROM applications WHERE vacancy_id = %s "
+                "UNION SELECT application_id FROM dossiers WHERE vacancy_id = %s",
+                (vacancy_id, vacancy_id),
+            )
+            count = conn.execute("SELECT count(*) FROM hapus_lamaran").fetchone()[0]
+            for table in (
+                "contact_access_log", "stage_history", "assessment_records", "cv_files", "dossiers",
+                "candidate_pii", "applicant_applications", "applications",
+            ):
+                conn.execute(f"DELETE FROM {table} WHERE application_id IN (SELECT application_id FROM hapus_lamaran)")
+            return count
 
     # --- berkas CV (terenkripsi) ---
     def save_pending_cv(

@@ -268,6 +268,7 @@ class JobPositionRequirement(BaseModel):
     is_program_vacancy: bool = Field(default=False, description="True jika program gabungan / multi-posisi")
     program_id: Optional[str] = Field(default=None, description="ID program; semua opsi posisi satu program berbagi ID ini")
     is_open: bool = Field(default=True, description="False = lowongan ditutup dan tidak tampil ke pelamar")
+    is_archived: bool = Field(default=False, description="True = diarsipkan: ditutup, disembunyikan dari daftar utama Recruiter, data kandidat tetap tersimpan")
     required_education_level: EducationLevel = Field(default=EducationLevel.D4_S1)
     minimum_gpa: float = Field(default=3.00, ge=0.0, le=4.0)
     recommended_majors: List[str] = Field(default_factory=list)

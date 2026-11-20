@@ -108,7 +108,7 @@ Hanya label skala yang dibedakan; konteks rubrik sama. Urutan ketiga profil teta
 
 ## Uji di production, 19 sampai 20 November 2026
 
-Tiga lowongan uji di production, semuanya sengaja dibiarkan terbuka (keputusan pemilik; terlihat di portal pelamar publik):
+Tiga lowongan uji sempat ada di production. **Per 20 November 2026 lowongan "Uji Coba" (`VAC-176ECA`) dan "Uji Coba (OLD)" (`VAC-FF6802`) beserta 38 kandidatnya sudah dihapus atas keputusan pemilik** (backup: `cv_uji/backup_produksi_*_sebelum_hapus_uji_coba_dan_old.dump`; 9 catatan akses kontak dan 60 catatan penilaian milik kandidat itu ikut terhapus). Lowongan "Uji Coba 2" (`VAC-153774`) sempat terhapus karena salah paham, lalu **dipulihkan penuh dari backup** (19 lamaran, 19 CV tersimpan, 20 catatan penilaian). Lowongan itu masih terbuka dan terlihat di portal pelamar publik. Tabel di bawah adalah keadaan sebelum penghapusan:
 
 | Lowongan | ID | Isi |
 | :--- | :--- | :--- |
@@ -122,3 +122,10 @@ Tiga lowongan uji di production, semuanya sengaja dibiarkan terbuka (keputusan p
 - Laporan (lokal, tidak di-commit): `data/Laporan_TIG_Sistem_Terbaru.pdf`, `data/Laporan_Uji_Coba_2.pdf`, `data/Laporan_Verifikasi_Ekstraksi_Terbaru.pdf`. Backup database sebelum uji: `cv_uji/backup_produksi_*.dump`.
 - Ide yang belum dikerjakan: membandingkan ekstraksi memakai `ag/gemini-3.8-flash` (sekarang `-low`) dan ringkasan memakai `-low`. Ekstraksi memakai Low karena pelamar menunggu dan batas waktunya 30 detik; belum diuji apakah model biasa lebih akurat dan masih muat di batas waktu.
 - Kandidat uji berisi nama dan kontak asli dari CV (terenkripsi). Dibiarkan atas keputusan pemilik.
+
+
+## Arsip dan hapus lowongan, 20 November 2026
+
+- Kelola Lowongan: tombol **Arsipkan** dan **Hapus** per lowongan, masing-masing dengan pop up konfirmasi. Bagian "Arsip" menampilkan lowongan terarsip dengan tombol Pulihkan dan Hapus. Breakdown 3.2e; PRD bagian 2.
+- Hapus permanen: wajib mengetik nama lowongan; semua lamaran ikut terhapus (formulir, data pribadi, CV, penilaian). Lowongan program yang sudah punya lamaran hanya bisa diarsipkan. Tidak ada tong sampah; backup `pg_dump` dulu bila ragu.
+- Tes Python 245 lulus; tes PostgreSQL 12 lulus; `tsc` dan `oxlint` bersih. Tampilan pop up di browser belum dilihat langsung.

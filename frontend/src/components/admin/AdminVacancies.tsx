@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Pencil, RefreshCw, ArrowLeft, AlertTriangle } from 'lucide-react';
+import { Plus, Pencil, RefreshCw, ArrowLeft, AlertTriangle, Archive, ArchiveRestore, Trash2 } from 'lucide-react';
 import type { AdminVacancyView, JobPositionRequirement, VacancyInput } from '../../types';
 import {
+  archiveVacancy,
   createVacancy,
+  deleteVacancy,
   fetchAdminVacancies,
   reassessAllForVacancy,
   updateVacancy,
@@ -11,6 +13,7 @@ import { TagInput, type PasteHeading } from '../ui/TagInput';
 import { CampusTagInput } from '../ui/CampusInput';
 import { CustomSelect } from '../ui/CustomSelect';
 import { CurrencyInput } from '../ui/CurrencyInput';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 
 const EDUCATION_OPTIONS = [
   { value: 'SEMUA_JENJANG', label: 'Semua jenjang' },
@@ -177,6 +180,11 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; warnings: string[]; staleVacancy?: string } | null>(null);
+  const [removing, setRemoving] = useState<{ row: AdminVacancyView; mode: 'archive' | 'delete' } | null>(null);
+  const [typedTitle, setTypedTitle] = useState('');
+  const [removeBusy, setRemoveBusy] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const [showArchive, setShowArchive] = useState(false);
 
   const load = async () => {
     try {
@@ -200,6 +208,57 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
       cancelled = true;
     };
   }, []);
+
+  const openRemove = (row: AdminVacancyView, mode: 'archive' | 'delete') => {
+    setNotice(null);
+    setTypedTitle('');
+    setRemoveError(null);
+    setRemoving({ row, mode });
+  };
+
+  const closeRemove = () => {
+    if (!removeBusy) setRemoving(null);
+  };
+
+  const doArchive = async (row: AdminVacancyView, archived: boolean) => {
+    setRemoveBusy(true);
+    setRemoveError(null);
+    try {
+      await archiveVacancy(row.vacancy.vacancy_id, archived);
+      setNotice({
+        text: archived
+          ? `${row.vacancy.position_title} diarsipkan. Lowongan ditutup untuk pelamar dan data kandidatnya tetap tersimpan.`
+          : `${row.vacancy.position_title} dipulihkan dari arsip. Lowongan masih tertutup; buka lagi lewat Ubah.`,
+        warnings: [],
+      });
+      setRemoving(null);
+      await load();
+      onVacanciesChanged();
+    } catch (err: unknown) {
+      setRemoveError(err instanceof Error ? err.message : 'Aksi gagal.');
+    } finally {
+      setRemoveBusy(false);
+    }
+  };
+
+  const doDelete = async (row: AdminVacancyView) => {
+    setRemoveBusy(true);
+    setRemoveError(null);
+    try {
+      const res = await deleteVacancy(row.vacancy.vacancy_id, typedTitle);
+      setNotice({
+        text: `${row.vacancy.position_title} dihapus permanen, beserta ${res.applications_deleted} lamaran.`,
+        warnings: [],
+      });
+      setRemoving(null);
+      await load();
+      onVacanciesChanged();
+    } catch (err: unknown) {
+      setRemoveError(err instanceof Error ? err.message : 'Gagal menghapus lowongan.');
+    } finally {
+      setRemoveBusy(false);
+    }
+  };
 
   const update = (patch: Partial<Draft>) =>
     setEditing((prev) => (prev ? { ...prev, draft: { ...prev.draft, ...patch } } : prev));
@@ -418,6 +477,9 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
     );
   }
 
+  const activeRows = rows.filter((r) => !r.vacancy.is_archived);
+  const archivedRows = rows.filter((r) => r.vacancy.is_archived);
+
   return (
     <div className="space-y-6">
       <div className="rv d2 card card-raised p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -480,7 +542,8 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
             </tr>
           </thead>
           <tbody className="divide-y divide-[#F1F5F9]">
-            {rows.map(({ vacancy: v, sort_order, application_count, stale_count }) => {
+            {activeRows.map((row) => {
+              const { vacancy: v, sort_order, application_count, stale_count } = row;
               const w = v.weights;
               return (
                 <tr key={v.vacancy_id} className="hover:bg-[#F8FAFC] transition-colors">
@@ -514,7 +577,7 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
                     )}
                   </td>
                   <td className="py-3.5 px-4 sm:px-5">
-                    <div className="flex justify-end gap-2">
+                    <div className="flex flex-wrap justify-end gap-2">
                       {stale_count > 0 && (
                         <button
                           type="button"
@@ -538,6 +601,26 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
                         <Pencil className="w-3.5 h-3.5" />
                         <span>Ubah</span>
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => openRemove(row, 'archive')}
+                        aria-haspopup="dialog"
+                        aria-label={`Arsipkan ${v.position_title}`}
+                        className="btn btn-secondary btn-sm !min-h-[40px] !px-3"
+                      >
+                        <Archive className="w-3.5 h-3.5" />
+                        <span>Arsipkan</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openRemove(row, 'delete')}
+                        aria-haspopup="dialog"
+                        aria-label={`Hapus ${v.position_title}`}
+                        className="btn btn-secondary btn-sm !min-h-[40px] !px-3 !text-red-700"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Hapus</span>
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -546,6 +629,154 @@ export const AdminVacancies: React.FC<AdminVacanciesProps> = ({ onVacanciesChang
           </tbody>
         </table>
       </div>
+
+      {archivedRows.length > 0 && (
+        <section className="space-y-3" aria-labelledby="arsip-judul">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="arsip-judul" className="m-0 font-display text-lg font-bold text-[#0F172A]">
+              Arsip ({archivedRows.length})
+            </h2>
+            <button
+              type="button"
+              onClick={() => setShowArchive((s) => !s)}
+              aria-expanded={showArchive}
+              className="btn btn-secondary btn-sm !min-h-[40px] !px-3"
+            >
+              {showArchive ? 'Sembunyikan' : 'Tampilkan'}
+            </button>
+          </div>
+          {showArchive && (
+            <div className="overflow-x-auto card !rounded-[18px]">
+              <table className="w-full text-left text-[15px]">
+                <thead className="text-[13px] font-semibold text-[#475569] border-b border-[#E2E8F0]">
+                  <tr>
+                    <th scope="col" className="py-3.5 px-4 sm:px-5">Posisi</th>
+                    <th scope="col" className="py-3.5 px-4 sm:px-5">Kandidat</th>
+                    <th scope="col" className="py-3.5 px-4 sm:px-5 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9]">
+                  {archivedRows.map((row) => (
+                    <tr key={row.vacancy.vacancy_id} className="hover:bg-[#F8FAFC] transition-colors">
+                      <td className="py-3.5 px-4 sm:px-5">
+                        <p className="font-semibold text-[#0F172A]">{row.vacancy.position_title}</p>
+                        <p className="text-[13px] font-mono text-[#475569]">{row.vacancy.vacancy_id}</p>
+                      </td>
+                      <td className="py-3.5 px-4 sm:px-5 text-sm text-[#334155]">{row.application_count}</td>
+                      <td className="py-3.5 px-4 sm:px-5">
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <button
+                            type="button"
+                            disabled={removeBusy}
+                            onClick={() => doArchive(row, false)}
+                            aria-label={`Pulihkan ${row.vacancy.position_title}`}
+                            className="btn btn-secondary btn-sm !min-h-[40px] !px-3"
+                          >
+                            <ArchiveRestore className="w-3.5 h-3.5" />
+                            <span>Pulihkan</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openRemove(row, 'delete')}
+                            aria-haspopup="dialog"
+                            aria-label={`Hapus ${row.vacancy.position_title}`}
+                            className="btn btn-secondary btn-sm !min-h-[40px] !px-3 !text-red-700"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Hapus</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {removing && removing.mode === 'archive' && (
+        <ConfirmDialog title="Arsipkan lowongan?" onClose={closeRemove}>
+          <p className="m-0 text-[15px] leading-relaxed text-slate-700">
+            <strong>{removing.row.vacancy.position_title}</strong> akan ditutup untuk pelamar dan disembunyikan dari daftar ini.
+            Data {removing.row.application_count} kandidat tetap tersimpan, dan lowongan bisa dipulihkan kapan saja dari bagian Arsip.
+          </p>
+          {removeError && (
+            <p role="alert" className="m-0 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">{removeError}</p>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" onClick={closeRemove} disabled={removeBusy} className="btn btn-secondary btn-sm">Batal</button>
+            <button type="button" onClick={() => doArchive(removing.row, true)} disabled={removeBusy} className="btn btn-primary btn-sm">
+              {removeBusy ? 'Mengarsipkan…' : 'Arsipkan'}
+            </button>
+          </div>
+        </ConfirmDialog>
+      )}
+
+      {removing && removing.mode === 'delete' && (() => {
+        const { row } = removing;
+        const title = row.vacancy.position_title;
+        const blocked = !!row.vacancy.is_program_vacancy && row.application_count > 0;
+        const matches = typedTitle.trim() === title.trim();
+        return (
+          <ConfirmDialog title="Hapus lowongan permanen?" onClose={closeRemove}>
+            <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-[15px] leading-relaxed text-red-800">
+              <strong>{title}</strong> dan <strong>{row.application_count} lamaran</strong> di dalamnya (formulir, CV, data
+              pribadi, dan penilaian) akan dihapus permanen. Ini tidak bisa dibatalkan.
+            </div>
+            {blocked ? (
+              <p className="m-0 text-sm text-slate-700">
+                Lowongan program yang sudah punya lamaran tidak bisa dihapus. Arsipkan saja supaya data kandidatnya tetap aman.
+              </p>
+            ) : (
+              <>
+                {row.application_count > 0 && !row.vacancy.is_archived && (
+                  <p className="m-0 text-sm text-slate-700">
+                    Kalau datanya mungkin masih dibutuhkan, lebih aman diarsipkan: lowongan ditutup dan disembunyikan, tapi data tetap ada.
+                  </p>
+                )}
+                <div>
+                  <label htmlFor="konfirmasi-nama" className="field-label">
+                    Ketik nama lowongan untuk melanjutkan
+                  </label>
+                  <input
+                    id="konfirmasi-nama"
+                    type="text"
+                    value={typedTitle}
+                    onChange={(e) => setTypedTitle(e.target.value)}
+                    placeholder={title}
+                    autoComplete="off"
+                    className="field"
+                  />
+                </div>
+              </>
+            )}
+            {removeError && (
+              <p role="alert" className="m-0 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">{removeError}</p>
+            )}
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={closeRemove} disabled={removeBusy} className="btn btn-secondary btn-sm">Batal</button>
+              {!row.vacancy.is_archived && (
+                <button type="button" onClick={() => doArchive(row, true)} disabled={removeBusy} className="btn btn-secondary btn-sm">
+                  <Archive className="w-3.5 h-3.5" />
+                  <span>Arsipkan saja</span>
+                </button>
+              )}
+              {!blocked && (
+                <button
+                  type="button"
+                  onClick={() => doDelete(row)}
+                  disabled={!matches || removeBusy}
+                  className="btn btn-sm !bg-red-700 !text-white hover:!bg-red-800 disabled:!opacity-50"
+                >
+                  {removeBusy ? 'Menghapus…' : 'Hapus permanen'}
+                </button>
+              )}
+            </div>
+          </ConfirmDialog>
+        );
+      })()}
     </div>
   );
 };

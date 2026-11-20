@@ -285,3 +285,28 @@ def test_cv_file_is_encrypted_attached_once_and_pending_files_expire(pool):
     with pool.connection() as conn:
         tokens = {r[0] for r in conn.execute("SELECT token FROM cv_files")}
     assert tokens == {"tok1", "tok3"}
+
+
+def test_delete_vacancy_removes_all_its_applications_and_only_those(pool):
+    repo = postgres.PostgresDossierRepository(pool, KEY)
+    vacancies = postgres.PostgresVacancyRepository(pool)
+    for v in default_vacancies()[:2]:
+        vacancies.save(v)
+    keep_id, gone_id = default_vacancies()[0].vacancy_id, default_vacancies()[1].vacancy_id
+    for app_id, vid in (("APP-KEEP", keep_id), ("APP-GONE1", gone_id), ("APP-GONE2", gone_id)):
+        dossier = _dossier(app_id, 70).model_copy(update={"vacancy_id": vid})
+        repo.save_dossier(dossier)
+        with pool.connection() as conn:
+            conn.execute("INSERT INTO applications (application_id, vacancy_id, submission) VALUES (%s, %s, '{}')", (app_id, vid))
+            conn.execute("INSERT INTO candidate_pii (application_id, encrypted) VALUES (%s, pgp_sym_encrypt('x', %s))", (app_id, KEY))
+        repo.save_pending_cv("tok-" + app_id, 1, "cv.pdf", "application/pdf", b"%PDF-")
+        repo.attach_cv("tok-" + app_id, 1, app_id)
+    assert repo.delete_for_vacancy(gone_id) == 2
+    assert vacancies.delete(gone_id) is True and vacancies.get_by_id(gone_id) is None
+    with pool.connection() as conn:
+        left = {r[0] for r in conn.execute("SELECT application_id FROM applications")}
+        cvs = {r[0] for r in conn.execute("SELECT application_id FROM cv_files")}
+        pii = {r[0] for r in conn.execute("SELECT application_id FROM candidate_pii")}
+    assert left == cvs == pii == {"APP-KEEP"}
+    assert repo.get_dossier("APP-KEEP") is not None and repo.get_dossier("APP-GONE1") is None
+    assert vacancies.get_by_id(keep_id) is not None

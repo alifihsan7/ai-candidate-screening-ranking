@@ -166,6 +166,11 @@ class VacancyRepository:
             self._vacancies[vacancy.vacancy_id] = vacancy
             self._order[vacancy.vacancy_id] = sort_order
 
+    def delete(self, vacancy_id: str) -> bool:
+        with self._lock:
+            self._order.pop(vacancy_id, None)
+            return self._vacancies.pop(vacancy_id, None) is not None
+
 
 class DossierRepository:
     """Repository penyimpan berkas hasil evaluasi (Dossier) dan karantina data pribadi (PII)."""
@@ -193,6 +198,20 @@ class DossierRepository:
                 return False
             item["application_id"] = application_id
             return True
+
+    def delete_for_vacancy(self, vacancy_id: str) -> int:
+        """Menghapus semua lamaran lowongan ini beserta dossier, data pribadi, riwayat tahap, dan CV-nya."""
+        with self._lock:
+            ids = {a for a, d in self._dossiers.items() if d.vacancy_id == vacancy_id}
+            ids |= {a for a, s in self._submissions.items() if s.vacancy_id == vacancy_id}
+            for a in ids:
+                self._dossiers.pop(a, None)
+                self._multi_dossiers.pop(a, None)
+                self._quarantined_pii.pop(a, None)
+                self._submissions.pop(a, None)
+            self._stage_history = [h for h in self._stage_history if h["application_id"] not in ids]
+            self._cv_files = {k: c for k, c in self._cv_files.items() if c["application_id"] not in ids}
+            return len(ids)
 
     def _cv_for(self, application_id: str) -> Optional[dict]:
         return next((c for c in self._cv_files.values() if c["application_id"] == application_id), None)

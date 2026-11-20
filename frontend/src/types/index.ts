@@ -119,6 +119,7 @@ export interface JobPositionRequirement {
   is_program_vacancy?: boolean;
   program_id?: string | null;
   is_open?: boolean;
+  is_archived?: boolean;
   required_education_level: EducationLevel | string;
   minimum_gpa: number;
   recommended_majors: string[];
