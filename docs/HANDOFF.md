@@ -131,7 +131,7 @@ Tiga lowongan uji sempat ada di production. **Per 20 November 2026 lowongan "Uji
 - Tes Python 245 lulus; tes PostgreSQL 12 lulus; `tsc` dan `oxlint` bersih. Tampilan pop up di browser belum dilihat langsung.
 
 
-## Umpan balik TIG, 7 Desember 2026 (branch `revisi-tig`, belum deploy)
+## Umpan balik TIG, 7 Desember 2026 (sudah deploy)
 
 TIG memilih sistem ini (LLM + Jev) dan minta perbaikan. Dikerjakan di worktree `.claude/worktrees/revisi-tig` (branch `revisi-tig` dari `redesign-ui`), jadi production tidak tersentuh.
 
@@ -149,4 +149,4 @@ Tes: Python 269 lulus, 13 dilewati, 1 gagal yang sudah ada sebelumnya (`test_wra
 
 Preview: server uji di worktree, `127.0.0.1:8020` (`tests.e2e_app`, Jev tiruan, database `candidate_screening_test`, tanpa Gemini), dibuka lewat `ssh -N -L 8020:127.0.0.1:8020 alifihsan@100.70.192.27`. Akun Recruiter `hr.e2e@contoh.test`, pelamar `pelamar.preview0@contoh.test`; data sintetis. Sudah dicek dengan screenshot: kartu Berkas CV, tautan di formulir Recruiter dan pelamar, pengalaman terbaca. Di preview, jenjang pendidikan bisa salah karena Jev tiruan ikut memeriksa jenjang; bukan bug production.
 
-Untuk deploy: gabung `revisi-tig` ke `redesign-ui` di folder utama, `cd frontend && npm run build`, lalu `sudo systemctl restart candidate-screening`. Tidak ada migrasi database.
+Sudah digabung ke `redesign-ui` (fast-forward), di-build, dan layanan di-restart pada 7 Desember 2026; tidak ada migrasi database. Belum di-push. Efek ekstraksi hanya terlihat pada CV yang diunggah setelah deploy; lamaran lama tidak berubah.
