@@ -103,21 +103,26 @@ def cv_content_type(filename: str, content: bytes) -> str:
     return "application/pdf" if content[:5] == b"%PDF-" else "application/octet-stream"
 
 
-def cv_download_response(stored: tuple) -> Response:
-    """Berkas CV sebagai unduhan; nama berkas dikodekan agar aman di header."""
+def cv_download_response(stored: tuple, inline: bool = False) -> Response:
+    """Berkas CV sebagai unduhan; nama berkas dikodekan agar aman di header.
+
+    `inline` membuka CV di browser (tombol "Lihat CV"). Hanya PDF yang boleh tampil
+    langsung, dan dikurung CSP sandbox; DOCX tetap diunduh karena browser tidak
+    bisa menampilkannya.
+    """
     from urllib.parse import quote
 
     filename, content_type, content = stored
     safe = quote(filename or "cv", safe="")
-    return Response(
-        content=content,
-        media_type=content_type,
-        headers={
-            "Content-Disposition": f"attachment; filename*=UTF-8''{safe}",
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    show_inline = inline and content_type == "application/pdf"
+    headers = {
+        "Content-Disposition": f"{'inline' if show_inline else 'attachment'}; filename*=UTF-8''{safe}",
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
+    }
+    if show_inline:
+        headers["Content-Security-Policy"] = "sandbox"
+    return Response(content=content, media_type=content_type, headers=headers)
 
 
 def current_applicant(request: Request) -> Optional[Applicant]:
@@ -264,6 +269,7 @@ def my_application_form(application_id: str, request: Request) -> dict:
             "full_name": pii.full_name,
             "phone_number": pii.phone_number,
             "email_address": pii.email_address,
+            "social_media_links": pii.social_media_links or [],
         }
         if pii
         else None
@@ -275,11 +281,11 @@ def my_application_form(application_id: str, request: Request) -> dict:
 
 
 @router.get("/applications/{application_id}/cv")
-def my_application_cv(application_id: str, request: Request) -> Response:
+def my_application_cv(application_id: str, request: Request, inline: bool = False) -> Response:
     from src.storage.repository import dossier_repo
 
     _own_application(request, application_id)
     stored = dossier_repo.get_cv(application_id)
     if not stored:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="CV tidak tersimpan untuk lamaran ini.")
-    return cv_download_response(stored)
+    return cv_download_response(stored, inline)

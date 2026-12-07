@@ -17,7 +17,9 @@ from src.domain.schemas import (
     EducationLevel,
     LanguageTestType,
 )
+from src.ingestion.profile_links import extract_profile_links
 from src.ingestion.cv_parser import (
+    strip_company_location,
     normalize_cv_text,
     degree_level_from_text,
     parse_education,
@@ -462,6 +464,8 @@ def parse_cv_text_to_draft_form(
     ditemukan dibiarkan kosong (None / "" / []), tidak pernah diisi nilai
     karangan.
     """
+    # Tautan dibaca dari teks asli: normalisasi membuang alamat di balik tautan Markdown Docling
+    profile_links = extract_profile_links(cv_text)
     cv_text = normalize_cv_text(cv_text)
     raw_lines = [ln.strip() for ln in cv_text.split("\n") if ln.strip() and not ln.strip().startswith("<!--")]
     # Judul di bagian atas CV (Markdown "## ..."), kandidat nama bila email tidak membantu
@@ -484,6 +488,8 @@ def parse_cv_text_to_draft_form(
     for key, value in (("full_name", candidate_name), ("email_address", email), ("phone_number", phone)):
         if value:
             found.append(key)
+    if profile_links:
+        found.append("social_media_links")
 
     # 2. Pendidikan
     edu_entries = parse_education(sections.get("education") or plain)
@@ -514,7 +520,7 @@ def parse_cv_text_to_draft_form(
     # 3. Pengalaman kerja
     experiences = [
         {
-            "company_name": e.company_name,
+            "company_name": strip_company_location(e.company_name),
             "job_title": e.job_title,
             "duration_months": e.duration_months,
             "job_scope_description": e.job_scope_description,
@@ -565,6 +571,7 @@ def parse_cv_text_to_draft_form(
         "full_name": candidate_name,
         "email_address": email,
         "phone_number": phone,
+        "social_media_links": profile_links,
         "is_fresh_graduate": False,
         "educations": educations,
         "experiences": experiences,

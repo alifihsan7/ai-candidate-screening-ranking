@@ -124,3 +124,53 @@ def test_application_without_uploaded_cv_has_no_cv_and_oversized_upload_is_rejec
     assert hr.get(f"/api/v1/dossiers/{app_id}/form").json()["cv"] is None
     big = _upload(applicant, b"%PDF-" + b"0" * (10 * 1024 * 1024 + 1))
     assert big.status_code == 413
+
+
+def test_recruiter_can_view_pdf_inline_sandboxed_and_read_cv_info():
+    applicant, hr = _applicant_client(), _hr_client()
+    content = _pdf()
+    draft = _upload(applicant, content).json()["draft_form"]
+    app_id = applicant.post("/api/v1/candidates/submit", json=_form(draft)).json()["application_id"]
+
+    view = hr.get(f"/api/v1/dossiers/{app_id}/cv?inline=true")
+    assert view.status_code == 200 and view.content == content
+    assert view.headers["content-disposition"].startswith("inline")
+    assert view.headers["content-security-policy"] == "sandbox"
+
+    info = hr.get(f"/api/v1/dossiers/{app_id}/cv-info")
+    assert info.status_code == 200
+    assert info.json()["filename"] == "cv-rani.pdf"
+    assert info.json()["content_type"] == "application/pdf"
+    assert TestClient(app).get(f"/api/v1/dossiers/{app_id}/cv-info").status_code in (401, 403)
+
+    mine = applicant.get(f"/api/v1/applicant/applications/{app_id}/cv?inline=true")
+    assert mine.headers["content-disposition"].startswith("inline")
+
+
+def test_docx_cv_is_always_downloaded_even_when_viewing_is_requested():
+    from src.applicants.routes import cv_download_response
+
+    res = cv_download_response(("cv.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", b"PK"), inline=True)
+    assert res.headers["content-disposition"].startswith("attachment")
+    assert "content-security-policy" not in res.headers
+
+
+def test_cv_info_is_null_when_no_cv_was_kept():
+    hr = _hr_client()
+    assert hr.get("/api/v1/dossiers/TIDAK-ADA/cv-info").json() is None
+
+
+def test_profile_links_reach_the_recruiter_and_the_applicant_but_bad_links_are_rejected():
+    applicant, hr = _applicant_client(), _hr_client()
+    draft = _upload(applicant, _pdf()).json()["draft_form"]
+    form = _form(draft) | {"social_media_links": ["linkedin.com/in/rani-sintetis", ""]}
+    app_id = applicant.post("/api/v1/candidates/submit", json=form).json()["application_id"]
+    assert hr.get(f"/api/v1/dossiers/{app_id}/form").json()["contact"]["social_media_links"] == [
+        "https://linkedin.com/in/rani-sintetis"
+    ]
+    own = applicant.get(f"/api/v1/applicant/applications/{app_id}/form").json()
+    assert own["contact"]["social_media_links"] == ["https://linkedin.com/in/rani-sintetis"]
+    assert "social_media_links" not in own
+
+    bad = applicant.post("/api/v1/candidates/submit", json=_form(draft) | {"social_media_links": ["bukan tautan"]})
+    assert bad.status_code == 422

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, Download, FileText, Mail, MessageCircle } from 'lucide-react';
+import { Check, Copy, Download, ExternalLink, FileText, Mail, MessageCircle } from 'lucide-react';
 import type { ApplicationFormView } from '../../types';
 import { cvDownloadUrl, fetchApplicationForm, fetchMyApplicationForm } from '../../services/api';
 import { formatDurationMonths, formatRupiah } from '../../utils/formatters';
@@ -95,10 +95,18 @@ export const ApplicationFormPanel: React.FC<{ applicationId: string; mode?: 'rec
                 <span className="block text-[13px] text-slate-600">{formatSize(form.cv.size_bytes)}</span>
               </span>
             </span>
-            <a href={cvDownloadUrl(mode, applicationId)} download className="btn btn-secondary flex-shrink-0">
-              <Download aria-hidden="true" className="w-4 h-4" />
-              <span>Unduh CV</span>
-            </a>
+            <span className="flex gap-2 flex-shrink-0">
+              {form.cv.content_type === 'application/pdf' && (
+                <a href={cvDownloadUrl(mode, applicationId, true)} target="_blank" rel="noreferrer" className="btn btn-secondary">
+                  <ExternalLink aria-hidden="true" className="w-4 h-4" />
+                  <span>Lihat</span>
+                </a>
+              )}
+              <a href={cvDownloadUrl(mode, applicationId)} download className="btn btn-secondary">
+                <Download aria-hidden="true" className="w-4 h-4" />
+                <span>Unduh</span>
+              </a>
+            </span>
           </div>
         ) : (
           <p className="m-0 text-sm text-slate-600">Tidak ada CV yang tersimpan untuk lamaran ini.</p>
@@ -147,6 +155,34 @@ export const ApplicationFormPanel: React.FC<{ applicationId: string; mode?: 'rec
               </dd>
             </div>
             <Field label="Kota / Domisili Saat Ini">{form.preference.current_domicile || '-'}</Field>
+            <div className={`${box} sm:col-span-2`}>
+              <dt className="text-[13px] text-slate-600">Tautan Profil & Portofolio</dt>
+              <dd className="m-0">
+                {c.social_media_links?.length ? (
+                  <ul className="list-none m-0 p-0 flex flex-col gap-1">
+                    {c.social_media_links.map((link) => (
+                      <li key={link} className="min-w-0">
+                        {/^https?:\/\//i.test(link) ? (
+                          <a
+                            href={link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-blue-700 hover:underline break-all"
+                          >
+                            <span>{link.replace(/^https?:\/\/(www\.)?/i, '')}</span>
+                            <ExternalLink aria-hidden="true" className="w-3.5 h-3.5 flex-shrink-0" />
+                          </a>
+                        ) : (
+                          <span className="text-[15px] font-semibold text-slate-900 break-all">{link}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <span className="text-[15px] font-semibold text-slate-900">-</span>
+                )}
+              </dd>
+            </div>
           </dl>
         ) : (
           <p className="m-0 text-sm text-slate-600">Data diri pelamar tidak ditemukan.</p>

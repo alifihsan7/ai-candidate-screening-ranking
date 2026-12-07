@@ -7,6 +7,7 @@ import type {
   VacancySaveResult,
   CandidateDigitalForm,
   ApplicationFormView,
+  StoredCvInfo,
   AssessmentTrace,
   CandidateScoreDossier,
   JobPositionRequirement,
@@ -373,10 +374,21 @@ export async function fetchMyApplicationForm(applicationId: string): Promise<App
   return await res.json();
 }
 
-/** Alamat unduhan CV: pelamar untuk lamarannya sendiri, Recruiter untuk semua lamaran. */
-export function cvDownloadUrl(mode: 'recruiter' | 'applicant', applicationId: string): string {
+/**
+ * Alamat CV: pelamar untuk lamarannya sendiri, Recruiter untuk semua lamaran.
+ * `inline` membuka PDF di tab browser (Lihat CV); tanpa itu berkas diunduh.
+ */
+export function cvDownloadUrl(mode: 'recruiter' | 'applicant', applicationId: string, inline = false): string {
   const id = encodeURIComponent(applicationId);
-  return mode === 'applicant' ? `${API_BASE}/applicant/applications/${id}/cv` : `${API_BASE}/dossiers/${id}/cv`;
+  const base = mode === 'applicant' ? `${API_BASE}/applicant/applications/${id}/cv` : `${API_BASE}/dossiers/${id}/cv`;
+  return inline ? `${base}?inline=true` : base;
+}
+
+/** Nama dan ukuran CV tersimpan, atau null bila lamaran ini tidak punya CV. */
+export async function fetchCvInfo(candidateId: string): Promise<StoredCvInfo | null> {
+  const res = await fetch(`${API_BASE}/dossiers/${encodeURIComponent(candidateId)}/cv-info`);
+  if (!res.ok) await failure(res, 'Gagal memuat info CV');
+  return await res.json();
 }
 
 export async function fetchApplicationForm(candidateId: string): Promise<ApplicationFormView> {

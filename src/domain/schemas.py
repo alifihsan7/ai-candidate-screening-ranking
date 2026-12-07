@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from enum import Enum
 from typing import Any, List, Optional
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 # Enumerasi status & klasifikasi sistem
@@ -213,7 +213,33 @@ class QuarantinedPersonalInfo(BaseModel):
     birth_date: Optional[str] = None
     gender: Optional[str] = None
     religion: Optional[str] = None
-    social_media_links: List[str] = Field(default_factory=list)
+    social_media_links: List[str] = Field(
+        default_factory=list,
+        description="Tautan profil dan portofolio (LinkedIn, GitHub, situs portofolio); hanya untuk Recruiter, tidak dinilai",
+    )
+
+    @field_validator("social_media_links", mode="before")
+    @classmethod
+    def _clean_links(cls, value: Any) -> List[str]:
+        """Paling banyak 5 tautan http(s), masing-masing tanpa spasi dan maksimal 300 karakter."""
+        if value is None:
+            return []
+        if not isinstance(value, list):
+            raise ValueError("Tautan profil harus berupa daftar.")
+        links: List[str] = []
+        for item in value:
+            link = str(item or "").strip()
+            if not link:
+                continue
+            if not re.match(r"(?i)https?://", link):
+                link = "https://" + link
+            if len(link) > 300 or re.search(r"\s", link) or not re.match(r"(?i)https?://[^/\s]+\.[^/\s]+", link):
+                raise ValueError(f"Tautan tidak valid: {link[:60]}")
+            if link not in links:
+                links.append(link)
+        if len(links) > 5:
+            raise ValueError("Tautan profil paling banyak 5.")
+        return links
 
 
 # --- Model Data Formulir Pelamar yang Divalidasi ---

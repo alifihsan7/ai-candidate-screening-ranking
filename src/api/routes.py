@@ -712,11 +712,19 @@ class ApplicationFormView(CandidateFormSubmission):
     "/dossiers/{candidate_id}/cv",
     summary="Unduh berkas CV pelamar (khusus Recruiter)",
 )
-def download_application_cv(candidate_id: str, user: User = Depends(require_hr)) -> Response:
+def download_application_cv(candidate_id: str, inline: bool = False, user: User = Depends(require_hr)) -> Response:
     stored = dossier_repo.get_cv(candidate_id)
     if not stored:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="CV tidak tersimpan untuk lamaran ini.")
-    return cv_download_response(stored)
+    return cv_download_response(stored, inline)
+
+
+@router.get(
+    "/dossiers/{candidate_id}/cv-info",
+    summary="Nama dan ukuran berkas CV pelamar, atau null bila tidak tersimpan (khusus Recruiter)",
+)
+def get_application_cv_info(candidate_id: str, user: User = Depends(require_hr)) -> Optional[Dict[str, Any]]:
+    return dossier_repo.get_cv_info(candidate_id)
 
 
 @router.get(

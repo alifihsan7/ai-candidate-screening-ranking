@@ -129,3 +129,24 @@ Tiga lowongan uji sempat ada di production. **Per 20 November 2026 lowongan "Uji
 - Kelola Lowongan: tombol **Arsipkan** dan **Hapus** per lowongan, masing-masing dengan pop up konfirmasi. Bagian "Arsip" menampilkan lowongan terarsip dengan tombol Pulihkan dan Hapus. Breakdown 3.2e; PRD bagian 2.
 - Hapus permanen: wajib mengetik nama lowongan; semua lamaran ikut terhapus (formulir, data pribadi, CV, penilaian). Lowongan program yang sudah punya lamaran hanya bisa diarsipkan. Tidak ada tong sampah; backup `pg_dump` dulu bila ragu.
 - Tes Python 245 lulus; tes PostgreSQL 12 lulus; `tsc` dan `oxlint` bersih. Tampilan pop up di browser belum dilihat langsung.
+
+
+## Umpan balik TIG, 7 Desember 2026 (branch `revisi-tig`, belum deploy)
+
+TIG memilih sistem ini (LLM + Jev) dan minta perbaikan. Dikerjakan di worktree `.claude/worktrees/revisi-tig` (branch `revisi-tig` dari `redesign-ui`), jadi production tidak tersentuh.
+
+| Umpan balik | Status |
+| :--- | :--- |
+| Tombol Lihat/Unduh CV langsung di Detail Kandidat | Selesai, breakdown 1.3g. Kartu "Berkas CV"; PDF dibuka di tab baru (`?inline=true`, CSP sandbox), DOCX diunduh |
+| Kolom Link/Portofolio (GitHub/LinkedIn) | Selesai, breakdown 1.3f. Isian "Tautan Profil & Portofolio" (maks. 5), terisi otomatis dari CV (`src/ingestion/profile_links.py`). Data pribadi: terenkripsi, tidak ke Jev/Gemini, tidak memengaruhi skor. Uji lokal: 16 dari 19 CV terbaca |
+| Ekstraksi pengalaman dan keahlian | Sebagian, breakdown 1.2e. Penyebab terbesar di uji 20 November: Gemini (9router) timeout sehingga 8 CV diisi pembaca cadangan. Pembaca cadangan diperbaiki untuk pola yang ditemukan; lokasi di nama perusahaan dibuang di kedua jalur. Jalur Gemini belum diuji ulang ke CV nyata (butuh izin pemilik). Keahlian dari Gemini yang berisi tugas kerja (CV 4871, Peta Bakat) belum ditangani |
+| Kalibrasi rentang skor (0 dari 19 kandidat ≥ 80) | Belum. Batas Tinggi ≥ 80 tertulis di Rule 6.1. Butuh penilaian manual HR TIG untuk 19 CV sebagai acuan sebelum rubrik diubah |
+| Pindah ke API resmi Gemini | Belum. Cara ganti `.env` ada di bagian "Perlu perhatian". Butuh API key, persetujuan ubah `.env` production, dan keputusan K-10 |
+
+Tambahan: keterangan "Bobot Dimensi: 35%" di formulir pelamar dihapus (breakdown 1.7); kota yang menempel di depan jabatan ("PT X | Bandung Software Engineer") dibuang.
+
+Tes: Python 269 lulus, 13 dilewati, 1 gagal yang sudah ada sebelumnya (`test_wrapped_layout_cv_is_read_completely`: durasi "Present" bergantung tanggal hari ini, 30 vs 29). PostgreSQL 12 lulus. `tsc` dan `oxlint` bersih.
+
+Preview: server uji di worktree, `127.0.0.1:8020` (`tests.e2e_app`, Jev tiruan, database `candidate_screening_test`, tanpa Gemini), dibuka lewat `ssh -N -L 8020:127.0.0.1:8020 alifihsan@100.70.192.27`. Akun Recruiter `hr.e2e@contoh.test`, pelamar `pelamar.preview0@contoh.test`; data sintetis. Sudah dicek dengan screenshot: kartu Berkas CV, tautan di formulir Recruiter dan pelamar, pengalaman terbaca. Di preview, jenjang pendidikan bisa salah karena Jev tiruan ikut memeriksa jenjang; bukan bug production.
+
+Untuk deploy: gabung `revisi-tig` ke `redesign-ui` di folder utama, `cd frontend && npm run build`, lalu `sudo systemctl restart candidate-screening`. Tidak ada migrasi database.

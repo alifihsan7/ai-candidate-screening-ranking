@@ -159,6 +159,8 @@ def split_sections(text: str) -> Dict[str, str]:
     """Memecah teks menjadi bagian. Teks sebelum judul pertama masuk ke "header"."""
     text = normalize_cv_text(text)
     sections: Dict[str, List[str]] = {"header": []}
+    # Posisi baris yang di teks asli berupa judul Markdown tak dikenal ("## Nama Perusahaan")
+    unknown_headings: Dict[str, set] = {}
     current = "header"
     for raw in text.splitlines():
         line = raw.strip()
@@ -170,8 +172,42 @@ def split_sections(text: str) -> Dict[str, str]:
             current = key
             sections.setdefault(current, [])
             continue
-        sections.setdefault(current, []).append(re.sub(r"^#+\s*", "", line))
+        bucket = sections.setdefault(current, [])
+        if line.startswith("#"):
+            unknown_headings.setdefault(current, set()).add(len(bucket))
+        bucket.append(re.sub(r"^#+\s*", "", line))
+    _move_jobs_out_of_skills(sections, unknown_headings.get("skills", set()))
     return {k: "\n".join(v) for k, v in sections.items() if v}
+
+
+def _move_jobs_out_of_skills(sections: Dict[str, List[str]], headings: set) -> None:
+    """Pekerjaan yang terbaca di bawah judul Keahlian dipindah ke Pengalaman.
+
+    Pada CV dua kolom, Docling kadang menaruh daftar pekerjaan setelah daftar keahlian
+    tanpa judul "Experience", sehingga tugas kerja ("Fixes & Bugs") terbaca sebagai keahlian
+    dan pengalaman kosong. Awal pekerjaan dikenali dari baris pertama bertanggal kerja
+    (bulan dan tahun, misalnya "Juli 2022 - Oktober 2022"); judul perusahaan tepat di atasnya
+    ikut dipindah.
+    """
+    lines = sections.get("skills")
+    if not lines:
+        return
+    month_date = re.compile(rf"\b(?:{_MONTH_RE})\.?,?\s+(?:19|20)\d{{2}}", re.IGNORECASE)
+    first = next(
+        (i for i, ln in enumerate(lines) if DATE_RANGE_RE.search(ln) and month_date.search(ln)),
+        None,
+    )
+    # Hanya bila di sekitar tanggal itu ada jabatan; pelatihan atau sertifikat bertanggal
+    # ("AWS re/start, Orbit Academy") bukan pengalaman kerja
+    if first is None or not any(_TITLE_WORDS.search(ln) for ln in lines[max(0, first - 2): first + 1]):
+        return
+    start = first
+    for i in range(first, max(-1, first - 3), -1):
+        if i in headings:
+            start = i
+            break
+    sections["skills"] = lines[:start]
+    sections.setdefault("experience", []).extend(lines[start:])
 
 
 # Tanggal dan durasi
@@ -343,7 +379,7 @@ def split_title_company(header: str) -> Tuple[str, str]:
         if len(parts) == 2 and all(p.strip() for p in parts):
             left, right = parts[0].strip(), parts[1].strip()
             if COMPANY_MARKERS.search(left) and not COMPANY_MARKERS.search(right):
-                return _nice_case(right), _nice_case(left)
+                return _nice_case(_drop_leading_place(right)), _nice_case(left)
             return _nice_case(left), _nice_case(right)
     match = re.match(r"^(?P<out>[^()]+?)\s*\((?P<in>.+)\)\s*$", header)
     if match:
@@ -355,7 +391,23 @@ def split_title_company(header: str) -> Tuple[str, str]:
     match = re.match(r"^(?P<title>\S.*?)\s+(?P<company>(?:PT|CV)\.?\s+\S.*)$", header)
     if match:
         return _nice_case(match.group("title")), _nice_case(match.group("company"))
+    # "Full Stack Developer Satustop Finansial Solusi": jabatan berakhir di kata jabatan terakhir,
+    # sisanya (berhuruf kapital) nama perusahaan
+    match = _TITLE_THEN_NAME_RE.match(header)
+    if (match and not _TITLE_WORDS.search(match.group("company"))
+            and match.group("company").casefold() not in _CITY_SET):
+        return _nice_case(match.group("title")), _nice_case(match.group("company"))
     return _nice_case(header), ""
+
+
+def _drop_leading_place(title: str) -> str:
+    """ "Bandung Software Engineer" (kota perusahaan yang tergabung ke jabatan) menjadi "Software Engineer"."""
+    words = title.split()
+    for n in (3, 2, 1):
+        if len(words) > n and " ".join(words[:n]).strip(",").casefold() in _PLACE_WORDS:
+            rest = " ".join(words[n:]).lstrip(", ")
+            return rest if _TITLE_WORDS.search(rest) else title
+    return title
 
 
 def _upper_suffix(text: str) -> Optional[int]:
@@ -379,12 +431,34 @@ _TITLE_WORDS = re.compile(
     re.IGNORECASE,
 )
 _COMPANY_CITY_SPLIT = re.compile(r"\s+(?:l|\||-|–|—)\s+|\s*\|\s*")
+_TITLE_THEN_NAME_RE = re.compile(
+    r"^(?P<title>(?:\S+\s+){0,4}?(?i:" + _TITLE_WORDS.pattern + r"))\s+"
+    r"(?P<company>[A-Z][\w&.'-]*(?:\s+(?:[A-Z0-9][\w&.'()-]*|&|of|dan|and)){0,6})$"
+)
 
 
 def _is_title_line(line: str) -> bool:
     line = line.strip()
     return (bool(line) and not _BULLET_RE.match(line) and not line.endswith(".") and len(line.split()) <= 8
             and bool(_TITLE_WORDS.search(line)) and not COMPANY_MARKERS.search(line))
+
+
+def _is_name_line(line: str) -> bool:
+    """Baris pendek berupa nama (perusahaan) di atas jabatan: bukan butir, bukan kalimat, bukan jabatan.
+
+    Contoh: "PT MILLENNIA SOLUSI", "Phire Studio". Setiap kata diawali huruf kapital atau angka.
+    """
+    raw = line.strip()
+    if not raw or _BULLET_RE.match(raw) or raw.endswith((".", ":")) or DATE_RANGE_RE.search(raw):
+        return False
+    # "Technologies: Javascript, HTML" adalah daftar, bukan nama
+    if ":" in raw or ("," in raw and not COMPANY_MARKERS.search(raw)):
+        return False
+    name = _COMPANY_CITY_SPLIT.split(raw)[0].strip()
+    words = name.split()
+    if not 1 <= len(words) <= 6 or _TITLE_WORDS.search(name) and not COMPANY_MARKERS.search(name):
+        return False
+    return bool(COMPANY_MARKERS.search(name)) or all(w[:1].isupper() or w[:1].isdigit() or w in ("&", "of", "dan") for w in words)
 
 
 def _is_company_line(line: str) -> bool:
@@ -395,7 +469,8 @@ def _is_company_line(line: str) -> bool:
 
 def _title_from_segment(segment: str) -> Tuple[str, str]:
     """Memisahkan (sisa uraian sebelumnya, judul entri berikutnya) dari teks sebelum rentang tanggal."""
-    lines = [ln for ln in segment.split("\n") if ln.strip()]
+    # Baris yang hanya berisi tanda butir ("- " sebelum tanggal) bukan judul
+    lines = [ln for ln in segment.split("\n") if _strip_bullets(ln).strip(" -–—|")]
     if not lines:
         return "", ""
     # Judul yang membungkus ke baris berikutnya: "(PT. CONTOH" lalu "NAMA PERUSAHAAN)"
@@ -407,6 +482,10 @@ def _title_from_segment(segment: str) -> Tuple[str, str]:
         title = before_lines.pop().strip()
         company = _COMPANY_CITY_SPLIT.split(last)[0].strip()
         return "\n".join(before_lines), f"{title} at {company}"
+    # Kebalikannya: "PT Talenta Contoh" (atau "Phire Studio") lalu "Fullstack Developer"
+    if before_lines and _is_title_line(last) and _is_name_line(before_lines[-1]):
+        company = _COMPANY_CITY_SPLIT.split(_strip_bullets(before_lines.pop()))[0].strip()
+        return "\n".join(before_lines), f"{_strip_bullets(last)} at {company}"
     cut = _upper_suffix(last)
     if cut is not None and cut > 0:
         before_lines.append(last[:cut])
@@ -414,7 +493,8 @@ def _title_from_segment(segment: str) -> Tuple[str, str]:
     if cut == 0 or len(lines) > 1:
         return "\n".join(before_lines), last
     before, sep, tail = last.rpartition(". ")
-    if sep and len(tail.split()) <= 12:
+    # "Software Developer PT. Contoh": titik singkatan PT/CV bukan akhir kalimat
+    if sep and len(tail.split()) <= 12 and (before.split()[-1:] or [""])[0].upper() + "." not in _ABBREVIATIONS | {"SR.", "JR."}:
         return before + ".", tail
     return "", last
 
@@ -428,9 +508,68 @@ def parse_experiences(section_text: str, today: Optional[date] = None) -> List[E
     ranges = list(DATE_RANGE_RE.finditer(text))
     if ranges:
         if _is_date_first(text, ranges):
-            return _parse_date_first_experiences(text, ranges, today)
-        return _parse_dated_experiences(text, ranges, today)
-    return _parse_duration_line_experiences(text)
+            entries = _parse_date_first_experiences(text, ranges, today)
+        else:
+            entries = _parse_dated_experiences(text, ranges, today)
+    else:
+        entries = _parse_duration_line_experiences(text)
+    # Tata letak "Jabatan / Perusahaan / butir tugas" dengan tanggal di kolom lain: pembacaan
+    # berpatokan tanggal memasangkan kalimat uraian sebagai jabatan. Pakai pasangan jabatan-perusahaan
+    # bila hasilnya lebih banyak entri yang tampak benar.
+    paired = _parse_title_company_pairs(text, today)
+    if sum(_looks_like_job(e) for e in paired) > sum(_looks_like_job(e) for e in entries):
+        return paired
+    return entries
+
+
+def _looks_like_job(entry: ExperienceEntry) -> bool:
+    """Jabatan pendek yang memuat kata jabatan, bukan kalimat uraian."""
+    title = entry.job_title.strip()
+    return (bool(title) and len(title.split()) <= 8 and not title.endswith(".")
+            and bool(_TITLE_WORDS.search(title)))
+
+
+def _parse_title_company_pairs(text: str, today: Optional[date]) -> List[ExperienceEntry]:
+    """Entri dari pasangan baris jabatan lalu perusahaan, misalnya "Lead Backend Developer" lalu
+    "PT. Contoh Teknologi". Satu baris tanggal boleh berada di antara keduanya atau tepat di bawahnya.
+
+    Durasi hanya diisi bila blok entri memuat tepat satu rentang tanggal; tanggal yang terkumpul di
+    kolom lain tidak dipasangkan dengan tebakan (G-02).
+    """
+    lines = [ln.strip() for ln in text.split("\n")]
+    starts: List[Tuple[int, int]] = []  # (baris jabatan, baris perusahaan)
+    for i, line in enumerate(lines):
+        if not _is_title_line(line) or DATE_RANGE_RE.search(line):
+            continue
+        j = i + 1
+        if j < len(lines) and DATE_RANGE_RE.fullmatch(_strip_bullets(lines[j]).strip(" ()|-–—")):
+            j += 1
+        if j < len(lines) and _is_company_line(lines[j]) and not _is_title_line(lines[j]):
+            starts.append((i, j))
+    entries: List[ExperienceEntry] = []
+    for k, (ti, ci) in enumerate(starts):
+        end = starts[k + 1][0] if k + 1 < len(starts) else len(lines)
+        block = "\n".join(lines[ti:end])
+        ranges = list(DATE_RANGE_RE.finditer(block))
+        duration = None
+        if len(ranges) == 1:
+            explicit = _explicit_duration(block[ranges[0].end():])
+            duration = explicit if explicit is not None else months_between(
+                ranges[0].group("start"), ranges[0].group("end"), today
+            )
+        desc_lines = [ln for ln in lines[ci + 1:end] if not DATE_RANGE_RE.fullmatch(_strip_bullets(ln).strip(" ()|-–—"))]
+        company = _COMPANY_CITY_SPLIT.split(_strip_bullets(lines[ci]))[0].strip()
+        company = re.sub(r",\s*[^,]+$", lambda m: "" if m.group(0)[1:].strip().casefold() in _CITY_SET else m.group(0), company)
+        entries.append(
+            ExperienceEntry(
+                job_title=_nice_case(_strip_bullets(lines[ti])),
+                company_name=_nice_case(company),
+                duration_months=duration,
+                job_scope_description=_clean("\n".join(desc_lines)),
+                period=ranges[0].group(0) if len(ranges) == 1 else "",
+            )
+        )
+    return entries
 
 
 def _is_date_first(text: str, ranges: list) -> bool:
@@ -497,7 +636,16 @@ def _parse_dated_experiences(text: str, ranges: list, today: Optional[date]) -> 
         title, company = split_title_company(pending_header.rstrip(" (-–—|,"))
         date_line_start = text.rfind("\n", 0, match.start()) + 1
         date_inline = text[date_line_start:match.start()].strip(" (-–—|,") != ""
-        if not company and date_inline:
+        # "ProSpark Pte Ltd - Singapore  Jul 2024 - Aug 2024" lalu "Full Stack Developer" di baris
+        # berikutnya: judul sebelum tanggal adalah perusahaan, jabatan ada di bawah tanggal
+        below = re.match(r"[ \t)]*\n([^\n]+)", text[cursor:])
+        header_clean = _strip_bullets(pending_header).strip(" (-–—|,")
+        if (below and header_clean and not _TITLE_WORDS.search(header_clean)
+                and _is_title_line(below.group(1)) and not _is_company_line(below.group(1))):
+            title = _nice_case(_strip_bullets(below.group(1)))
+            company = _nice_case(_COMPANY_CITY_SPLIT.split(header_clean)[0].strip())
+            cursor += below.end()
+        elif not company and date_inline:
             # "Senior Web Developer (Sep 2021 - Current)" lalu "PT Contoh - Bandung" di baris berikutnya
             nxt = re.match(r"[\s)]*\n([^\n]+)", text[cursor:])
             if nxt and _is_company_line(nxt.group(1)):
@@ -713,6 +861,34 @@ CITY_NAMES = (
     "Mataram", "Kupang", "Lhokseumawe", "Cikarang", "Cileungsi", "Cibinong", "Bintaro", "Ciputat",
 )
 _CITY_SET = {name.casefold() for name in CITY_NAMES}
+_PLACE_WORDS = _CITY_SET | {
+    "indonesia", "singapore", "singapura", "malaysia", "australia", "japan", "jepang", "remote", "wfh",
+    "work from home", "hybrid", "onsite", "on-site", "on site", "jawa barat", "jawa tengah", "jawa timur",
+    "west java", "central java", "east java", "dki jakarta", "di yogyakarta", "daerah istimewa yogyakarta",
+    "banten", "bali", "id", "yk", "jabodetabek",
+}
+
+
+def strip_company_location(name: str) -> str:
+    """Membuang lokasi yang menempel di nama perusahaan.
+
+    "ProSpark Pte Ltd - Singapore" menjadi "ProSpark Pte Ltd", "PT Contoh | Bandung" menjadi
+    "PT Contoh", "PT Contoh, Jakarta, Indonesia" menjadi "PT Contoh". Nama yang hanya berisi
+    lokasi ("Remote", "Bandung") dikosongkan: itu bukan nama perusahaan (G-02).
+    """
+    name = (name or "").strip()
+
+    def is_place(text: str) -> bool:
+        parts = [p.strip(" .()").casefold() for p in text.split(",")]
+        return bool(parts) and all(p in _PLACE_WORDS for p in parts if p) and any(parts)
+
+    if is_place(name):
+        return ""
+    while True:
+        m = re.search(r"(?:\s+(?:l|\||-|–|—)\s+|\s*\|\s*|\s*,\s*)([^|,–—]+(?:,[^|,–—]+)*)$", name)
+        if not m or not is_place(m.group(1)) or not name[:m.start()].strip():
+            return name
+        name = name[:m.start()].strip()
 _STRAY_WORDS = {"in", "at", "on", "of", "and", "the", "di", "dan", "ke", "yang"}
 
 # Nama platform atau alamat situs yang ikut terbaca dari kolom kontak bukan kemampuan
@@ -745,7 +921,65 @@ def is_skill_item(value: str, exclude: Collection[str] = ()) -> bool:
     key = value.strip().casefold()
     if key in _ROLE_ONLY or key in _PLATFORM_ONLY or key in _CITY_SET or key in _STRAY_WORDS or key in exclude:
         return False
+    # Username akun yang tergabung dengan kata lain ("kabesma Website") juga bukan keahlian
+    if exclude and any(word.strip("._-()") in exclude for word in key.split()):
+        return False
+    # Nama perusahaan, tahun, atau negara yang ikut terpecah dari baris riwayat kerja
+    if re.search(r"\b(?:19|20)\d{2}\b", key) or re.match(r"(?:pt|cv)\.?\s", key) or key in {"indonesia", "singapore", "malaysia"}:
+        return False
     return not _SITE_ADDRESS_RE.search(key)
+
+
+_LEVEL_WORDS = re.compile(
+    r"(?i)(?:native|fluent|passive|active|basic|beginner|intermediate|advanced|expert|proficient|"
+    r"mahir|menengah|dasar|pemula|aktif|pasif|lancar|good|excellent|conversational|mother\s+tongue)"
+)
+
+
+# Keterangan dalam kurung ("Jira (untuk manajemen tugas)") bukan keahlian
+_NOTE_START = re.compile(r"(?i)(?:untuk|for|as|sebagai|dengan|with|using|menggunakan|di|in)\b")
+
+
+def split_skill_list(line: str) -> List[str]:
+    """Memecah daftar keahlian dengan memperhatikan tanda kurung.
+
+    "PHP (Laravel, CodeIgniter, Yii)" menjadi PHP, Laravel, CodeIgniter, Yii; bukan
+    "PHP (Laravel" dan "Yii)". Kurung yang tidak berpasangan (baris terpotong) dianggap pemisah.
+    """
+    # Singkatan bergaris miring (CI/CD, UI/UX) satu keahlian, bukan dua
+    line = re.sub(r"\b([A-Z]{1,3})/([A-Z]{1,3})\b", "\\1\x00\\2", line)
+    if line.count("(") != line.count(")"):
+        # Baris terpotong: kurung tidak berpasangan dianggap pemisah biasa
+        return [x.strip().replace("\x00", "/") for x in re.split(r"\s*[,;/()]\s*", line) if x.strip()]
+    parts: List[str] = []
+    buf = ""
+    depth = 0
+    for ch in line:
+        if ch == "(":
+            depth += 1
+        elif ch == ")" and depth:
+            depth -= 1
+        if depth == 0 and ch in ",;/":
+            parts.append(buf)
+            buf = ""
+        else:
+            buf += ch
+    parts.append(buf)
+
+    out: List[str] = []
+    for part in parts:
+        m = re.fullmatch(r"\s*([^()]*?)\s*\(([^()]*)\)\s*", part)
+        if m:
+            if m.group(1).strip():
+                out.append(m.group(1))
+            # Tingkat kemahiran dalam kurung ("English (Fluent)", "Java (Advanced)") bukan keahlian
+            out.extend(
+                x for x in re.split(r"\s*[,;/]\s*", m.group(2))
+                if not _LEVEL_WORDS.fullmatch(x.strip()) and not _NOTE_START.match(x.strip())
+            )
+        else:
+            out.extend(re.split(r"\s*[()]\s*", part))
+    return [x.strip().replace("\x00", "/") for x in out if x.strip()]
 
 
 def parse_skill_items(section_text: str, exclude: Collection[str] = ()) -> List[str]:
@@ -765,7 +999,7 @@ def parse_skill_items(section_text: str, exclude: Collection[str] = ()) -> List[
         if ":" in line:
             line = line.split(":", 1)[1]
         if "," in line or "/" in line or ";" in line:
-            parts = [x for x in re.split(r"\s*[,;/]\s*", line) if x.strip()]
+            parts = split_skill_list(line)
             # Kalimat yang kebetulan berkoma ("Can analyze, design and implement ...") bukan daftar
             if parts and sum(len(x.split()) for x in parts) / len(parts) > 2.5:
                 continue

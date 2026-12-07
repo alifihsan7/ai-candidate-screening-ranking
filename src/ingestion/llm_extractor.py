@@ -44,6 +44,7 @@ from src.ingestion.cv_parser import (
     is_skill_item,
     months_between,
     social_handles,
+    strip_company_location,
 )
 from src.screening.genai_client import CircuitBreaker, GenAiClient, GenAiError, GenAiSettings
 from src.screening.pii_gate import JevState, build_cv_text_state
@@ -316,7 +317,8 @@ def grounded_sections(
         if not isinstance(item, dict):
             continue
         exp = {
-            "company_name": _nice_case(g.text(item.get("perusahaan"), "perusahaan")),
+            # Lokasi di nama perusahaan ("| Bandung", "- Singapore", "Remote") dibuang
+            "company_name": strip_company_location(_nice_case(g.text(item.get("perusahaan"), "perusahaan"))),
             "job_title": _nice_case(g.text(item.get("jabatan"), "jabatan")),
             "duration_months": g.duration(item.get("mulai"), item.get("selesai"), today, "durasi"),
             "job_scope_description": g.description(item.get("uraian"), "uraian"),

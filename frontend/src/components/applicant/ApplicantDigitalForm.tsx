@@ -29,6 +29,10 @@ import { CurrencyInput } from '../ui/CurrencyInput';
 import { TagInput } from '../ui/TagInput';
 import { CampusInput } from '../ui/CampusInput';
 
+/** Sama dengan batas di server (QuarantinedPersonalInfo.social_media_links). */
+const MAX_LINKS = 5;
+const LINK_PATTERN = /^(https?:\/\/)?[^\s/]+\.[^\s/]+(\/\S*)?$/i;
+
 interface ApplicantDigitalFormProps {
   initialData: CandidateDigitalForm;
   onDraftChange?: (form: CandidateDigitalForm) => void;
@@ -182,6 +186,13 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
     updateField('languages', nextLangs);
   };
 
+  const links = form.social_media_links ?? [];
+  const addLink = () => updateField('social_media_links', [...links, '']);
+  const updateLink = (index: number, value: string) =>
+    updateField('social_media_links', links.map((l, idx) => (idx === index ? value : l)));
+  const removeLink = (index: number) =>
+    updateField('social_media_links', links.filter((_, idx) => idx !== index));
+
   const removeLanguage = (index: number) => {
     updateField('languages', form.languages.filter((_, idx) => idx !== index));
   };
@@ -192,6 +203,12 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
     if (!form.full_name?.trim()) newErrors.full_name = 'Nama lengkap wajib diisi.';
     if (!form.email_address?.trim()) newErrors.email_address = 'Email wajib diisi.';
     if (!form.phone_number?.trim()) newErrors.phone_number = 'Nomor telepon wajib diisi.';
+    links.forEach((link, idx) => {
+      const value = link.trim();
+      if (value && !LINK_PATTERN.test(value)) {
+        newErrors[`link_${idx}`] = 'Tautan belum benar. Contoh: https://github.com/nama-kamu';
+      }
+    });
 
     if (!form.educations || form.educations.length === 0) {
       newErrors.educations = 'Minimal 1 riwayat pendidikan wajib dicantumkan.';
@@ -522,6 +539,44 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
                 {fieldErr(errors.domicile)}
               </div>
             </div>
+
+            <fieldset className="m-0 p-0 border-0 flex flex-col gap-3">
+              <legend className="field-label flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
+                <span>Tautan Profil & Portofolio</span>
+                <span className="text-[13px] font-normal text-slate-600">(tidak wajib)</span>
+                {cvTag('social_media_links')}
+              </legend>
+              <p className="m-0 -mt-1 text-[13px] text-slate-600">
+                Misalnya LinkedIn, GitHub, atau situs portofolio. Hanya dilihat Recruiter dan tidak memengaruhi penilaian.
+              </p>
+              {links.map((link, idx) => (
+                <div key={idx} className="flex items-start gap-2">
+                  <div className="flex-1 min-w-0">
+                    <input
+                      id={`f-link-${idx}`}
+                      type="url"
+                      inputMode="url"
+                      value={link}
+                      onChange={(e) => updateLink(idx, e.target.value)}
+                      placeholder="https://linkedin.com/in/nama-kamu"
+                      aria-label={`Tautan ${idx + 1}`}
+                      aria-invalid={!!errors[`link_${idx}`] || undefined}
+                      className={fieldCls('social_media_links', !link.trim())}
+                    />
+                    {fieldErr(errors[`link_${idx}`])}
+                  </div>
+                  <button type="button" onClick={() => removeLink(idx)} className={removeBtn} aria-label={`Hapus tautan ${idx + 1}`}>
+                    <Trash2 aria-hidden="true" className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+              {links.length < MAX_LINKS && (
+                <button type="button" onClick={addLink} className={`${addBtn} self-start`}>
+                  <Plus aria-hidden="true" className="w-4 h-4" />
+                  <span>Tambah tautan</span>
+                </button>
+              )}
+            </fieldset>
           </section>
 
           {/* 2. Pendidikan */}
@@ -632,7 +687,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
             {sectionHead(
               Briefcase,
               '3. Pengalaman Kerja & Proyek',
-              'Bobot Dimensi: 35%. Evaluasi relevansi lingkup pekerjaan dan akumulasi durasi bulan.',
+              'Tulis semua pekerjaan, magang, atau proyek yang relevan beserta lamanya dalam bulan.',
               <button type="button" onClick={addExperience} className={addBtn}>
                 <Plus aria-hidden="true" className="w-4 h-4" />
                 <span>Tambah Pengalaman</span>

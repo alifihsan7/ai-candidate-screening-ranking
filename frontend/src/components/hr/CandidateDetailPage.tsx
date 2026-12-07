@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { AlertTriangle, ArrowLeft, Check, CheckCircle2, RefreshCw } from 'lucide-react';
-import type { CandidateScoreDossier, RecruitmentStage, StageHistoryEntry } from '../../types';
+import { AlertTriangle, ArrowLeft, Check, CheckCircle2, Download, ExternalLink, FileText, RefreshCw } from 'lucide-react';
+import type { CandidateScoreDossier, RecruitmentStage, StageHistoryEntry, StoredCvInfo } from '../../types';
 import { getCampusTierMeta, getRecruitmentStageBadge } from '../../utils/formatters';
 import { CustomSelect } from '../ui/CustomSelect';
 import { FillBar, ScoreRing } from '../ui/motion';
 import { PageBand } from '../layout/PageBand';
 import { ApplicationFormDialog } from './ApplicationFormDialog';
 import { AssessmentTracePanel } from './AssessmentTracePanel';
-import { fetchStageHistory, reassessCandidate, updateCandidateStage } from '../../services/api';
+import { cvDownloadUrl, fetchCvInfo, fetchStageHistory, reassessCandidate, updateCandidateStage } from '../../services/api';
 
 interface CandidateDetailPageProps {
   dossier: CandidateScoreDossier;
@@ -89,6 +89,24 @@ export const CandidateDetailPage: React.FC<CandidateDetailPageProps> = ({
   };
 
   const [formOpen, setFormOpen] = useState(false);
+  // Info CV disimpan bersama id lamarannya, supaya saat pindah kandidat yang tampil "Memuat…", bukan CV kandidat sebelumnya.
+  const [cvLoaded, setCvLoaded] = useState<{ id: string; info: StoredCvInfo | null } | null>(null);
+  const cvInfo = cvLoaded?.id === dossier.application_id ? cvLoaded.info : undefined;
+
+  useEffect(() => {
+    let cancelled = false;
+    const id = dossier.application_id;
+    fetchCvInfo(id)
+      .then((info) => {
+        if (!cancelled) setCvLoaded({ id, info });
+      })
+      .catch(() => {
+        if (!cancelled) setCvLoaded({ id, info: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [dossier.application_id]);
 
   const tierMeta = getCampusTierMeta(dossier.resolved_campus_tier);
   const stageMeta = getRecruitmentStageBadge(dossier.evaluation_stage);
@@ -378,6 +396,39 @@ export const CandidateDetailPage: React.FC<CandidateDetailPageProps> = ({
                   ))}
                 </ol>
               </div>
+            )}
+          </section>
+
+          <section className={`rv d4 ${card} !p-6 !gap-4`} aria-labelledby="berkas-cv">
+            <h2 id="berkas-cv" className="m-0 font-display text-lg font-bold text-slate-900">Berkas CV</h2>
+            {cvInfo === undefined ? (
+              <p className="m-0 text-sm text-slate-600">Memuat…</p>
+            ) : cvInfo ? (
+              <>
+                <p className="m-0 flex items-center gap-2 text-sm text-slate-700 min-w-0">
+                  <FileText aria-hidden="true" className="w-4 h-4 text-slate-600 flex-shrink-0" />
+                  <span className="break-all">{cvInfo.filename}</span>
+                </p>
+                <div className="flex flex-col gap-2">
+                  {cvInfo.content_type === 'application/pdf' && (
+                    <a
+                      href={cvDownloadUrl('recruiter', dossier.application_id, true)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn btn-secondary w-full"
+                    >
+                      <ExternalLink aria-hidden="true" className="w-4 h-4" />
+                      <span>Lihat CV</span>
+                    </a>
+                  )}
+                  <a href={cvDownloadUrl('recruiter', dossier.application_id)} download className="btn btn-secondary w-full">
+                    <Download aria-hidden="true" className="w-4 h-4" />
+                    <span>Unduh CV</span>
+                  </a>
+                </div>
+              </>
+            ) : (
+              <p className="m-0 text-sm text-slate-600">Tidak ada CV yang tersimpan untuk lamaran ini.</p>
             )}
           </section>
 
