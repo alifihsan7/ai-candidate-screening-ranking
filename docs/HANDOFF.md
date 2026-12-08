@@ -21,9 +21,9 @@ Status di branch `redesign-ui` (commit terakhir fitur: `c009bad`), sudah ter-pus
 
 ## Setting production (`.env`, isi tidak di-commit)
 
-`TYPESAFE_API_KEY`, `DATABASE_URL`, `PII_ENCRYPTION_KEY`, `NARRATOR_BASE_URL=http://127.0.0.1:20128/v1` (9router lokal), `NARRATOR_MODEL=ag/gemini-3.8-flash`, `CV_EXTRACTOR_MODEL=ag/gemini-3.8-flash-low`. `JEV_MODEL` sengaja kosong (memakai `jev-latest`).
+`TYPESAFE_API_KEY`, `DATABASE_URL`, `PII_ENCRYPTION_KEY`, `LLM_BASE_URL=http://127.0.0.1:20128/v1` (9router lokal), `LLM_MODEL=ag/gemini-3.8-flash`, `CV_EXTRACTOR_MODEL=ag/gemini-3.8-flash-low`. `JEV_MODEL` sengaja kosong (memakai `jev-latest`).
 
-Nama `NARRATOR_*` sudah diganti `LLM_*` di kode (8 Desember 2026). `.env` production masih memakai nama lama dan tetap jalan karena nama lama masih dibaca; ganti ke `LLM_*` kapan saja (perlu restart). Contoh lengkap untuk pengembang ada di `.env.example`.
+Nama `NARRATOR_*` sudah diganti `LLM_*` (8 Desember 2026), di kode dan di `.env` production. Kode masih membaca nama lama sebagai cadangan. Cadangan `.env` sebelum penggantian ada di `~/env-backup/`. Contoh lengkap untuk pengembang ada di `.env.example`.
 
 ## Perlu perhatian
 
