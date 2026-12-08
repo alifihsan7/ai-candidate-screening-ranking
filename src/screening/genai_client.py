@@ -4,13 +4,14 @@ Klien model AI generatif dengan format OpenAI chat completions.
 Dipakai penulis ringkasan dan pengekstrak CV. Penyedia diatur lewat environment
 supaya bisa berpindah tanpa ubah kode:
 
-    NARRATOR_BASE_URL   contoh http://127.0.0.1:20128/v1 (9router) atau
-                        https://generativelanguage.googleapis.com/v1beta/openai
-    NARRATOR_MODEL      contoh ag/gemini-3.8-flash atau gemini-3.8-flash
-    NARRATOR_API_KEY    kosong bila penyedia tidak memerlukan kunci
-    NARRATOR_TIMEOUT    detik, bawaan 60
+    LLM_BASE_URL   contoh http://127.0.0.1:20128/v1 (9router) atau
+                   https://generativelanguage.googleapis.com/v1beta/openai
+    LLM_MODEL      contoh ag/gemini-3.8-flash atau gemini-3.8-flash
+    LLM_API_KEY    kosong bila penyedia tidak memerlukan kunci
+    LLM_TIMEOUT    detik, bawaan 60
 
-Fitur mati bila NARRATOR_BASE_URL atau NARRATOR_MODEL kosong.
+Nama lama `NARRATOR_*` masih dibaca bila nama baru kosong, supaya `.env` lama tetap jalan.
+Fitur mati bila LLM_BASE_URL atau LLM_MODEL kosong.
 """
 
 from __future__ import annotations
@@ -46,6 +47,12 @@ def usage_from_response(response: httpx.Response) -> Optional[Tuple[int, int]]:
     return int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0)
 
 
+def _env(name: str, default: str = "") -> str:
+    """`LLM_<name>`, atau `NARRATOR_<name>` (nama lama) bila yang baru kosong."""
+    value = os.environ.get(f"LLM_{name}", "").strip()
+    return value or os.environ.get(f"NARRATOR_{name}", default).strip()
+
+
 class GenAiError(RuntimeError):
     """Model tidak menghasilkan jawaban yang dapat dipakai."""
 
@@ -59,15 +66,15 @@ class GenAiSettings:
 
     @classmethod
     def from_env(cls) -> Optional["GenAiSettings"]:
-        base_url = os.environ.get("NARRATOR_BASE_URL", "").strip().rstrip("/")
-        model = os.environ.get("NARRATOR_MODEL", "").strip()
+        base_url = _env("BASE_URL").rstrip("/")
+        model = _env("MODEL")
         if not base_url or not model:
             return None
         return cls(
             base_url=base_url,
             model=model,
-            api_key=os.environ.get("NARRATOR_API_KEY", "").strip(),
-            timeout=float(os.environ.get("NARRATOR_TIMEOUT", "60") or 60),
+            api_key=_env("API_KEY"),
+            timeout=float(_env("TIMEOUT", "60") or 60),
         )
 
     def with_timeout(self, timeout: float) -> "GenAiSettings":

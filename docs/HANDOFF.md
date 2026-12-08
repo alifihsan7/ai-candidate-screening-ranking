@@ -23,9 +23,11 @@ Status di branch `redesign-ui` (commit terakhir fitur: `c009bad`), sudah ter-pus
 
 `TYPESAFE_API_KEY`, `DATABASE_URL`, `PII_ENCRYPTION_KEY`, `NARRATOR_BASE_URL=http://127.0.0.1:20128/v1` (9router lokal), `NARRATOR_MODEL=ag/gemini-3.8-flash`, `CV_EXTRACTOR_MODEL=ag/gemini-3.8-flash-low`. `JEV_MODEL` sengaja kosong (memakai `jev-latest`).
 
+Nama `NARRATOR_*` sudah diganti `LLM_*` di kode (8 Desember 2026). `.env` production masih memakai nama lama dan tetap jalan karena nama lama masih dibaca; ganti ke `LLM_*` kapan saja (perlu restart). Contoh lengkap untuk pengembang ada di `.env.example`.
+
 ## Perlu perhatian
 
-- **9router sering tidak menjawab** (terakhir 18 November, timeout terus). Gemini lewat 9router memakai akun Antigravity, bukan API resmi. Untuk pindah ke API resmi, ganti `NARRATOR_BASE_URL` ke `https://generativelanguage.googleapis.com/v1beta/openai`, `NARRATOR_MODEL` ke `gemini-3.8-flash`, isi `NARRATOR_API_KEY`, lalu restart.
+- **9router sering tidak menjawab** (terakhir 18 November, timeout terus). Gemini lewat 9router memakai akun Antigravity, bukan API resmi. Untuk pindah ke API resmi, ganti `LLM_BASE_URL` ke `https://generativelanguage.googleapis.com/v1beta/openai`, `LLM_MODEL` ke `gemini-3.8-flash`, isi `LLM_API_KEY`, lalu restart.
 - **K-06**: izin mengirim data kandidat ke TypeSafe belum diputuskan. Penilaian selalu memakai Jev (mesin rumus lama sudah dihapus), jadi tidak ada cadangan bila izin ini ditolak. `SCORING_ENGINE` di `.env` tidak dibaca lagi dan boleh dihapus.
 - **K-10**: penyedia AI generatif dan izin datanya belum diputuskan.
 - **Pengecualian uji, 19 November 2026**: atas keputusan pemilik, 19 CV pelamar nyata di `cv_uji/` (tidak di-commit) dikirim ke Gemini lewat 9router untuk mengukur mutu ekstraksi (`scripts/cv_eval_ai.py`), menyimpang dari aturan "uji ke layanan luar hanya dengan data sintetis". Yang dikirim sama seperti production: teks tersaring tanpa nama, kontak, alamat, usia, dan baris data terlarang. Hasil (kode → Gemini, total 19 CV): pengalaman 70 → 101, pengalaman tanpa perusahaan 27 → 2, pengalaman beruraian 50 → 91, proyek 0 → 55; pendidikan lengkap sama. Satu CV gagal sementara di percobaan pertama (berhasil saat diulang). Uji dengan data asli berikutnya tetap butuh keputusan pemilik.

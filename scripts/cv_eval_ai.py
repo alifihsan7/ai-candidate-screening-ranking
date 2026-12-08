@@ -1,7 +1,7 @@
 """
 Membandingkan hasil pembaca kode dengan Gemini pada CV di cv_uji/ (data pribadi, tidak di-commit).
 
-PERHATIAN: skrip ini MENGIRIM teks CV ke layanan AI (penyedia di NARRATOR_BASE_URL),
+PERHATIAN: skrip ini MENGIRIM teks CV ke layanan AI (penyedia di LLM_BASE_URL),
 persis seperti production: hanya teks yang sudah lewat `build_cv_text_state` (tanpa nama,
 kontak, alamat, usia, dan baris data terlarang). Aturan proyek: uji ke layanan luar hanya
 dengan data sintetis; jalankan dengan CV asli hanya atas keputusan pemilik produk.
@@ -80,7 +80,7 @@ def summary(draft: Dict[str, Any]) -> Dict[str, Any]:
 async def main() -> None:
     settings = extractor_settings()
     if settings is None:
-        sys.exit("Penyedia AI tidak dikonfigurasi (NARRATOR_BASE_URL/NARRATOR_MODEL).")
+        sys.exit("Penyedia AI tidak dikonfigurasi (LLM_BASE_URL/LLM_MODEL).")
     capture = Capture()
     logging.getLogger("src.ingestion.llm_extractor").addHandler(capture)
     logging.getLogger("src.ingestion.llm_extractor").setLevel(logging.INFO)

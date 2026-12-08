@@ -78,7 +78,7 @@ _narrator_loaded = False
 
 
 def get_narrator() -> Optional[Narrator]:
-    """Penulis ringkasan AI generatif; None bila NARRATOR_BASE_URL/NARRATOR_MODEL kosong."""
+    """Penulis ringkasan AI generatif; None bila LLM_BASE_URL/LLM_MODEL kosong."""
     global _narrator, _narrator_loaded
     if not _narrator_loaded:
         settings = NarratorSettings.from_env()

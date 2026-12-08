@@ -13,7 +13,7 @@ JSON, panjang, pola kontak, kata yang menyinggung data terlarang (Rule
 Bagian 5), dan angka yang tidak ada di masukan. Bila gagal atau tidak lolos,
 dossier tetap memakai kalimat susunan kode.
 
-Penyedia diatur lewat environment `NARRATOR_*` (lihat `genai_client`).
+Penyedia diatur lewat environment `LLM_*` (lihat `genai_client`).
 """
 
 from __future__ import annotations

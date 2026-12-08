@@ -277,8 +277,8 @@ def test_extract_endpoint_uses_genai_and_tells_applicant(monkeypatch):
     from src.api.main import app
 
     llm = FakeLlm()
-    monkeypatch.setenv("NARRATOR_BASE_URL", "http://router.test/v1")
-    monkeypatch.setenv("NARRATOR_MODEL", "uji-gemini")
+    monkeypatch.setenv("LLM_BASE_URL", "http://router.test/v1")
+    monkeypatch.setenv("LLM_MODEL", "uji-gemini")
     monkeypatch.setattr(
         routes, "extract_with_genai", partial(extract_with_genai, transport=httpx.MockTransport(llm.handler), today=TODAY)
     )
@@ -308,8 +308,8 @@ def test_switch_off_with_env(monkeypatch):
 def test_extractor_model_can_differ_from_narrator(monkeypatch):
     from src.ingestion.llm_extractor import extractor_settings
 
-    monkeypatch.setenv("NARRATOR_BASE_URL", "http://router.test/v1")
-    monkeypatch.setenv("NARRATOR_MODEL", "model-ringkasan")
+    monkeypatch.setenv("LLM_BASE_URL", "http://router.test/v1")
+    monkeypatch.setenv("LLM_MODEL", "model-ringkasan")
     assert extractor_settings().model == "model-ringkasan"
     monkeypatch.setenv("CV_EXTRACTOR_MODEL", "model-cepat")
     assert extractor_settings().model == "model-cepat"

@@ -146,12 +146,25 @@ def test_unscored_dossier_is_not_sent():
 
 
 def test_settings_disabled_without_env(monkeypatch):
-    monkeypatch.delenv("NARRATOR_BASE_URL", raising=False)
-    monkeypatch.setenv("NARRATOR_MODEL", "x")
+    monkeypatch.delenv("LLM_BASE_URL", raising=False)
+    monkeypatch.setenv("LLM_MODEL", "x")
     assert NarratorSettings.from_env() is None
-    monkeypatch.setenv("NARRATOR_BASE_URL", "http://127.0.0.1:20128/v1/")
+    monkeypatch.setenv("LLM_BASE_URL", "http://127.0.0.1:20128/v1/")
     settings = NarratorSettings.from_env()
     assert settings.base_url == "http://127.0.0.1:20128/v1" and settings.api_key == ""
+
+
+def test_settings_still_read_old_narrator_names(monkeypatch):
+    for name in ("BASE_URL", "MODEL", "API_KEY", "TIMEOUT"):
+        monkeypatch.delenv(f"LLM_{name}", raising=False)
+    monkeypatch.setenv("NARRATOR_BASE_URL", "http://lama.test/v1")
+    monkeypatch.setenv("NARRATOR_MODEL", "model-lama")
+    monkeypatch.setenv("NARRATOR_TIMEOUT", "30")
+    settings = NarratorSettings.from_env()
+    assert (settings.base_url, settings.model, settings.timeout) == ("http://lama.test/v1", "model-lama", 30.0)
+    # Nama baru menang bila keduanya diisi
+    monkeypatch.setenv("LLM_MODEL", "model-baru")
+    assert NarratorSettings.from_env().model == "model-baru"
 
 
 def test_program_facts_include_options():
