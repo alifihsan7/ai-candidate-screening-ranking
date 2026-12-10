@@ -141,9 +141,9 @@ TIG memilih sistem ini (LLM + Jev) dan minta perbaikan. Dikerjakan di worktree `
 | :--- | :--- |
 | Tombol Lihat/Unduh CV langsung di Detail Kandidat | Selesai, breakdown 1.3g. Kartu "Berkas CV"; PDF dibuka di tab baru (`?inline=true`, CSP sandbox), DOCX diunduh |
 | Kolom Link/Portofolio (GitHub/LinkedIn) | Selesai, breakdown 1.3f. Isian "Tautan Profil & Portofolio" (maks. 5), terisi otomatis dari CV (`src/ingestion/profile_links.py`). Data pribadi: terenkripsi, tidak ke Jev/Gemini, tidak memengaruhi skor. Uji lokal: 16 dari 19 CV terbaca |
-| Ekstraksi pengalaman dan keahlian | Sebagian, breakdown 1.2e. Penyebab terbesar di uji 20 November: Gemini (9router) timeout sehingga 8 CV diisi pembaca cadangan. Pembaca cadangan diperbaiki untuk pola yang ditemukan; lokasi di nama perusahaan dibuang di kedua jalur. Jalur Gemini belum diuji ulang ke CV nyata (butuh izin pemilik). Keahlian dari Gemini yang berisi tugas kerja (CV 4871, Peta Bakat) belum ditangani |
-| Kalibrasi rentang skor (0 dari 19 kandidat ≥ 80) | Belum. Batas Tinggi ≥ 80 tertulis di Rule 6.1. Butuh penilaian manual HR TIG untuk 19 CV sebagai acuan sebelum rubrik diubah |
-| Pindah ke API resmi Gemini | Belum. Cara ganti `.env` ada di bagian "Perlu perhatian". Butuh API key, persetujuan ubah `.env` production, dan keputusan K-10 |
+| Ekstraksi pengalaman dan keahlian | **Selesai 10 Desember 2026** (`ekstraksi-cv-v5`, commit `202932f`). Lihat bagian "Ekstraksi v5" di bawah. Uji 19 CV: jabatan berisi perusahaan 0, keahlian berupa kalimat 12 → 0, daftar dalam kurung tidak dipecah ±7 → 0, Peta Bakat sebagai keahlian 8 → 0 |
+| Kalibrasi rentang skor (0 dari 19 kandidat ≥ 80) | Belum. Batas Tinggi ≥ 80 tertulis di Rule 6.1. Butuh penilaian manual HR TIG untuk 19 CV sebagai acuan sebelum rubrik diubah. Templat penilaian HR dan `scripts/calibrate_scores.py` disiapkan 10 Desember 2026 (lihat bagian "Kalibrasi skor") |
+| Pindah ke API resmi | Belum, ditunda pemilik. Tidak perlu ubah kode: ganti empat nilai `.env` (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `CV_EXTRACTOR_MODEL`; awalan `cx/` atau `ag/` hanya untuk 9router), uji `scripts/cv_eval_ai.py` ke 19 CV, lalu restart. Butuh API key, persetujuan ubah `.env` production, dan keputusan K-10 |
 
 Tambahan: keterangan "Bobot Dimensi: 35%" di formulir pelamar dihapus (breakdown 1.7); kota yang menempel di depan jabatan ("PT X | Bandung Software Engineer") dibuang.
 
@@ -152,3 +152,64 @@ Tes: Python 269 lulus, 13 dilewati, 1 gagal yang sudah ada sebelumnya (`test_wra
 Preview: server uji di worktree, `127.0.0.1:8020` (`tests.e2e_app`, Jev tiruan, database `candidate_screening_test`, tanpa Gemini), dibuka lewat `ssh -N -L 8020:127.0.0.1:8020 alifihsan@100.70.192.27`. Akun Recruiter `hr.e2e@contoh.test`, pelamar `pelamar.preview0@contoh.test`; data sintetis. Sudah dicek dengan screenshot: kartu Berkas CV, tautan di formulir Recruiter dan pelamar, pengalaman terbaca. Di preview, jenjang pendidikan bisa salah karena Jev tiruan ikut memeriksa jenjang; bukan bug production.
 
 Sudah digabung ke `redesign-ui` (fast-forward), di-build, dan layanan di-restart pada 7 Desember 2026; tidak ada migrasi database. Belum di-push. Efek ekstraksi hanya terlihat pada CV yang diunggah setelah deploy; lamaran lama tidak berubah.
+
+
+## Server kedua dan ekstraksi v5, 9 sampai 10 Desember 2026
+
+### Server kedua (milik Rifqi)
+
+Production kedua, terpisah dari server di bagian atas dokumen ini; database dan akunnya tidak berbagi.
+
+| Bagian | Keterangan |
+| :--- | :--- |
+| Alamat | https://rekrutmen-tig.rifqisetiawan.my.id (Caddy di container `gateway-caddy`, config `/srv/gateway/caddy/conf.d/rekrutmen-tig.caddy`) |
+| Kode | `/srv/projects/ai-candidate-screening-ranking`, branch `main`. Layanan systemd `candidate-screening` (user `candidate`, `127.0.0.1:8000`) |
+| Database | PostgreSQL 16 sistem di port **5433** (`PGPORT=5433` di `.env`); port 5432 dipakai aplikasi lain |
+| Frontend | Di-build dengan Node 22 di `/opt/node22`; Node sistem (18) tidak diubah |
+| AI generatif | 9router lokal, **Codex `cx/gpt-6.1-sol`** untuk ringkasan dan ekstraksi. Akun Antigravity (`ag/*`) di 9router mengembalikan 404 untuk semua model, jadi tidak dipakai. Masih bukan API resmi (K-10) |
+| Lowongan | `VAC-BE-01` Backend Developer (dirapikan 9 Desember 2026) beserta empat lowongan lain |
+| Rollback | Tag `sebelum-ekstraksi-v5` menunjuk versi sebelum v5 |
+
+### Ekstraksi v5 (commit `202932f`, sudah deploy dan push)
+
+- Prompt `ekstraksi-cv-v5`: perusahaan dan jabatan dipisah; keahlian berupa nama singkat (paling banyak 4 kata), bukan kalimat tugas; daftar dalam kurung dipecah; notasi outsourcing "PT A (OS PT B)" disalin utuh; hasil tes bakat (Peta Bakat, DISC, MBTI) bukan keahlian.
+- Pengaman setelah jawaban model: `fix_company_title` memisahkan perusahaan dan jabatan yang tergabung atau tertukar; keahlian dipecah ulang di kurung; kalimat tugas dan salinan uraian kerja dibuang (`is_skill_phrase`).
+- Pembaca kode: "PT X - Bandung | Jabatan" tidak lagi menyisakan "|" di jabatan.
+- **Bug privasi diperbaiki:** nomor `+(62) 8xx…`, `(62) 8xx…`, `0853.xxxx.xxxx`, telepon rumah `(021) …`/`022-…`, dan `+(65) …` sebelumnya lolos penyaring dan ikut terkirim ke AI (dan berpotensi ke Jev). Pemindaian teks 19 CV setelah perbaikan: tidak ada kontak, tautan pribadi, atau nama pelamar yang tersisa.
+- **Batas waktu ekstraksi 100 detik** (`CV_EXTRACTOR_TIMEOUT`, bawaan 100), tidak lagi dibatasi `LLM_TIMEOUT`. Sebelumnya efektif 30 detik: dengan Sol, 5–6 dari 19 CV melewatinya dan jatuh ke pembaca kode. Itu penyebab utama "perusahaan masuk jabatan" di production, karena saat AI benar-benar membaca CV tidak ada kasus seperti itu.
+- Tes: Python 305 lulus, 13 dilewati, 1 gagal yang sudah ada sebelumnya (`test_wrapped_layout_cv_is_read_completely`, bergantung tanggal hari ini).
+
+### Uji 19 CV (tanpa Jev)
+
+Atas keputusan pemilik, teks tersaring 19 CV yang sama dikirim ke Codex lewat 9router. Batas waktu uji 180 detik supaya setiap CV dibaca AI.
+
+| Ukuran | v4 + Sol | v5 + Sol | v5 + Terra | v5 + Luna |
+| :--- | ---: | ---: | ---: | ---: |
+| Median / terlama (dtk) | 21 / 80 | 23 / 78 | 17 / 60 | 19,5 / 37 |
+| Keahlian berupa kalimat | 12 | 0 | 1 | 0 |
+| Durasi kosong / salah | 22 / 0 | 25 / 0 | 23 / 0 | 6 / 3 |
+| CV dengan tautan terbaca | 16 | 16 | 16 | 16 |
+
+- **Dipilih Sol.** Terra lebih cepat tetapi membuang lebih banyak keahlian sah (Firebase, SCSS, Vuex, Chart.js, Spatie, Queues). Luna memasangkan tanggal ke pekerjaan yang salah di CV dua kolom (3 dari 15 durasi yang dicek), yang lebih berbahaya daripada durasi kosong (G-02).
+- Konsistensi Sol (3 run): pengalaman identik di 16 dari 19 CV, kemiripan keahlian rata-rata 91%. Yang berubah-ubah hanya keahlian pinggiran ("MVC", "OOP", "Time Management").
+- Dengan pengaturan bawaan baru (100 detik): 19 dari 19 CV dibaca AI.
+- Laporan lengkap dan hasil mentah ada di laptop pemilik (tidak di-commit, berisi data pelamar).
+
+### Masih terbuka
+
+- Kalibrasi skor (bagian berikut) dan uji akhir 19 CV lewat Jev (berbayar, sekali, setelah kalibrasi).
+- 25 dari 100 pengalaman tanpa durasi di CV dua kolom: model sengaja tidak menebak. Pelamar perlu diingatkan mengisinya.
+- Breaker ekstraksi: satu CV yang timeout membuat semua ekstraksi AI dilewati selama 2 menit. Pertimbangkan hanya memicunya untuk error koneksi atau 5xx.
+- Batas 30 keahlian memotong daftar panjang (CV 3542).
+
+
+## Kalibrasi skor, 10 Desember 2026 (persiapan)
+
+Kenapa tidak ada kandidat yang mencapai Tinggi (≥ 80): Jev memilih satu dari 5 level per pertanyaan (0, 25, 50, 75, 100). Kandidat yang di semua dimensi "sebagian besar sesuai" mendapat 75; untuk ≥ 80 sebagian dimensi harus "sesuai penuh". Batas 80 tidak cocok dengan skala itu, tetapi keputusan mengubah batas, skala, atau rubrik harus berdasarkan penilaian HR.
+
+Langkah:
+
+1. HR TIG mengisi templat penilaian (Excel, tidak di-commit karena berisi nama pelamar) untuk 19 CV terhadap lowongan `VAC-BE-01`. Lowongannya harus sama dengan yang dipakai saat sistem menilai: uji TIG November memakai lowongan lain (`VAC-153774`, syarat berbeda).
+2. 19 CV dinilai sistem lewat Jev (uji akhir berbayar), lalu skor diekspor ke CSV `no_cv,skor,kategori` (rincian dimensi boleh ditambahkan).
+3. `python scripts/calibrate_scores.py penilaian_hr.xlsx skor_sistem.csv` menampilkan selisih skor, kecocokan kategori, korelasi urutan, dan batas Tinggi yang paling cocok dengan penilaian HR.
+4. Pemilik memutuskan perubahannya; skor lama tidak ditimpa.
