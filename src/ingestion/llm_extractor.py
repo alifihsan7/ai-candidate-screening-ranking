@@ -37,13 +37,17 @@ import httpx
 
 from src.domain.schemas import EducationLevel, LanguageTestType
 from src.ingestion.cv_parser import (
+    COMPANY_MARKERS,
     DATE_RANGE_RE,
+    _TITLE_WORDS,
     _nice_case,
     _parse_date,
     fix_month_typos,
     is_skill_item,
     months_between,
     social_handles,
+    split_skill_list,
+    split_title_company,
     strip_company_location,
 )
 from src.screening.genai_client import CircuitBreaker, GenAiClient, GenAiError, GenAiSettings
@@ -51,8 +55,23 @@ from src.screening.pii_gate import JevState, build_cv_text_state
 
 logger = logging.getLogger(__name__)
 
-PROMPT_VERSION = "ekstraksi-cv-v4"
-EXTRACT_TIMEOUT_SECONDS = 30.0
+PROMPT_VERSION = "ekstraksi-cv-v5"
+
+
+def _extract_timeout() -> float:
+    """Batas waktu ekstraksi, terpisah dari LLM_TIMEOUT penulis ringkasan.
+
+    Uji 19 CV asli (Desember 2026): GPT 6.1 Sol butuh 13–79 detik per CV, 6 dari 19 lewat 30 detik.
+    CV yang lewat batas jatuh ke pembaca kode, yang sering menaruh perusahaan di kolom jabatan.
+    """
+    try:
+        value = float(os.environ.get("CV_EXTRACTOR_TIMEOUT", "") or 100)
+    except ValueError:
+        value = 100.0
+    return value if value > 0 else 100.0
+
+
+EXTRACT_TIMEOUT_SECONDS = _extract_timeout()
 
 # Nama bagian dari `split_sections` -> kunci potongan teks yang dikirim
 # Bersama untuk semua permintaan ekstraksi di proses ini
@@ -84,6 +103,8 @@ Aturan:
 7. "jenis_tes" pilih salah satu: {", ".join(LANGUAGE_VALUES)}, atau {OTHER_LANGUAGE} untuk tes kemampuan bahasa lain yang punya hasil (misalnya JLPT, HSK, DELF). Jangan pakai {OTHER_LANGUAGE} untuk TOEFL, IELTS, atau TOEIC. Untuk {OTHER_LANGUAGE}, isi "nama_tes" persis seperti tertulis dan salah satu dari "skor" (angka) atau "level" (huruf atau tingkat seperti "N2", "B2"). Hanya tes kemampuan bahasa yang punya hasil. Pelatihan, kursus tanpa hasil tes, sertifikat teknologi, dan bahasa yang hanya disebut tanpa hasil tes jangan dimasukkan.
 8. Bila pekerjaan disebut di ringkasan dan detail, utamakan tanggal dengan bulan pada detail pekerjaan yang sama. Jangan memasangkan tanggal pekerjaan lain atau menjumlahkan pekerjaan yang tumpang tindih. Bila pasangan tanggal tidak jelas, isi null; jangan mengarang bulan dari tahun saja.
 9. "keahlian" berisi kemampuan, teknologi, atau alat. Label peran saja (Lecturer, Developer, Researcher, Quality Engineer) bukan keahlian. Pertahankan kemampuan seperti komunikasi dan kepemimpinan bila tertulis.
+10. "perusahaan" hanya nama organisasi pemberi kerja, "jabatan" hanya nama posisi. Jangan menggabungkan keduanya di satu kolom. Contoh: "Software Engineer at PT Maju Jaya" -> perusahaan "PT Maju Jaya", jabatan "Software Engineer"; "PT Maju Jaya | Bandung - Staff Admin" -> perusahaan "PT Maju Jaya", jabatan "Staff Admin". Kota atau lokasi bukan bagian nama perusahaan. Bila tertulis perusahaan tempat bekerja beserta perusahaan penyalur atau outsourcing, salin keduanya persis seperti tertulis, misalnya "PT Bank Contoh (OS PT Penyalur Jaya)".
+11. Setiap butir "keahlian" adalah satu nama kemampuan singkat (paling banyak 4 kata), bukan kalimat. Jangan menyalin kalimat tugas atau pencapaian dari uraian pekerjaan ke "keahlian"; dari uraian hanya boleh nama alat atau teknologi yang disebut. Daftar dalam kurung dipecah: "PHP (Laravel, CodeIgniter)" -> "PHP", "Laravel", "CodeIgniter". Keterangan tingkat atau kegunaan dalam kurung ("(Mahir)", "(untuk laporan)") dibuang. Hasil tes bakat atau kepribadian (Peta Bakat, Talents Mapping, StrengthsFinder, DISC, MBTI, misalnya "Analysing", "Cooperating") bukan keahlian.
 
 Balas hanya JSON tanpa teks lain:
 {{"pendidikan": [{{"kampus": "", "jenjang": "", "jurusan": "", "ipk": null, "tahun_lulus": null}}],
@@ -281,6 +302,97 @@ def _other_language(item: Dict[str, Any], g: "Grounding") -> Optional[Dict[str, 
     return entry
 
 
+# Perapian jawaban model (umpan balik TIG: perusahaan masuk jabatan, kalimat tugas masuk keahlian)
+
+_STARTS_WITH_COMPANY = re.compile(r"(?i)^(?:pt|cv)\.?\s+\S")
+
+
+def _without_company(title: str, company: str) -> str:
+    """Jabatan tanpa nama perusahaan yang ikut tertulis di dalamnya ("Staff Admin di PT Maju")."""
+    words = [w for w in re.split(r"\W+", company) if w]
+    if not words:
+        return title
+    pattern = r"[\W_]+".join(re.escape(w) for w in words)
+    joint = r"(?:\s*(?:\b(?:at|in|di)\b|[-–—|@,/])\s*)?"
+    cleaned = re.sub(rf"(?i){joint}\b{pattern}\b{joint}", " ", title)
+    return re.sub(r"\s+", " ", cleaned).strip(" -–—|@,/")
+
+
+def fix_company_title(company: str, title: str) -> "tuple[str, str]":
+    """Memisahkan perusahaan dan jabatan yang tergabung atau tertukar di jawaban model.
+
+    Kedua bagian berasal dari teks yang sudah terbukti ada di CV, jadi tidak ada data baru (G-02).
+    """
+    company, title = (company or "").strip(), (title or "").strip()
+    if company and title:
+        if _norm(company) == _norm(title):
+            # Nama yang sama di kedua kolom: jabatan tidak diketahui
+            return (company, "") if COMPANY_MARKERS.search(company) or not _TITLE_WORDS.search(company) else ("", title)
+        if f" {_norm(company)} " in f" {_norm(title)} ":
+            rest = _without_company(title, company)
+            if rest and _norm(rest) != _norm(title):
+                return company, rest
+        # Tertukar: jabatan berupa "PT ..." dan perusahaan berupa nama posisi
+        if (_STARTS_WITH_COMPANY.match(title) and _TITLE_WORDS.search(company)
+                and not COMPANY_MARKERS.search(company)):
+            return title, company
+        return company, title
+    if title:
+        new_title, new_company = split_title_company(title)
+        # Koma atau tanda hubung saja tidak cukup ("Software Engineer, Backend"): perusahaan harus
+        # bertanda (PT, Tbk, Inc, ...) atau dipisah "at/di/@/|" yang jelas menunjuk tempat kerja
+        explicit = re.search(r"(?i)\s(?:at|di)\s|@|\|", title)
+        if new_company and new_title and strip_company_location(new_company) and (
+                COMPANY_MARKERS.search(new_company) or (explicit and _TITLE_WORDS.search(new_title))):
+            return new_company, new_title
+        if _STARTS_WITH_COMPANY.match(title) and not _TITLE_WORDS.search(title):
+            return title, ""
+        return "", title
+    if company:
+        new_title, new_company = split_title_company(company)
+        if new_company and new_title and _TITLE_WORDS.search(new_title) and COMPANY_MARKERS.search(new_company):
+            return new_company, new_title
+        if _TITLE_WORDS.search(company) and not COMPANY_MARKERS.search(company):
+            return "", company
+    return company, title
+
+
+# Kata sambung dan kata kerja yang menandai kalimat tugas, bukan nama keahlian
+_SENTENCE_WORDS = {
+    "yang", "untuk", "dengan", "dalam", "pada", "serta", "agar", "sehingga", "oleh", "terhadap", "kepada",
+    "the", "to", "for", "with", "by", "from", "into", "on",
+}
+_TASK_VERB = re.compile(
+    r"(?i)^(?:(?:mem|men|meng|meny|ber)[a-z]{3,}(?:kan|i)|di[a-z]{3,}kan|"
+    r"membuat|mengelola|menyusun|membantu|merancang|menganalisis|memantau|membangun|memimpin|mengatur|"
+    r"menangani|melakukan|bertanggung|bekerja|berperan|bertugas|responsible|"
+    r"(?:develop|manag|creat|handl|assist|conduct|implement|maintain|design|coordinat|prepar|perform|"
+    # Bahasa Inggris hanya bentuk lampau: bentuk dasar dan -ing sering berupa nama keahlian
+    # ("Design Thinking", "Support Vector Machine", "Building Information Modeling")
+    r"support|work|analy[sz]|monitor|ensur|provid|organiz|organis|collaborat)(?:ed|d)|built|led)$"
+)
+
+
+def is_skill_phrase(skill: str, descriptions: Collection[str] = ()) -> bool:
+    """Nama keahlian singkat, bukan kalimat tugas yang tersalin dari uraian pekerjaan."""
+    value = skill.strip()
+    words = value.split()
+    if not words or len(words) > 6 or value.endswith(".") or ";" in value:
+        return False
+    if value.count("(") != value.count(")"):
+        return False
+    lowered = [w.strip(",:()").casefold() for w in words]
+    if len(words) >= 3 and _TASK_VERB.match(lowered[0]):
+        return False
+    if len(words) >= 4 and any(w in _SENTENCE_WORDS for w in lowered):
+        return False
+    if len(words) >= 4:
+        n = f" {_norm(value)} "
+        if any(n in f" {_norm(d)} " for d in descriptions if d):
+            return False
+    return True
+
+
 def grounded_sections(
     raw: Dict[str, Any],
     state: JevState,
@@ -316,10 +428,14 @@ def grounded_sections(
     for item in raw.get("pengalaman") or []:
         if not isinstance(item, dict):
             continue
+        company, title = fix_company_title(
+            _nice_case(g.text(item.get("perusahaan"), "perusahaan")),
+            _nice_case(g.text(item.get("jabatan"), "jabatan")),
+        )
         exp = {
             # Lokasi di nama perusahaan ("| Bandung", "- Singapore", "Remote") dibuang
-            "company_name": strip_company_location(_nice_case(g.text(item.get("perusahaan"), "perusahaan"))),
-            "job_title": _nice_case(g.text(item.get("jabatan"), "jabatan")),
+            "company_name": strip_company_location(company),
+            "job_title": title,
             "duration_months": g.duration(item.get("mulai"), item.get("selesai"), today, "durasi"),
             "job_scope_description": g.description(item.get("uraian"), "uraian"),
         }
@@ -348,11 +464,20 @@ def grounded_sections(
 
     skills: List[str] = []
     seen = set()
+    descriptions = [e["job_scope_description"] for e in experiences]
     for value in raw.get("keahlian") or []:
-        skill = g.text(value, "keahlian")
-        if skill and is_skill_item(skill, exclude_skills) and len(skill) <= 60 and skill.lower() not in seen:
-            seen.add(skill.lower())
-            skills.append(skill)
+        if not isinstance(value, str):
+            continue
+        # "PHP (Laravel, Yii)" dipecah; keterangan tingkat/kegunaan dalam kurung dibuang
+        for piece in split_skill_list(value) or [value]:
+            skill = g.text(piece, "keahlian")
+            if not skill or not is_skill_phrase(skill, descriptions):
+                if skill:
+                    g._reject("keahlian_kalimat")
+                continue
+            if is_skill_item(skill, exclude_skills) and len(skill) <= 60 and skill.lower() not in seen:
+                seen.add(skill.lower())
+                skills.append(skill)
     if "keahlian" in raw:
         out["skills"] = skills[:30]
 
@@ -434,7 +559,8 @@ async def extract_with_genai(
     if not state.data:
         logger.info("Ekstraksi CV AI generatif dilewati: tidak ada teks yang boleh dikirim")
         return draft
-    client = GenAiClient(settings.with_timeout(EXTRACT_TIMEOUT_SECONDS), transport, breaker=EXTRACT_BREAKER)
+    # Bukan with_timeout(): itu memakai nilai terkecil, sehingga LLM_TIMEOUT (bawaan 60) ikut membatasi
+    client = GenAiClient(replace(settings, timeout=EXTRACT_TIMEOUT_SECONDS), transport, breaker=EXTRACT_BREAKER)
     started = time.monotonic()
     try:
         raw = await client.chat_json(

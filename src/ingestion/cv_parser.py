@@ -405,7 +405,7 @@ def _drop_leading_place(title: str) -> str:
     words = title.split()
     for n in (3, 2, 1):
         if len(words) > n and " ".join(words[:n]).strip(",").casefold() in _PLACE_WORDS:
-            rest = " ".join(words[n:]).lstrip(", ")
+            rest = " ".join(words[n:]).lstrip(", |-–—")
             return rest if _TITLE_WORDS.search(rest) else title
     return title
 

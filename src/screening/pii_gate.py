@@ -42,11 +42,15 @@ _URL = re.compile(
     r"|\b[a-z0-9-]+\.(?:com|co\.id|my\.id|web\.id)\b"
 )
 _NIK = re.compile(r"(?<!\d)\d{16}(?!\d)")
-_PHONE = re.compile(r"(?<![\w+])(?:\+?62|0)[\s-]?8\d(?:[\s-]?\d){6,11}(?!\d)")
-_INTL_PHONE = re.compile(r"(?<!\w)\+\d(?:[\s-]?\d){7,14}(?!\d)")
+# "+(62) 853 ...", "(62) 853 ...", "+62 853 ...", "0853.1111.2222"
+_PHONE = re.compile(r"(?<![\w+])(?:\+?\(\+?62\)|\+?62|0)[\s.-]?8\d(?:[\s.-]?\d){6,11}(?!\d)")
+_INTL_PHONE = re.compile(r"(?<!\w)\+\(?\d{1,3}\)?(?:[\s.-]?\d){7,14}(?!\d)")
+# Telepon rumah/kantor: "(021) 555 1234", "(022)-7654321", "021-5551234"
+_LANDLINE = re.compile(r"(?<![\w(])\(\s?0[2-9]\d{1,2}\s?\)[\s.-]?\d{3,4}[\s.-]?\d{3,5}(?!\d)"
+                       r"|(?<![\w-])0[2-9]\d{1,2}-\d{6,8}(?![\w-])")
 _HANDLE = re.compile(r"(?<![\w.])@[A-Za-z0-9_.]{2,30}")
 
-_SCRUB_PATTERNS = (_EMAIL, _URL, _NIK, _PHONE, _INTL_PHONE, _HANDLE)
+_SCRUB_PATTERNS = (_EMAIL, _URL, _NIK, _PHONE, _INTL_PHONE, _HANDLE, _LANDLINE)
 
 
 def scrub_free_text(text: str) -> str:
@@ -59,7 +63,7 @@ def scrub_free_text(text: str) -> str:
 
 def find_contact_patterns(text: str) -> List[str]:
     """Mengembalikan nama pola kontak yang masih ditemukan di teks."""
-    names = ("email", "url", "nik", "telepon", "telepon_internasional", "akun_media_sosial")
+    names = ("email", "url", "nik", "telepon", "telepon_internasional", "akun_media_sosial", "telepon_rumah")
     return [name for name, pattern in zip(names, _SCRUB_PATTERNS) if pattern.search(text)]
 
 

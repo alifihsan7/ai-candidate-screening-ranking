@@ -579,3 +579,140 @@ def test_model_that_labels_standard_test_as_other_is_redirected_to_standard_type
     ]
     langs = grounded_sections(answer, state, TODAY)["languages"]
     assert [(x["test_type"], x["score"]) for x in langs] == [("TOEFL_ITP", 487.0), ("IELTS", 6.5), ("TOEIC", 800.0)]
+
+
+# Umpan balik TIG, Desember 2026: perusahaan masuk jabatan, keahlian terpecah kurung atau berisi kalimat tugas
+
+@pytest.mark.parametrize(
+    "company, title, expected",
+    [
+        # Nama perusahaan ikut tertulis di jabatan
+        ("PT Maju Jaya", "Software Engineer at PT Maju Jaya", ("PT Maju Jaya", "Software Engineer")),
+        ("PT Maju Jaya", "Staff Admin di PT Maju Jaya", ("PT Maju Jaya", "Staff Admin")),
+        ("Kopi Kenangan", "Kopi Kenangan | Barista Supervisor", ("Kopi Kenangan", "Barista Supervisor")),
+        # Perusahaan kosong, jabatan berisi keduanya
+        ("", "Data Analyst at PT Lintas Data", ("PT Lintas Data", "Data Analyst")),
+        ("", "Quality Assurance Engineer PT Contoh Sentosa", ("PT Contoh Sentosa", "Quality Assurance Engineer")),
+        ("", "PT Sumber Rejeki", ("PT Sumber Rejeki", "")),
+        # Tertukar
+        ("Backend Developer", "PT Karya Digital", ("PT Karya Digital", "Backend Developer")),
+        ("Data Analyst", "", ("", "Data Analyst")),
+        # Sudah benar atau ambigu: tidak diubah
+        ("PT Maju Jaya", "Software Engineer", ("PT Maju Jaya", "Software Engineer")),
+        ("", "Software Engineer, Backend", ("", "Software Engineer, Backend")),
+        ("", "Software Engineer - Backend", ("", "Software Engineer - Backend")),
+        ("", "Sales, Marketing Staff", ("", "Sales, Marketing Staff")),
+    ],
+)
+def test_company_and_title_are_separated(company, title, expected):
+    from src.ingestion.llm_extractor import fix_company_title
+
+    assert fix_company_title(company, title) == expected
+
+
+def test_model_answer_with_company_inside_title_is_split():
+    state = build_cv_text_state({"pengalaman": "Software Engineer at PT Maju Jaya\nJan 2022 - Des 2023\nMembangun API"})
+    answer = {"pengalaman": [{"perusahaan": "", "jabatan": "Software Engineer at PT Maju Jaya",
+                              "mulai": "Jan 2022", "selesai": "Des 2023", "uraian": "Membangun API"}]}
+    exp = grounded_sections(answer, state, TODAY)["experiences"][0]
+    assert (exp["company_name"], exp["job_title"]) == ("PT Maju Jaya", "Software Engineer")
+
+
+def test_skill_list_in_parentheses_is_split_and_notes_are_dropped():
+    state = build_cv_text_state({"keahlian": "PHP (Laravel, CodeIgniter), Microsoft Office (Word, Excel), Jira (untuk manajemen tugas), Bahasa Inggris (Aktif)"})
+    answer = {"keahlian": ["PHP (Laravel, CodeIgniter)", "Microsoft Office (Word, Excel)", "Jira (untuk manajemen tugas)",
+                           "Bahasa Inggris (Aktif)"]}
+    assert grounded_sections(answer, state)["skills"] == [
+        "PHP", "Laravel", "CodeIgniter", "Microsoft Office", "Word", "Excel", "Jira", "Bahasa Inggris"
+    ]
+
+
+def test_task_sentences_are_not_skills_but_real_skills_stay():
+    uraian = ("Membuat laporan penjualan bulanan untuk manajemen; Mengelola database pelanggan dengan MySQL; "
+              "Developed REST API for mobile app")
+    cv = {
+        "pengalaman": f"Data Analyst, PT Lintas Data\nJan 2022 - Des 2023\n{uraian}",
+        "keahlian": "Power BI, Microsoft Power BI, Design Thinking, Support Vector Machine, Problem Solving and Critical Thinking, "
+                    "Metodologi Penelitian Kualitatif, Media Sosial Marketing",
+    }
+    state = build_cv_text_state(cv)
+    answer = {
+        "pengalaman": [{"perusahaan": "PT Lintas Data", "jabatan": "Data Analyst", "mulai": "Jan 2022", "selesai": "Des 2023",
+                        "uraian": uraian}],
+        "keahlian": [
+            "Membuat laporan penjualan bulanan",            # kalimat tugas (kata kerja)
+            "Mengelola database pelanggan dengan MySQL",    # kalimat tugas
+            "Developed REST API for mobile app",             # kalimat tugas (bahasa Inggris)
+            "laporan penjualan bulanan untuk manajemen",     # tersalin dari uraian
+            "Power BI", "Microsoft Power BI", "Design Thinking", "Support Vector Machine",
+            "Problem Solving and Critical Thinking", "Metodologi Penelitian Kualitatif", "Media Sosial Marketing",
+        ],
+    }
+    assert grounded_sections(answer, state, TODAY)["skills"] == [
+        "Power BI", "Microsoft Power BI", "Design Thinking", "Support Vector Machine",
+        "Problem Solving and Critical Thinking", "Metodologi Penelitian Kualitatif", "Media Sosial Marketing",
+    ]
+
+
+def test_prompt_asks_for_separate_company_and_short_skills():
+    from src.ingestion.llm_extractor import PROMPT_VERSION, SYSTEM_PROMPT
+
+    assert PROMPT_VERSION == "ekstraksi-cv-v5"
+    assert "Software Engineer at PT Maju Jaya" in SYSTEM_PROMPT
+    assert "paling banyak 4 kata" in SYSTEM_PROMPT
+
+
+def test_prompt_keeps_outsourcing_and_drops_talent_test_results():
+    from src.ingestion.llm_extractor import SYSTEM_PROMPT
+
+    assert "(OS PT Penyalur Jaya)" in SYSTEM_PROMPT
+    assert "Peta Bakat" in SYSTEM_PROMPT
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["phone: +(62) 853 1111 2222", "+(62) 812-3456-7890", "(62) 812 3456 7890", "0853.1111.2222",
+     "(021) 555 1234", "Telp 022-7654321", "+(65) 9123 4567"],
+)
+def test_phone_formats_never_reach_the_model(line):
+    state = build_cv_text_state({"pengalaman": f"Web Developer\n{line}\nJan 2020 - Des 2023"})
+    sent = " ".join(state.data.values())
+    digits = "".join(ch for ch in line if ch.isdigit())
+    assert digits[-7:] not in "".join(ch for ch in sent if ch.isdigit())
+    assert "Jan 2020 - Des 2023" in sent
+
+
+@pytest.mark.parametrize("text", ["Jan 2020 - Des 2023", "IPK 3,65 / 4,00", "TOEFL 550", "Laravel 10.48.2", "(2020 - 2022)"])
+def test_dates_scores_and_versions_are_not_mistaken_for_phones(text):
+    state = build_cv_text_state({"pengalaman": f"Web Developer\n{text}"})
+    assert text in state.data["pengalaman"]
+
+
+@pytest.mark.parametrize("value, expected", [("", 100.0), ("90", 90.0), ("abc", 100.0), ("0", 100.0)])
+def test_extract_timeout_comes_from_env(monkeypatch, value, expected):
+    from src.ingestion import llm_extractor
+
+    monkeypatch.setenv("CV_EXTRACTOR_TIMEOUT", value)
+    assert llm_extractor._extract_timeout() == expected
+
+
+def test_extract_timeout_is_not_capped_by_llm_timeout(monkeypatch):
+    import asyncio
+    from src.ingestion import llm_extractor
+    from src.screening.genai_client import GenAiSettings
+
+    seen = {}
+
+    class Spy:
+        def __init__(self, settings, transport=None, breaker=None):
+            seen["timeout"] = settings.timeout
+
+        async def chat_json(self, *a, **k):
+            raise llm_extractor.GenAiError("berhenti")
+
+    monkeypatch.setattr(llm_extractor, "GenAiClient", Spy)
+    monkeypatch.setattr(llm_extractor, "EXTRACT_TIMEOUT_SECONDS", 100.0)
+    settings = GenAiSettings(base_url="http://contoh.invalid/v1", model="m", api_key="", timeout=60.0)
+    sections = {"pengalaman": "Backend Developer\nPT Maju Jaya\nJan 2020 - Des 2022"}
+    asyncio.run(llm_extractor.extract_with_genai(sections, {"experiences": []}, settings))
+    assert seen["timeout"] == 100.0

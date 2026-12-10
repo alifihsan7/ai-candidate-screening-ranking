@@ -39,6 +39,8 @@ def load_env() -> None:
 
 load_env()
 
+sys.path.insert(0, str(ROOT / "scripts"))
+from cv_quality import examples, quality  # noqa: E402
 from src.ingestion.cv_parser import split_sections  # noqa: E402
 from src.ingestion.extractor import parse_cv_text_to_draft_form  # noqa: E402
 from src.ingestion.llm_extractor import EXTRACT_BREAKER, extract_with_genai, extractor_settings  # noqa: E402
@@ -74,6 +76,17 @@ def summary(draft: Dict[str, Any]) -> Dict[str, Any]:
         "proyek": len(draft.get("portfolios") or []),
         "keahlian": len(draft.get("skills") or []),
         "bahasa": len(draft.get("languages") or []),
+        **quality(draft),
+    }
+
+
+def result_view(draft: Dict[str, Any]) -> Dict[str, Any]:
+    """Isian yang dinilai TIG, untuk dicocokkan dengan kunci jawaban (tanpa kontak dan nama)."""
+    return {
+        "pengalaman": [[e["company_name"], e["job_title"], e["duration_months"]] for e in draft["experiences"]],
+        "keahlian": list(draft.get("skills") or []),
+        "tautan": len(draft.get("social_media_links") or []),
+        "oleh": draft.get("_extracted_by") or "kode",
     }
 
 
@@ -86,6 +99,8 @@ async def main() -> None:
     logging.getLogger("src.ingestion.llm_extractor").setLevel(logging.INFO)
 
     rows: List[Dict[str, Any]] = []
+    details: Dict[str, Any] = {}
+    label = os.environ.get("LAPORAN_LABEL", "").strip()
     for cached in sorted((FOLDER / ".teks").glob("*.json")):
         text = json.loads(cached.read_text())["text"]
         code = parse_cv_text_to_draft_form(text)
@@ -99,10 +114,15 @@ async def main() -> None:
             "pakai_ai": ai.get("_extracted_by") == "genai",
             **capture.last,
         })
+        # Nilai yang bermasalah untuk ditinjau manusia: hanya disimpan di cv_uji/, tidak dicetak
+        details[cached.stem] = {"kode": examples(code), "ai": examples(ai), "hasil_ai": result_view(ai)}
         print(f"selesai {cached.stem}", file=sys.stderr, flush=True)
-    (FOLDER / ".laporan_ai.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1))
+    suffix = f"_{label}" if label else ""
+    (FOLDER / f".laporan_ai{suffix}.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1))
+    (FOLDER / f".contoh_masalah{suffix}.json").write_text(json.dumps(details, ensure_ascii=False, indent=1))
 
-    cols = ["edu_lengkap", "exp", "exp_tanpa_pt", "exp_beruraian", "proyek", "keahlian", "bahasa"]
+    cols = ["edu_lengkap", "exp", "exp_tanpa_pt", "exp_beruraian", "proyek", "keahlian", "bahasa",
+            "jabatan_berisi_pt", "pt_berisi_jabatan", "skill_kalimat", "skill_kurung", "skill_dari_uraian", "tautan"]
     print(f"{'id':<5} {'dtk':>5}  " + "  ".join(f"{c:>13}" for c in cols) + "  dibuang (tidak ada di CV)")
     print(f"{'':<5} {'':>5}  " + "  ".join(f"{'kode→AI':>13}" for _ in cols))
     for r in rows:

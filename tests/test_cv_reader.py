@@ -422,3 +422,15 @@ def test_role_labels_are_not_skills_in_code_parser():
     from src.ingestion.cv_parser import parse_skill_items
 
     assert parse_skill_items("Lecturer, Developer, Researcher, Quality Engineer, SQL, Leadership") == ["SQL", "Leadership"]
+
+
+def test_city_and_separator_before_title_are_dropped():
+    """Umpan balik TIG: "PT X - Bandung | Data Engineer" tidak boleh menyisakan "| " di jabatan."""
+    text = (
+        "PENGALAMAN KERJA\n"
+        "PT Sumber Data Mandiri - Bandung | Data Engineer Intern\n"
+        "Jul 2021 - Feb 2022\n"
+        "- Membuat pipeline ETL harian dengan Python\n"
+    )
+    exp = parse_cv_text_to_draft_form(text)["experiences"][0]
+    assert (exp["company_name"], exp["job_title"]) == ("PT Sumber Data Mandiri", "Data Engineer Intern")
