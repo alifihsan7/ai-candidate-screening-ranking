@@ -300,3 +300,71 @@ export interface StoredCvInfo {
   content_type: string;
   size_bytes: number;
 }
+
+// Penilaian manual HR untuk kalibrasi skor
+export type HrCategory = 'Tinggi' | 'Sedang' | 'Rendah';
+
+export interface HrReviewInput {
+  score: number;
+  category: HrCategory;
+  interview: boolean;
+  level_skills: number | null;
+  level_experience: number | null;
+  level_education: number | null;
+  level_preference: number | null;
+  note: string | null;
+}
+
+export interface HrReview extends HrReviewInput {
+  application_id: string;
+  reviewer: string;
+  reviewer_name: string;
+  updated_at: string;
+}
+
+export interface ReviewQueueItem {
+  application_id: string;
+  vacancy_id: string;
+  position_title: string;
+  has_cv: boolean;
+  my_review: HrReview | null;
+  review_count: number;
+}
+
+export interface CalibrationRow {
+  application_id: string;
+  system_score: number;
+  system_category: HrCategory;
+  hr_score: number;
+  hr_category: HrCategory;
+  interview: boolean | null;
+  review_count: number;
+  difference: number;
+}
+
+export interface CalibrationSummary {
+  pairs: number;
+  batas_tinggi: number;
+  batas_sedang: number;
+  rata_sistem: number | null;
+  rata_hr: number | null;
+  selisih_rata: number | null;
+  selisih_absolut_rata: number | null;
+  spearman: number | null;
+  kategori_cocok: number;
+  tinggi_sistem: number;
+  tinggi_hr: number;
+  batas_saran: { tinggi: number; sedang: number; cocok: number } | null;
+  pemetaan_linear: { a: number; b: number; setara_hr_tinggi: number | null; setara_hr_sedang: number | null } | null;
+  peluang_wawancara: number | null;
+  jumlah_wawancara_ya?: number;
+  jumlah_wawancara_tidak?: number;
+}
+
+export interface CalibrationReport {
+  vacancy_id: string | null;
+  rows: CalibrationRow[];
+  not_reviewed: number;
+  not_scored: number;
+  summary: CalibrationSummary;
+}

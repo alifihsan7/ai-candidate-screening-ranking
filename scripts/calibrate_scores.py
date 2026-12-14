@@ -17,14 +17,20 @@ from __future__ import annotations
 import csv
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 
-# Rule 6.1 (yang sedang dikalibrasi)
-TINGGI, SEDANG = 80.0, 50.0
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 
-
-def category(score: float, high: float = TINGGI, mid: float = SEDANG) -> str:
-    return "Tinggi" if score >= high else ("Sedang" if score >= mid else "Rendah")
+from src.screening.calibration import (  # noqa: E402
+    SEDANG,
+    TINGGI,
+    best_thresholds,
+    category,
+    interview_ranking,
+    linear_fit,
+    spearman,
+)
 
 
 def _num(value) -> Optional[float]:
@@ -83,59 +89,6 @@ def read_system(path: Path) -> Dict[str, dict]:
     return out
 
 
-def _ranks(values: List[float]) -> List[float]:
-    order = sorted(range(len(values)), key=lambda i: values[i])
-    ranks = [0.0] * len(values)
-    i = 0
-    while i < len(order):
-        j = i
-        while j + 1 < len(order) and values[order[j + 1]] == values[order[i]]:
-            j += 1
-        for k in range(i, j + 1):
-            ranks[order[k]] = (i + j) / 2 + 1
-        i = j + 1
-    return ranks
-
-
-def _pearson(x: List[float], y: List[float]) -> Optional[float]:
-    n = len(x)
-    if n < 3:
-        return None
-    mx, my = sum(x) / n, sum(y) / n
-    sxy = sum((a - mx) * (b - my) for a, b in zip(x, y))
-    sxx = sum((a - mx) ** 2 for a in x)
-    syy = sum((b - my) ** 2 for b in y)
-    return sxy / (sxx * syy) ** 0.5 if sxx and syy else None
-
-
-def spearman(x: List[float], y: List[float]) -> Optional[float]:
-    return _pearson(_ranks(x), _ranks(y))
-
-
-def linear_fit(x: List[float], y: List[float]) -> Optional[Tuple[float, float]]:
-    """y ≈ a*x + b (kuadrat terkecil): cara mengubah skor sistem ke skala HR."""
-    n = len(x)
-    mx, my = sum(x) / n, sum(y) / n
-    sxx = sum((a - mx) ** 2 for a in x)
-    if not sxx:
-        return None
-    a = sum((p - mx) * (q - my) for p, q in zip(x, y)) / sxx
-    return a, my - a * mx
-
-
-def best_thresholds(sys_scores: List[float], hr_cats: List[str]) -> Tuple[float, float, int]:
-    """Batas Tinggi dan Sedang (pada skor sistem) yang paling banyak cocok dengan kategori HR."""
-    best = (TINGGI, SEDANG, -1)
-    for high in range(40, 101):
-        for mid in range(20, high):
-            hits = sum(category(s, high, mid) == c for s, c in zip(sys_scores, hr_cats))
-            # Seri: pilih yang paling dekat dengan batas Rule supaya perubahan sekecil mungkin
-            if hits > best[2] or (hits == best[2] and abs(high - TINGGI) + abs(mid - SEDANG)
-                                  < abs(best[0] - TINGGI) + abs(best[1] - SEDANG)):
-                best = (float(high), float(mid), hits)
-    return best
-
-
 def report(hr: Dict[str, dict], system: Dict[str, dict]) -> str:
     keys = sorted(set(hr) & set(system))
     lines = []
@@ -183,10 +136,10 @@ def report(hr: Dict[str, dict], system: Dict[str, dict]) -> str:
 
     yes = [system[k]["skor"] for k in keys if hr[k]["wawancara"].lower() == "ya"]
     no = [system[k]["skor"] for k in keys if hr[k]["wawancara"].lower() == "tidak"]
-    if yes and no:
-        pairs = sum((y > x) + 0.5 * (y == x) for y in yes for x in no)
+    chance = interview_ranking(yes, no)
+    if chance is not None:
         lines.append(f"Peluang sistem memberi skor lebih tinggi ke kandidat 'Ya wawancara' daripada 'Tidak': "
-                     f"{pairs / (len(yes) * len(no)):.0%} ({len(yes)} Ya, {len(no)} Tidak)")
+                     f"{chance:.0%} ({len(yes)} Ya, {len(no)} Tidak)")
     lines += ["", "Angka ini bahan keputusan pemilik; skrip tidak mengubah batas, rubrik, atau skor yang tersimpan."]
     return "\n".join(lines)
 

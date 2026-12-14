@@ -2,7 +2,7 @@ import React from 'react';
 import { LogOut } from 'lucide-react';
 import type { ApplicantUser, AuthUser } from '../../types';
 
-export type Portal = 'home' | 'applicant' | 'hr' | 'admin' | 'candidate';
+export type Portal = 'home' | 'applicant' | 'hr' | 'admin' | 'candidate' | 'review';
 
 interface NavbarProps {
   activePortal: Portal;
@@ -22,6 +22,7 @@ const SUBTITLE: Record<Portal, string> = {
   hr: 'Portal Recruiter',
   admin: 'Portal Recruiter',
   candidate: 'Portal Recruiter',
+  review: 'Portal Recruiter',
 };
 
 function initials(name: string): string {
@@ -75,7 +76,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   applicantView,
   onChangeApplicantView,
 }) => {
-  const inRecruiter = activePortal === 'hr' || activePortal === 'admin' || activePortal === 'candidate';
+  const inRecruiter = activePortal === 'hr' || activePortal === 'admin' || activePortal === 'candidate' || activePortal === 'review';
   const tone = inRecruiter ? 'recruiter' : 'applicant';
 
   const account = (name: string, onClick?: () => void) => (
@@ -127,6 +128,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="flex-1 md:flex-none"
           >
             Kelola Lowongan
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectPortal('review')}
+            aria-current={activePortal === 'review' ? 'page' : undefined}
+            className="flex-1 md:flex-none"
+          >
+            Penilaian HR
           </button>
         </nav>
       )}

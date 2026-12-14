@@ -71,6 +71,10 @@ SECTION_ROOTS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
 )
 
 
+# Batas jumlah keahlian dari CV. CV teknis bisa memuat 40+ keahlian sah (uji 19 CV TIG).
+MAX_SKILLS = 50
+
+
 HEADING_FILLER = {
     "and", "dan", "of", "the", "my", "saya", "di", "in", "other", "lainnya", "lain", "riwayat", "history",
     "professional", "profesional", "work", "kerja", "formal", "informal", "non", "technical", "teknis",

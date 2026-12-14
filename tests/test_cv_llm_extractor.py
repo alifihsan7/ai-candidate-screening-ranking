@@ -467,6 +467,61 @@ def test_bad_answer_does_not_trip_breaker():
     assert not llm_extractor.EXTRACT_BREAKER.is_open()
 
 
+class RaisingLlm(FakeLlm):
+    """Penyedia yang melempar galat transport (batas waktu atau koneksi putus)."""
+
+    def __init__(self, exc_type: type) -> None:
+        super().__init__()
+        self.exc_type = exc_type
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        raise self.exc_type("uji", request=request)
+
+
+def test_single_slow_cv_does_not_pause_genai_for_other_applicants():
+    from src.ingestion import llm_extractor
+
+    _extract(RaisingLlm(httpx.ReadTimeout))
+    assert not llm_extractor.EXTRACT_BREAKER.is_open()
+    # pelamar berikutnya tetap dibaca AI
+    assert _extract(FakeLlm())["_extracted_by"] == "genai"
+
+
+def test_consecutive_timeouts_pause_genai():
+    from src.ingestion import llm_extractor
+
+    _extract(RaisingLlm(httpx.ReadTimeout))
+    _extract(RaisingLlm(httpx.ReadTimeout))
+    assert llm_extractor.EXTRACT_BREAKER.is_open()
+
+
+def test_success_between_timeouts_resets_the_count():
+    from src.ingestion import llm_extractor
+
+    _extract(RaisingLlm(httpx.ReadTimeout))
+    _extract(FakeLlm())
+    _extract(RaisingLlm(httpx.ReadTimeout))
+    assert not llm_extractor.EXTRACT_BREAKER.is_open()
+
+
+@pytest.mark.parametrize("exc_type", [httpx.ConnectError, httpx.ConnectTimeout])
+def test_connection_failure_pauses_genai_at_once(exc_type):
+    from src.ingestion import llm_extractor
+
+    _extract(RaisingLlm(exc_type))
+    assert llm_extractor.EXTRACT_BREAKER.is_open()
+
+
+def test_long_skill_list_keeps_up_to_max_skills():
+    from src.ingestion.cv_parser import MAX_SKILLS
+
+    names = [f"Alat{i:02d}" for i in range(60)]
+    text = CV_TEXT + "\n" + " ".join(names)
+    draft = _extract(FakeLlm(dict(GOOD_ANSWER, keahlian=names)), text=text)
+    assert len(draft["skills"]) == MAX_SKILLS > 30
+
+
 def test_code_parser_reads_date_first_layout():
     """Cadangan saat AI generatif mati: tanggal di baris pertama, lalu "JABATAN, PERUSAHAAN"."""
     from src.ingestion.cv_parser import parse_experiences

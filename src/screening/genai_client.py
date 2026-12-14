@@ -119,24 +119,50 @@ def parse_json_object(content: str) -> Dict[str, Any]:
 
 
 class CircuitBreaker:
-    """Setelah penyedia gagal (timeout/koneksi/5xx), lewati panggilan selama `cooldown` detik.
+    """Setelah penyedia terbukti tidak tersedia, lewati panggilan selama `cooldown` detik.
 
     Dipakai untuk ekstraksi CV: kandidat menunggu, jadi lebih baik langsung memakai
     pembaca kode daripada menunggu batas waktu berulang kali saat penyedia sedang mati.
+
+    Gagal koneksi dan galat 5xx langsung memicu jeda. Batas waktu membaca (CV panjang
+    yang lambat dijawab) baru memicu jeda setelah `timeout_threshold` kali berturut-turut,
+    supaya satu CV lambat tidak membuat pelamar lain ikut dibaca tanpa AI.
     """
 
-    def __init__(self, cooldown: float = 120.0) -> None:
+    def __init__(self, cooldown: float = 120.0, timeout_threshold: int = 2) -> None:
         self.cooldown = cooldown
+        self.timeout_threshold = max(1, timeout_threshold)
         self._open_until = 0.0
+        self._timeouts = 0
 
     def is_open(self) -> bool:
         return time.monotonic() < self._open_until
 
     def trip(self) -> None:
         self._open_until = time.monotonic() + self.cooldown
+        self._timeouts = 0
+
+    def record_timeout(self) -> None:
+        self._timeouts += 1
+        if self._timeouts >= self.timeout_threshold:
+            self.trip()
 
     def reset(self) -> None:
         self._open_until = 0.0
+        self._timeouts = 0
+
+
+def _failure_kind(cause: Optional[BaseException]) -> Optional[str]:
+    """"timeout" untuk batas waktu membaca, "unavailable" untuk penyedia mati, selain itu None."""
+    if isinstance(cause, httpx.ConnectTimeout):
+        return "unavailable"
+    if isinstance(cause, httpx.TimeoutException):
+        return "timeout"
+    if isinstance(cause, httpx.TransportError):
+        return "unavailable"
+    if isinstance(cause, httpx.HTTPStatusError) and cause.response.status_code >= 500:
+        return "unavailable"
+    return None
 
 
 class GenAiClient:
@@ -156,12 +182,11 @@ class GenAiClient:
         try:
             result = await self._chat_json(system, user, temperature=temperature, label=label)
         except GenAiError as exc:
-            cause = exc.__cause__
-            unavailable = isinstance(cause, (httpx.TimeoutException, httpx.TransportError)) or (
-                isinstance(cause, httpx.HTTPStatusError) and cause.response.status_code >= 500
-            )
-            if self._breaker is not None and unavailable:
+            kind = _failure_kind(exc.__cause__)
+            if self._breaker is not None and kind == "unavailable":
                 self._breaker.trip()
+            elif self._breaker is not None and kind == "timeout":
+                self._breaker.record_timeout()
             raise
         if self._breaker is not None:
             self._breaker.reset()

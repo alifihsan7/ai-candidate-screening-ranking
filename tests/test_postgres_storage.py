@@ -310,3 +310,26 @@ def test_delete_vacancy_removes_all_its_applications_and_only_those(pool):
     assert left == cvs == pii == {"APP-KEEP"}
     assert repo.get_dossier("APP-KEEP") is not None and repo.get_dossier("APP-GONE1") is None
     assert vacancies.get_by_id(keep_id) is not None
+
+
+def test_hr_reviews_upsert_per_reviewer_and_follow_vacancy_delete(pool):
+    from src.domain.hr_review import HrReview
+
+    repo = postgres.PostgresDossierRepository(pool, KEY)
+    repo.save_dossier(_dossier("APP-HR1", 60))
+
+    def review(reviewer, score):
+        return HrReview(
+            application_id="APP-HR1", reviewer=reviewer, score=score, category="Sedang", interview=True,
+            updated_at=datetime.now(timezone.utc).isoformat(),
+        )
+
+    repo.save_hr_review(review("hr.a", 70))
+    repo.save_hr_review(review("hr.b", 55))
+    repo.save_hr_review(review("hr.a", 72))  # menimpa milik hr.a saja
+    assert repo.get_hr_review("APP-HR1", "hr.a").score == 72
+    assert [(r.reviewer, r.score) for r in repo.list_hr_reviews()] == [("hr.a", 72), ("hr.b", 55)]
+    assert repo.get_hr_review("APP-HR1", "hr.c") is None
+
+    repo.delete_for_vacancy("VAC-BE-01")
+    assert repo.list_hr_reviews() == []

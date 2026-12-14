@@ -33,6 +33,7 @@ import { SubmissionReceiptModal } from './components/applicant/SubmissionReceipt
 import { HrLeaderboardFilter } from './components/hr/HrLeaderboardFilter';
 import { LeaderboardTable } from './components/hr/LeaderboardTable';
 import { CandidateDetailPage } from './components/hr/CandidateDetailPage';
+import { HrReviewPage, type ReviewTab } from './components/hr/HrReviewPage';
 import { VacancyDetail } from './components/applicant/VacancyDetail';
 import { saveDraft, loadDraft, clearDraft } from './utils/draftStorage';
 import { Briefcase, CheckCircle2, AlertCircle, ArrowLeft, ArrowRight } from 'lucide-react';
@@ -44,15 +45,18 @@ const PORTAL_PATHS: Record<Portal, string> = {
   hr: '/recruiter',
   admin: '/recruiter/lowongan',
   candidate: '/recruiter/kandidat',
+  review: '/recruiter/penilaian',
 };
 
 // Tampilan di dalam portal yang juga punya alamat sendiri, supaya refresh tetap di halaman yang sama.
 const MINE_PATH = `${PORTAL_PATHS.applicant}/lamaran-saya`;
 const CAMPUS_PATH = `${PORTAL_PATHS.admin}/kampus`;
+const CALIBRATION_PATH = `${PORTAL_PATHS.review}/perbandingan`;
 
 const currentPath = () => window.location.pathname.replace(/\/+$/, '') || '/';
 const applicantViewFromLocation = (): 'apply' | 'mine' => (currentPath() === MINE_PATH ? 'mine' : 'apply');
 const adminTabFromLocation = (): 'lowongan' | 'kampus' => (currentPath() === CAMPUS_PATH ? 'kampus' : 'lowongan');
+const reviewTabFromLocation = (): ReviewTab => (currentPath() === CALIBRATION_PATH ? 'banding' : 'nilai');
 
 const CANDIDATE_PREFIX = `${PORTAL_PATHS.candidate}/`;
 const VACANCY_PREFIX = `${PORTAL_PATHS.applicant}/lowongan/`;
@@ -79,6 +83,7 @@ function portalFromLocation(): Portal {
   if (vacancyIdFromLocation()) return 'applicant';
   if (path === PORTAL_PATHS.admin || path === CAMPUS_PATH) return 'admin';
   if (path === PORTAL_PATHS.hr) return 'hr';
+  if (path === PORTAL_PATHS.review || path === CALIBRATION_PATH) return 'review';
   // Tautan lama dari portal rekrutmen (/?vacancy=<ID>) tetap membuka portal pelamar
   if (path === PORTAL_PATHS.applicant || path === MINE_PATH || new URLSearchParams(window.location.search).has('vacancy')) return 'applicant';
   return 'home';
@@ -95,6 +100,7 @@ export function App() {
 
   const [applicantView, setApplicantView] = useState<'apply' | 'mine'>(applicantViewFromLocation);
   const [adminTab, setAdminTab] = useState<'lowongan' | 'kampus'>(adminTabFromLocation);
+  const [reviewTab, setReviewTab] = useState<ReviewTab>(reviewTabFromLocation);
 
   const navigate = useCallback((portal: Portal, id?: string) => {
     const target =
@@ -108,6 +114,7 @@ export function App() {
     setDetailVacancyId(portal === 'applicant' && id ? id : null);
     if (portal === 'applicant') setApplicantView('apply');
     if (portal === 'admin') setAdminTab('lowongan');
+    if (portal === 'review') setReviewTab('nilai');
     if (window.location.pathname !== target) {
       window.history.pushState(null, '', target);
       window.scrollTo(0, 0);
@@ -130,6 +137,12 @@ export function App() {
     if (currentPath() !== target) window.history.pushState(null, '', target);
   }, []);
 
+  const changeReviewTab = useCallback((tab: ReviewTab) => {
+    setReviewTab(tab);
+    const target = tab === 'banding' ? CALIBRATION_PATH : PORTAL_PATHS.review;
+    if (currentPath() !== target) window.history.pushState(null, '', target);
+  }, []);
+
   // Tombol kembali/maju browser
   useEffect(() => {
     const onPop = () => {
@@ -138,6 +151,7 @@ export function App() {
       setDetailVacancyId(vacancyIdFromLocation());
       setApplicantView(applicantViewFromLocation());
       setAdminTab(adminTabFromLocation());
+      setReviewTab(reviewTabFromLocation());
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -352,6 +366,11 @@ export function App() {
       }
     }
   };
+
+  const handleHrSessionExpired = useCallback(() => {
+    setHrUser(null);
+    setDossiers([]);
+  }, []);
 
   const handleLoggedIn = async (user: AuthUser) => {
     setHrUser(user);
@@ -702,6 +721,31 @@ export function App() {
           onUpdated={handleDossierUpdated}
           positionTitle={vacancies.find((v) => v.vacancy_id === dossier.vacancy_id)?.position_title}
         />
+      );
+    }
+    if (activePortal === 'review') {
+      return bandPage(
+        <div className="flex flex-col gap-6">
+          {heroTitle(
+            'Penilaian HR',
+            'Nilai kandidat secara mandiri, lalu bandingkan dengan skor sistem untuk menyesuaikan batas kategori.'
+          )}
+          <div role="tablist" aria-label="Menu penilaian HR" className="rv d3 seg-nav self-start w-full sm:w-fit">
+            {(['nilai', 'banding'] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={reviewTab === tab}
+                onClick={() => changeReviewTab(tab)}
+                className="flex-1 sm:flex-none"
+              >
+                {tab === 'nilai' ? 'Nilai Kandidat' : 'Perbandingan Skor'}
+              </button>
+            ))}
+          </div>
+        </div>,
+        <HrReviewPage tab={reviewTab} vacancies={vacancies} onUnauthorized={handleHrSessionExpired} />
       );
     }
     if (activePortal === 'admin') {

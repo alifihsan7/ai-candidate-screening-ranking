@@ -142,7 +142,7 @@ TIG memilih sistem ini (LLM + Jev) dan minta perbaikan. Dikerjakan di worktree `
 | Tombol Lihat/Unduh CV langsung di Detail Kandidat | Selesai, breakdown 1.3g. Kartu "Berkas CV"; PDF dibuka di tab baru (`?inline=true`, CSP sandbox), DOCX diunduh |
 | Kolom Link/Portofolio (GitHub/LinkedIn) | Selesai, breakdown 1.3f. Isian "Tautan Profil & Portofolio" (maks. 5), terisi otomatis dari CV (`src/ingestion/profile_links.py`). Data pribadi: terenkripsi, tidak ke Jev/Gemini, tidak memengaruhi skor. Uji lokal: 16 dari 19 CV terbaca |
 | Ekstraksi pengalaman dan keahlian | **Selesai 10 Desember 2026** (`ekstraksi-cv-v5`, commit `202932f`). Lihat bagian "Ekstraksi v5" di bawah. Uji 19 CV: jabatan berisi perusahaan 0, keahlian berupa kalimat 12 → 0, daftar dalam kurung tidak dipecah ±7 → 0, Peta Bakat sebagai keahlian 8 → 0 |
-| Kalibrasi rentang skor (0 dari 19 kandidat ≥ 80) | Belum. Batas Tinggi ≥ 80 tertulis di Rule 6.1. Butuh penilaian manual HR TIG untuk 19 CV sebagai acuan sebelum rubrik diubah. Templat penilaian HR dan `scripts/calibrate_scores.py` disiapkan 10 Desember 2026 (lihat bagian "Kalibrasi skor") |
+| Kalibrasi rentang skor (0 dari 19 kandidat ≥ 80) | Belum. Batas Tinggi ≥ 80 tertulis di Rule 6.1. Butuh penilaian manual HR TIG untuk 19 CV sebagai acuan sebelum rubrik diubah. Templat penilaian HR dan `scripts/calibrate_scores.py` disiapkan 10 Desember 2026; halaman Penilaian HR di aplikasi ditambahkan 14 Desember 2026 (lihat bagian "Kalibrasi skor") |
 | Pindah ke API resmi | Belum, ditunda pemilik. Tidak perlu ubah kode: ganti empat nilai `.env` (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `CV_EXTRACTOR_MODEL`; awalan `cx/` atau `ag/` hanya untuk 9router), uji `scripts/cv_eval_ai.py` ke 19 CV, lalu restart. Butuh API key, persetujuan ubah `.env` production, dan keputusan K-10 |
 
 Tambahan: keterangan "Bobot Dimensi: 35%" di formulir pelamar dihapus (breakdown 1.7); kota yang menempel di depan jabatan ("PT X | Bandung Software Engineer") dibuang.
@@ -209,7 +209,23 @@ Kenapa tidak ada kandidat yang mencapai Tinggi (≥ 80): Jev memilih satu dari 5
 
 Langkah:
 
-1. HR TIG mengisi templat penilaian (Excel, tidak di-commit karena berisi nama pelamar) untuk 19 CV terhadap lowongan `VAC-BE-01`. Lowongannya harus sama dengan yang dipakai saat sistem menilai: uji TIG November memakai lowongan lain (`VAC-153774`, syarat berbeda).
+1. HR TIG menilai 19 CV terhadap lowongan `VAC-BE-01`, di aplikasi (menu Recruiter "Penilaian HR", lihat di bawah) atau lewat templat Excel (tidak di-commit karena berisi nama pelamar). Lowongannya harus sama dengan yang dipakai saat sistem menilai: uji TIG November memakai lowongan lain (`VAC-153774`, syarat berbeda).
 2. 19 CV dinilai sistem lewat Jev (uji akhir berbayar), lalu skor diekspor ke CSV `no_cv,skor,kategori` (rincian dimensi boleh ditambahkan).
 3. `python scripts/calibrate_scores.py penilaian_hr.xlsx skor_sistem.csv` menampilkan selisih skor, kecocokan kategori, korelasi urutan, dan batas Tinggi yang paling cocok dengan penilaian HR.
 4. Pemilik memutuskan perubahannya; skor lama tidak ditimpa.
+
+### Penilaian HR di aplikasi, 14 Desember 2026
+
+Menu Recruiter "Penilaian HR" (`/recruiter/penilaian`) punya dua tab:
+
+- **Nilai Kandidat**: daftar lamaran per lowongan, diurutkan menurut ID lamaran dan tanpa skor sistem, supaya HR menilai tanpa terpengaruh AI. Untuk tiap lamaran HR bisa membuka CV dan formulir, lalu mengisi level per dimensi (opsional, skala 0/25/50/75/100 seperti rubrik Jev), skor akhir 0–100, kategori, keputusan wawancara, dan catatan. Setiap akun Recruiter menyimpan satu penilaian per lamaran; menyimpan lagi menimpa penilaiannya sendiri.
+- **Perbandingan Skor** (`/recruiter/penilaian/perbandingan`): skor sistem berdampingan dengan penilaian HR, ditambah korelasi urutan, kecocokan kategori, batas Tinggi/Sedang yang paling cocok dengan HR, pemetaan linear, dan peluang urutan kandidat wawancara. Beberapa penilai dirata-rata (kategori dan wawancara memakai suara terbanyak).
+
+Halaman ini hanya menghitung: batas kategori, rubrik, dan skor yang tersimpan tidak berubah. Data di tabel `hr_reviews` (migrasi 10), ikut terhapus bila lowongannya dihapus. Perhitungannya di `src/screening/calibration.py`, dipakai juga oleh `scripts/calibrate_scores.py`.
+
+Perubahan lain di rilis yang sama:
+
+- Ekstraksi CV: satu CV yang lewat batas waktu tidak lagi menonaktifkan AI untuk pelamar lain. Jeda 2 menit hanya dipicu gagal koneksi, galat 5xx, atau dua batas waktu berturut-turut.
+- Batas jumlah keahlian dari CV naik dari 30 ke 50 (`MAX_SKILLS` di `src/ingestion/cv_parser.py`).
+- Formulir pelamar: pengalaman tanpa durasi diberi contoh cara mengisi, dan setelah CV dibaca muncul pengingat jumlah pengalaman yang durasinya masih kosong.
+- Tes `test_wrapped_layout_cv_is_read_completely` tidak lagi bergantung tanggal hari ini.

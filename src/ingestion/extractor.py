@@ -19,6 +19,7 @@ from src.domain.schemas import (
 )
 from src.ingestion.profile_links import extract_profile_links
 from src.ingestion.cv_parser import (
+    MAX_SKILLS,
     strip_company_location,
     normalize_cv_text,
     degree_level_from_text,
@@ -531,7 +532,7 @@ def parse_cv_text_to_draft_form(
         found.append("experiences")
 
     # 4. Keahlian
-    skills = _dedupe(parse_skill_items(sections.get("skills", ""), social_handles(plain)) + _known_skills(plain), 30)
+    skills = _dedupe(parse_skill_items(sections.get("skills", ""), social_handles(plain)) + _known_skills(plain), MAX_SKILLS)
     if skills:
         found.append("skills")
 

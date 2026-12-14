@@ -17,6 +17,7 @@ from src.domain.schemas import (
     QuarantinedPersonalInfo,
     WorkModel,
 )
+from src.domain.hr_review import HrReview
 
 
 def default_vacancies() -> List[JobPositionRequirement]:
@@ -183,6 +184,7 @@ class DossierRepository:
         self._submissions: Dict[str, CandidateFormSubmission] = {}
         self._stage_history: List[dict] = []
         self._cv_files: Dict[str, dict] = {}
+        self._hr_reviews: Dict[tuple, HrReview] = {}
 
     def save_pending_cv(self, token: str, applicant_id: int, filename: str, content_type: str, content: bytes) -> None:
         with self._lock:
@@ -211,6 +213,7 @@ class DossierRepository:
                 self._submissions.pop(a, None)
             self._stage_history = [h for h in self._stage_history if h["application_id"] not in ids]
             self._cv_files = {k: c for k, c in self._cv_files.items() if c["application_id"] not in ids}
+            self._hr_reviews = {k: r for k, r in self._hr_reviews.items() if k[0] not in ids}
             return len(ids)
 
     def _cv_for(self, application_id: str) -> Optional[dict]:
@@ -225,6 +228,18 @@ class DossierRepository:
         with self._lock:
             c = self._cv_for(application_id)
             return (c["filename"], c["content_type"], c["content"]) if c else None
+
+    def save_hr_review(self, review: HrReview) -> None:
+        with self._lock:
+            self._hr_reviews[(review.application_id, review.reviewer)] = review
+
+    def get_hr_review(self, application_id: str, reviewer: str) -> Optional[HrReview]:
+        with self._lock:
+            return self._hr_reviews.get((application_id, reviewer))
+
+    def list_hr_reviews(self) -> List[HrReview]:
+        with self._lock:
+            return [self._hr_reviews[k] for k in sorted(self._hr_reviews)]
 
     def save_dossier(self, dossier: CandidateScoreDossier) -> None:
         with self._lock:

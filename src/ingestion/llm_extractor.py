@@ -37,6 +37,7 @@ import httpx
 
 from src.domain.schemas import EducationLevel, LanguageTestType
 from src.ingestion.cv_parser import (
+    MAX_SKILLS,
     COMPANY_MARKERS,
     DATE_RANGE_RE,
     _TITLE_WORDS,
@@ -75,7 +76,7 @@ EXTRACT_TIMEOUT_SECONDS = _extract_timeout()
 
 # Nama bagian dari `split_sections` -> kunci potongan teks yang dikirim
 # Bersama untuk semua permintaan ekstraksi di proses ini
-EXTRACT_BREAKER = CircuitBreaker(cooldown=120.0)
+EXTRACT_BREAKER = CircuitBreaker(cooldown=120.0, timeout_threshold=2)
 
 SECTION_MAP = {
     "experience": "pengalaman",
@@ -479,7 +480,7 @@ def grounded_sections(
                 seen.add(skill.lower())
                 skills.append(skill)
     if "keahlian" in raw:
-        out["skills"] = skills[:30]
+        out["skills"] = skills[:MAX_SKILLS]
 
     languages = []
     for item in raw.get("bahasa") or []:

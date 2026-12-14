@@ -15,6 +15,7 @@ from src.api.routes import router as api_router
 from src.auth.routes import router as auth_router
 from src.applicants.routes import router as applicant_router
 from src.api.admin_routes import router as admin_router
+from src.api.hr_review_routes import router as hr_review_router
 from src.ingestion.document_reader import preload_docling
 
 import logging as _logging
@@ -58,6 +59,7 @@ app.include_router(api_router)
 app.include_router(auth_router)
 app.include_router(applicant_router)
 app.include_router(admin_router)
+app.include_router(hr_review_router)
 
 
 @app.on_event("startup")

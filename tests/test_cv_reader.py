@@ -289,7 +289,10 @@ def test_wrapped_layout_cv_is_read_completely():
     experiences = draft["experiences"]
     assert [e["job_title"] for e in experiences] == ["Senior Developer", "Fullstack Developer", "Freelance IT Support"]
     assert experiences[0]["company_name"] == "PT. Contoh Maju Bersama Indonesia"
-    assert [e["duration_months"] for e in experiences] == [29, 7, 72]
+    # "July 2024 - Present" bergantung tanggal hari ini; hitung pakai fungsi yang sama
+    from src.ingestion.cv_parser import months_between
+
+    assert [e["duration_months"] for e in experiences] == [months_between("July 2024", "Present"), 7, 72]
 
     college, school = draft["educations"]
     assert college["gpa"] == 3.5

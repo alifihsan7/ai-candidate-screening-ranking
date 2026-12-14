@@ -14,6 +14,10 @@ import type {
   RecruitmentStage,
   StageHistoryEntry,
   SubmissionReceipt,
+  CalibrationReport,
+  HrReview,
+  HrReviewInput,
+  ReviewQueueItem,
 } from '../types';
 
 const API_BASE = '/api/v1';
@@ -397,3 +401,29 @@ export async function fetchApplicationForm(candidateId: string): Promise<Applica
   return await res.json();
 }
 
+
+// Penilaian manual HR (kalibrasi skor)
+const vacancyQuery = (vacancyId?: string) =>
+  vacancyId && vacancyId !== 'ALL' ? `?vacancy_id=${encodeURIComponent(vacancyId)}` : '';
+
+export async function fetchReviewQueue(vacancyId?: string): Promise<ReviewQueueItem[]> {
+  const res = await fetch(`${API_BASE}/hr-reviews/queue${vacancyQuery(vacancyId)}`);
+  if (!res.ok) await failure(res, 'Daftar penilaian gagal dimuat');
+  return res.json();
+}
+
+export async function saveHrReview(candidateId: string, input: HrReviewInput): Promise<HrReview> {
+  const res = await fetch(`${API_BASE}/dossiers/${encodeURIComponent(candidateId)}/hr-review`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) await failure(res, 'Penilaian gagal disimpan');
+  return res.json();
+}
+
+export async function fetchCalibration(vacancyId?: string): Promise<CalibrationReport> {
+  const res = await fetch(`${API_BASE}/hr-reviews/calibration${vacancyQuery(vacancyId)}`);
+  if (!res.ok) await failure(res, 'Perbandingan skor gagal dimuat');
+  return res.json();
+}

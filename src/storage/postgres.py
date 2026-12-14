@@ -24,6 +24,7 @@ from src.domain.schemas import (
     JobPositionRequirement,
     QuarantinedPersonalInfo,
 )
+from src.domain.hr_review import HrReview
 from src.screening.assessment_log import AssessmentRecord
 
 logger = logging.getLogger(__name__)
@@ -197,6 +198,16 @@ MIGRATIONS: List[str] = [
     );
     CREATE INDEX cv_files_pending_idx ON cv_files (created_at) WHERE application_id IS NULL;
     """,
+    # 10: penilaian manual HR untuk kalibrasi skor (satu baris per lamaran per penilai)
+    """
+    CREATE TABLE hr_reviews (
+        application_id text NOT NULL,
+        reviewer       text NOT NULL,
+        data           jsonb NOT NULL,
+        updated_at     timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (application_id, reviewer)
+    );
+    """,
 ]
 
 
@@ -346,7 +357,7 @@ class PostgresDossierRepository:
         return CandidateFormSubmission.model_validate(row[0]) if row else None
 
     def delete_for_vacancy(self, vacancy_id: str) -> int:
-        """Menghapus semua lamaran lowongan ini beserta dossier, data pribadi, penilaian, riwayat tahap, CV, dan catatan aksesnya."""
+        """Menghapus semua lamaran lowongan ini beserta dossier, data pribadi, penilaian, penilaian HR, riwayat tahap, CV, dan catatan aksesnya."""
         with self._pool.connection() as conn:
             conn.execute(
                 "CREATE TEMP TABLE hapus_lamaran ON COMMIT DROP AS "
@@ -356,7 +367,7 @@ class PostgresDossierRepository:
             )
             count = conn.execute("SELECT count(*) FROM hapus_lamaran").fetchone()[0]
             for table in (
-                "contact_access_log", "stage_history", "assessment_records", "cv_files", "dossiers",
+                "contact_access_log", "stage_history", "assessment_records", "cv_files", "hr_reviews", "dossiers",
                 "candidate_pii", "applicant_applications", "applications",
             ):
                 conn.execute(f"DELETE FROM {table} WHERE application_id IN (SELECT application_id FROM hapus_lamaran)")
@@ -406,6 +417,29 @@ class PostgresDossierRepository:
                 (self._pii_key, application_id),
             ).fetchone()
         return (row[0], row[1], bytes(row[2])) if row else None
+
+    # --- penilaian manual HR (kalibrasi) ---
+    def save_hr_review(self, review: HrReview) -> None:
+        with self._pool.connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO hr_reviews (application_id, reviewer, data) VALUES (%s, %s, %s)
+                ON CONFLICT (application_id, reviewer) DO UPDATE SET data = excluded.data, updated_at = now()
+                """,
+                (review.application_id, review.reviewer, Jsonb(review.model_dump(mode="json"))),
+            )
+
+    def get_hr_review(self, application_id: str, reviewer: str) -> Optional[HrReview]:
+        with self._pool.connection() as conn:
+            row = conn.execute(
+                "SELECT data FROM hr_reviews WHERE application_id = %s AND reviewer = %s", (application_id, reviewer)
+            ).fetchone()
+        return HrReview.model_validate(row[0]) if row else None
+
+    def list_hr_reviews(self) -> List[HrReview]:
+        with self._pool.connection() as conn:
+            rows = conn.execute("SELECT data FROM hr_reviews ORDER BY application_id, reviewer").fetchall()
+        return [HrReview.model_validate(r[0]) for r in rows]
 
     # --- data pribadi (terenkripsi) ---
     def save_quarantined_pii(self, pii: QuarantinedPersonalInfo) -> None:

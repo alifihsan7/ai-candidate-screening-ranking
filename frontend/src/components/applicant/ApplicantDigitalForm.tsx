@@ -311,6 +311,7 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
     { section: 'keahlian', ok: form.skills.length > 0 },
     { section: 'gaji', ok: (form.preference.expected_salary ?? 0) > 0 },
   ];
+  const missingDurations = form.experiences.filter((exp) => exp.duration_months === null || isNaN(exp.duration_months)).length;
   const doneCount = required.filter((r) => r.ok).length;
   const percent = Math.round((doneCount / required.length) * 100);
   const emptyIn = (id: SectionId) => required.filter((r) => r.section === id && !r.ok).length;
@@ -703,6 +704,16 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
               <span>Saya lulusan baru (fresh graduate)</span>
             </label>
 
+            {/* Hanya setelah CV dibaca: durasi yang tidak terbaca mudah terlewat di antara isian yang sudah terisi */}
+            {usedCv && missingDurations > 0 && (
+              <div role="status" className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-[15px] text-amber-900">
+                <strong>
+                  {missingDurations} pengalaman belum punya durasi.
+                </strong>{' '}
+                Durasi dinilai sebagai lama pengalaman kerja, jadi isi jumlah bulannya sesuai tanggal di CV Anda.
+              </div>
+            )}
+
             {form.experiences.length === 0 ? (
               <div className="p-5 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center text-[15px] text-slate-600">
                 Belum ada pengalaman kerja terdaftar. Jika Anda Fresh Graduate, tambahkan portofolio proyek di bawah.
@@ -761,8 +772,14 @@ export const ApplicantDigitalForm: React.FC<ApplicantDigitalFormProps> = ({
                             updateExperience(idx, { duration_months: e.target.value === '' ? null : parseInt(e.target.value, 10) })
                           }
                           className={fieldCls('experiences', exp.duration_months === null, 'tabular-nums')}
+                          aria-describedby={exp.duration_months === null ? `exp-duration-hint-${idx}` : undefined}
                         />
                         {fieldErr(errors[`exp_duration_${idx}`])}
+                        {exp.duration_months === null && !errors[`exp_duration_${idx}`] && (
+                          <p id={`exp-duration-hint-${idx}`} className="m-0 mt-1.5 text-[13px] text-amber-800">
+                            {usedCv ? 'Tidak terbaca dari CV. ' : ''}Contoh: Jan 2022 sampai Jun 2023 = 18 bulan.
+                          </p>
+                        )}
                       </div>
                     </div>
                     <div>
